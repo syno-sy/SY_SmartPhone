@@ -117,13 +117,6 @@ export default function HomeLayout() {
   const lastAutoPageTurnRef = useRef(0);
   const dragStartPointerRef = useRef<{ x: number; y: number } | null>(null);
   const dragPointerRef = useRef<{ x: number; y: number } | null>(null);
-  const setPageWithRef = (next: number | ((prev: number) => number)) => {
-    setPage((prev) => {
-      const resolved = typeof next === 'function' ? (next as (prev: number) => number)(prev) : next;
-      pageRef.current = resolved;
-      return resolved;
-    });
-  };
 
   useEffect(() => {
     (async () => {
@@ -133,7 +126,7 @@ export default function HomeLayout() {
         normalized = withDefaultDockApps(normalized);
       }
       setState(normalized);
-      setPageWithRef(0);
+      setPage(0);
     })();
   }, []);
 
@@ -216,14 +209,24 @@ export default function HomeLayout() {
       const slot = parseSlotId(overId);
 
       if (slot) {
-      if (slot.type === 'dock') {
-        return moveToSlotSwapToward(prev, activeId, { type: 'dock' }, slot.x, 0);
-      }
+        if (slot.type === 'dock') {
+          return moveToSlotSwapToward(prev, activeId, { type: 'dock' }, slot.x, 0);
+        }
 
-      return moveToSlotSwapToward(
-        prev,
-        activeId,
-        { type: 'page', pageIndex: slot.pageIndex },
+        if (pointerSlot) {
+          return moveToSlotSwapToward(
+            prev,
+            activeId,
+            { type: 'page', pageIndex: pageRef.current },
+            pointerSlot.x,
+            pointerSlot.y
+          );
+        }
+
+        return moveToSlotSwapToward(
+          prev,
+          activeId,
+          { type: 'page', pageIndex: slot.pageIndex },
           slot.x,
           slot.y
         );
@@ -290,16 +293,16 @@ export default function HomeLayout() {
     const edgeThreshold = Math.max(28, Math.min(56, pageRect.width * 0.14));
 
     if (pointerX >= pageRect.right - edgeThreshold) {
-      if (pageRef.current < state.pages - 1) {
+      if (page < state.pages - 1) {
         lastAutoPageTurnRef.current = now;
-        setPageWithRef((p) => Math.min(p + 1, state.pages - 1));
+        setPage((p) => Math.min(p + 1, state.pages - 1));
       }
       return;
     }
 
-    if (pointerX <= pageRect.left + edgeThreshold && pageRef.current > 0) {
+    if (pointerX <= pageRect.left + edgeThreshold && page > 0) {
       lastAutoPageTurnRef.current = now;
-      setPageWithRef((p) => Math.max(p - 1, 0));
+      setPage((p) => Math.max(p - 1, 0));
     }
   }
 
@@ -343,9 +346,9 @@ export default function HomeLayout() {
 
     const threshold = 60;
     if (dx <= -threshold) {
-      setPageWithRef((p) => Math.min(p + 1, state.pages - 1));
+      setPage((p) => Math.min(p + 1, state.pages - 1));
     } else if (dx >= threshold) {
-      setPageWithRef((p) => Math.max(p - 1, 0));
+      setPage((p) => Math.max(p - 1, 0));
     }
   }
 
@@ -401,13 +404,13 @@ export default function HomeLayout() {
                 state={state}
                 registryMap={registryMap}
                 pageIndex={i}
-                showSlots={dragging && i === page}
+                showSlots={dragging}
                 onOpen={handleOpen}
               />
             ))}
           </Box>
 
-          <HomePager page={page} pages={state.pages} onChange={setPageWithRef} />
+          <HomePager page={page} pages={state.pages} onChange={setPage} />
         </Box>
 
         <Dock state={state} registryMap={registryMap} showSlots={dragging} onOpen={handleOpen} />
