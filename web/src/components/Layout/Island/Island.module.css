@@ -1,0 +1,134 @@
+.island {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 27.5px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+.islandContainer {
+  position: relative;
+  height: 27.5px;
+  width: 95px;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  margin: auto;
+  background: black;
+  z-index: 150;
+  border-radius: 30px;
+}
+.islandNotification {
+  position: absolute;
+  height: 78px;
+  width: 100%;
+  z-index: 140;
+  transition: ease-in-out all 0.5s;
+}
+.islandCallAlert {
+  cursor: pointer;
+  position: absolute;
+  height: 78px;
+  width: 100%;
+  z-index: 140;
+  transition: ease-in-out all 0.5s;
+}
+
+.islandCallAlertContainer {
+  position: relative;
+  height: 55px;
+  width: 280px;
+  background: black;
+  border-radius: 40px;
+  top: -2px;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  margin: auto;
+  box-shadow: rgba(0, 0, 0, 0.2) 0 3px 12px;
+}
+.island_zoo {
+  position: absolute;
+  top: -18px;
+  height: 27.5px;
+  left: 4px;
+  width: 100%;
+  z-index: 999999999999;
+  bottom: 44px;
+}
+
+.island_zoo_img {
+  position: relative;
+  height: 10px;
+  left: 102px;
+  width: auto;
+}
+.phoneCurrentcallImage {
+  position: absolute;
+  top: 7px;
+  left: 10px;
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+}
+
+.phoneCurrentcallIcon {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  right: 13px;
+  top: 13px;
+  color: white;
+  padding: 8px;
+  line-height: 1px;
+  font-size: 13px;
+  background-color: green;
+  border-radius: 50%;
+}
+
+.phoneCurrentcallCancel {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  right: 50px;
+  top: 13px;
+  color: white;
+  padding: 8px;
+  line-height: 1px;
+  font-size: 12px;
+  transform: rotate(135deg);
+  background-color: red;
+  border-radius: 50%;
+}
+
+.phoneCurrentcallTitle {
+  position: absolute;
+  top: 15px;
+  left: 56px;
+  font-size: 10px;
+  color: darkgray !important;
+  z-index: 140;
+  width: 155px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phoneCurrentcallContact {
+  position: absolute;
+  top: 30px;
+  left: 56px;
+  font-size: 12px;
+  color: white;
+  width: 195px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  z-index: 140;
+}

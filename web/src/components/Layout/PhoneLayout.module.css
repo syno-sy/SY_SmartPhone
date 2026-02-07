@@ -1,0 +1,202 @@
+.container {
+  position: relative;
+  --phone-frame-height: 680px;
+  --phone-frame-width: calc(var(--phone-frame-height) * 0.48373);
+  --phone-screen-top: calc(var(--phone-frame-height) * 0.02347);
+  --phone-screen-left: calc(var(--phone-frame-height) * 0.02409);
+  --phone-screen-width: calc(var(--phone-frame-height) * 0.43492);
+  --phone-screen-height: calc(var(--phone-frame-height) * 0.95275);
+  width: var(--phone-frame-width);
+  height: var(--phone-frame-height);
+  user-select: none;
+}
+
+.phoneWrapper {
+  position: fixed;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.phonePopIn {
+  animation: phonePopIn 280ms cubic-bezier(0.18, 0.89, 0.32, 1.2) both;
+}
+
+.phonePopOut {
+  animation: phonePopOut 220ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+@keyframes phonePopIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phonePopOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phonePopIn {
+    animation: none;
+  }
+
+  .phonePopOut {
+    animation: none;
+  }
+}
+
+.overflowWrapper {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.phoneFrame {
+  position: absolute;
+  inset: 0;
+  width: var(--phone-frame-width);
+  height: var(--phone-frame-height);
+  z-index: 999999999;
+  pointer-events: none;
+  transition: all 0.7s;
+}
+
+.phoneContainer {
+  top: var(--phone-screen-top);
+  left: var(--phone-screen-left);
+  width: var(--phone-screen-width);
+  height: var(--phone-screen-height);
+  border-radius: 38px;
+  overflow: hidden;
+  position: absolute;
+  transition: all 0.7s;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.appLayer {
+  top: 0;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.bgImg {
+  position: relative;
+  border-radius: 30px;
+  height: 666px;
+  width: 300px;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.phoneLine {
+  position: relative;
+  left: 5px;
+  top: 21px;
+  float: left;
+  width: 100px;
+  text-align: center;
+  font-size: 13px;
+  transition: ease-in-out all 0.4s;
+}
+
+.phoneNotificationContainer {
+  position: relative;
+  height: 65px;
+  width: 280px;
+  background: black;
+  border-radius: 40px;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  margin: auto;
+  box-shadow: rgba(0, 0, 0, 0.2) 0 3px 12px;
+}
+
+.notificationIcon {
+  position: absolute;
+  padding: 12px;
+  z-index: 140;
+  color: 'white';
+}
+
+.notificationImg {
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  z-index: 140;
+  position: absolute;
+  top: 12px;
+  left: 10px;
+}
+
+.notificationTitle {
+  position: absolute;
+  top: 26px;
+  left: 60px;
+  font-size: 11px;
+  color: darkgray !important;
+  z-index: 140;
+  width: 155px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.notificationText {
+  position: absolute;
+  top: 40px;
+  left: 60px;
+  font-size: 12px;
+  color: white;
+  width: 195px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  z-index: 140;
+}
+
+.homeButton {
+  cursor: pointer;
+  width: 110px;
+  height: 4px;
+  background-color: black;
+  border-radius: 10px;
+  position: absolute;
+  bottom: 14;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999999999;
+  transition: all 0.4s;
+}
+
+.dragdown {
+  cursor: pointer;
+  background-color: black;
+  border-radius: 8px;
+  position: absolute;
+  left: 200px;
+  top: 19px;
+  height: 25px;
+  z-index: 999999999;
+  width: 92px;
+}
+
+.musicText {
+  font-family: 'Rubik', sans-serif;
+}

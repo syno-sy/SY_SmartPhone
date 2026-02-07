@@ -1,0 +1,425 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  closestCenter,
+  CollisionDetection,
+  DndContext,
+  DragCancelEvent,
+  DragEndEvent,
+  DragMoveEvent,
+  DragOverlay,
+  DragStartEvent,
+  PointerSensor,
+  pointerWithin,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { snapCenterToCursor } from '@dnd-kit/modifiers';
+import { Box } from '@mantine/core';
+import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
+import { APP_LIST } from '../../Apps/registry';
+import { Dock } from './components/Dock';
+import { HomePager } from './components/HomePager';
+import { PageGrid } from './components/PageGrid';
+import { TilePreview } from './components/TilePreview';
+import {
+  defaultState,
+  findPlacement,
+  moveToSlotSwapToward,
+  normalizeWithRegistry,
+} from './engine/homeEngine';
+import { loadLayoutFromDB, saveLayoutDebounced } from './engine/homePersistence';
+import type { HomeLayoutState, RegistryItem } from './engine/homeTypes';
+import { parseSlotId } from './engine/slotIds';
+import classes from './HomeLayout.module.css';
+
+const GRID_PADDING = 18;
+const GRID_GAP = 14;
+const GRID_ROW_HEIGHT = 86;
+const PAGES_TOP_PADDING = 18;
+const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
+const REGISTRY: RegistryItem[] = [
+  {
+    id: 'widget:weather',
+    title: 'Weather',
+    kind: 'widget',
+    icon: (
+      <img
+        src="./img/app_details/widget1.png"
+        alt="Weather"
+        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+      />
+    ),
+    defaultSize: { w: 4, h: 2 },
+  },
+  ...APP_LIST.map((app) => ({
+    id: app.id,
+    title: app.name,
+    icon: <img src={app.icon} alt={app.name} style={{ width: 46, height: 46, borderRadius: 12 }} />,
+    kind: 'app' as const,
+    defaultSize: { w: 1 as const, h: 1 as const },
+  })),
+];
+
+function withDefaultDockApps(state: HomeLayoutState): HomeLayoutState {
+  const hasDockApps = state.placements.some((p) => p.container === 'dock');
+  if (hasDockApps) return state;
+
+  const validDockIds = DEFAULT_DOCK_APP_IDS.filter((id) =>
+    state.placements.some((p) => p.id === id && p.kind === 'app')
+  ).slice(0, state.dockCols);
+
+  return validDockIds.reduce(
+    (next, id, x) => moveToSlotSwapToward(next, id, { type: 'dock' }, x, 0),
+    state
+  );
+}
+
+function getPointFromEvent(event: Event | null): { x: number; y: number } | null {
+  if (!event) return null;
+
+  if ('clientX' in event && 'clientY' in event) {
+    const pointerEvent = event as MouseEvent;
+    return { x: pointerEvent.clientX, y: pointerEvent.clientY };
+  }
+
+  if ('touches' in event || 'changedTouches' in event) {
+    const touchEvent = event as TouchEvent;
+    const touch = touchEvent.touches[0] ?? touchEvent.changedTouches[0];
+    if (!touch) return null;
+    return { x: touch.clientX, y: touch.clientY };
+  }
+
+  return null;
+}
+
+export default function HomeLayout() {
+  const sensors = useSensors(
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 220, tolerance: 8 },
+    }),
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 8 },
+    })
+  );
+  const registryMap = useMemo(() => new Map(REGISTRY.map((r) => [r.id, r])), []);
+  const appMap = useMemo(() => new Map(APP_LIST.map((app) => [app.id, app])), []);
+  const [state, setState] = useState(defaultState);
+  const [page, setPage] = useState(0);
+  const [openedAppId, setOpenedAppId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const pagesRef = useRef<HTMLDivElement | null>(null);
+  const pageRef = useRef(0);
+  const swipeRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
+  const blockOpenUntilRef = useRef(0);
+  const lastAutoPageTurnRef = useRef(0);
+  const dragStartPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const dragPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const setPageWithRef = (next: number | ((prev: number) => number)) => {
+    setPage((prev) => {
+      const resolved = typeof next === 'function' ? (next as (prev: number) => number)(prev) : next;
+      pageRef.current = resolved;
+      return resolved;
+    });
+  };
+
+  useEffect(() => {
+    (async () => {
+      const loaded = await loadLayoutFromDB();
+      let normalized = normalizeWithRegistry(loaded, REGISTRY);
+      if (loaded.placements.length === 0) {
+        normalized = withDefaultDockApps(normalized);
+      }
+      setState(normalized);
+      setPageWithRef(0);
+    })();
+  }, []);
+
+  useEffect(() => {
+    saveLayoutDebounced(state);
+  }, [state]);
+
+  useEffect(() => {
+    pageRef.current = page;
+  }, [page]);
+
+  function onDragStart(e: DragStartEvent) {
+    blockOpenUntilRef.current = performance.now() + 250;
+    lastAutoPageTurnRef.current = 0;
+    const dragStartPoint = getPointFromEvent(e.activatorEvent);
+    dragStartPointerRef.current = dragStartPoint;
+    dragPointerRef.current = dragStartPoint;
+    setActiveId(String(e.active.id));
+    setDragging(true);
+  }
+
+  function onDragCancel(_: DragCancelEvent) {
+    blockOpenUntilRef.current = performance.now() + 120;
+    dragStartPointerRef.current = null;
+    dragPointerRef.current = null;
+    setDragging(false);
+    setActiveId(null);
+  }
+
+  function getGridSlotFromPointer(pointerX: number, pointerY: number) {
+    const pagesEl = pagesRef.current;
+    if (!pagesEl) return null;
+
+    const rect = pagesEl.getBoundingClientRect();
+    const gridLeft = rect.left + GRID_PADDING;
+    const gridRight = rect.right - GRID_PADDING;
+    const gridTop = rect.top + PAGES_TOP_PADDING + GRID_PADDING;
+    const gridBottom = gridTop + state.rows * GRID_ROW_HEIGHT + (state.rows - 1) * GRID_GAP;
+
+    if (
+      pointerX < gridLeft ||
+      pointerX > gridRight ||
+      pointerY < gridTop ||
+      pointerY > gridBottom
+    ) {
+      return null;
+    }
+
+    const gridWidth = gridRight - gridLeft;
+    const cellWidth = (gridWidth - GRID_GAP * (state.cols - 1)) / state.cols;
+    const rawX = (pointerX - gridLeft) / (cellWidth + GRID_GAP);
+    const rawY = (pointerY - gridTop) / (GRID_ROW_HEIGHT + GRID_GAP);
+    const x = Math.max(0, Math.min(state.cols - 1, Math.floor(rawX)));
+    const y = Math.max(0, Math.min(state.rows - 1, Math.floor(rawY)));
+    return { x, y };
+  }
+
+  function onDragEnd(e: DragEndEvent) {
+    const { active, over } = e;
+    blockOpenUntilRef.current = performance.now() + 120;
+    setDragging(false);
+
+    const activeId = String(active.id);
+    setState((prev) => {
+      const pointer = dragPointerRef.current;
+      const pointerSlot = pointer ? getGridSlotFromPointer(pointer.x, pointer.y) : null;
+
+      if (!over) {
+        if (!pointerSlot) return prev;
+        return moveToSlotSwapToward(
+          prev,
+          activeId,
+          { type: 'page', pageIndex: pageRef.current },
+          pointerSlot.x,
+          pointerSlot.y
+        );
+      }
+
+      const overId = String(over.id);
+      const slot = parseSlotId(overId);
+
+      if (slot) {
+      if (slot.type === 'dock') {
+        return moveToSlotSwapToward(prev, activeId, { type: 'dock' }, slot.x, 0);
+      }
+
+      return moveToSlotSwapToward(
+        prev,
+        activeId,
+        { type: 'page', pageIndex: slot.pageIndex },
+          slot.x,
+          slot.y
+        );
+      }
+
+      const overPlacement = findPlacement(prev, overId);
+      if (!overPlacement) return prev;
+
+      if (overPlacement.container === 'dock') {
+        return moveToSlotSwapToward(prev, activeId, { type: 'dock' }, overPlacement.x, 0);
+      }
+
+      if (pointerSlot) {
+        return moveToSlotSwapToward(
+          prev,
+          activeId,
+          { type: 'page', pageIndex: pageRef.current },
+          pointerSlot.x,
+          pointerSlot.y
+        );
+      }
+
+      return moveToSlotSwapToward(
+        prev,
+        activeId,
+        { type: 'page', pageIndex: overPlacement.pageIndex ?? 0 },
+        overPlacement.x,
+        overPlacement.y
+      );
+    });
+
+    dragStartPointerRef.current = null;
+    dragPointerRef.current = null;
+    setActiveId(null);
+  }
+
+  function onDragMove(e: DragMoveEvent) {
+    if (!dragging) return;
+    const pagesEl = pagesRef.current;
+    if (!pagesEl) return;
+    const pageRect = pagesEl.getBoundingClientRect();
+
+    const startPointer = dragStartPointerRef.current;
+    if (startPointer) {
+      dragPointerRef.current = {
+        x: startPointer.x + e.delta.x,
+        y: startPointer.y + e.delta.y,
+      };
+    } else {
+      const activeRect = e.active.rect.current.translated ?? e.active.rect.current.initial;
+      if (activeRect) {
+        dragPointerRef.current = {
+          x: activeRect.left + activeRect.width / 2,
+          y: activeRect.top + activeRect.height / 2,
+        };
+      }
+    }
+
+    const now = performance.now();
+    if (now - lastAutoPageTurnRef.current < 260) return;
+    const pointerX = dragPointerRef.current?.x;
+    if (pointerX === undefined) return;
+
+    const edgeThreshold = Math.max(28, Math.min(56, pageRect.width * 0.14));
+
+    if (pointerX >= pageRect.right - edgeThreshold) {
+      if (pageRef.current < state.pages - 1) {
+        lastAutoPageTurnRef.current = now;
+        setPageWithRef((p) => Math.min(p + 1, state.pages - 1));
+      }
+      return;
+    }
+
+    if (pointerX <= pageRect.left + edgeThreshold && pageRef.current > 0) {
+      lastAutoPageTurnRef.current = now;
+      setPageWithRef((p) => Math.max(p - 1, 0));
+    }
+  }
+
+  function handleOpen(id: string) {
+    if (performance.now() < blockOpenUntilRef.current) return;
+    if (dragging || activeId) return;
+    if (!appMap.has(id)) return;
+    setOpenedAppId(id);
+  }
+
+  function closeOpenedApp() {
+    setOpenedAppId(null);
+  }
+
+  function onPointerDown(ev: React.PointerEvent) {
+    if (dragging || openedAppId) return;
+    swipeRef.current = { startX: ev.clientX, startY: ev.clientY, moved: false };
+  }
+
+  function onPointerMove(ev: React.PointerEvent) {
+    if (dragging || openedAppId) return;
+    if (!swipeRef.current) return;
+    const dx = ev.clientX - swipeRef.current.startX;
+    const dy = ev.clientY - swipeRef.current.startY;
+
+    if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) {
+      swipeRef.current = null;
+      return;
+    }
+
+    if (Math.abs(dx) > 12) swipeRef.current.moved = true;
+  }
+
+  function onPointerUp(ev: React.PointerEvent) {
+    if (dragging || openedAppId) return;
+    if (!swipeRef.current) return;
+    const dx = ev.clientX - swipeRef.current.startX;
+    const moved = swipeRef.current.moved;
+    swipeRef.current = null;
+    if (!moved) return;
+
+    const threshold = 60;
+    if (dx <= -threshold) {
+      setPageWithRef((p) => Math.min(p + 1, state.pages - 1));
+    } else if (dx >= threshold) {
+      setPageWithRef((p) => Math.max(p - 1, 0));
+    }
+  }
+
+  const translateX = `translateX(-${page * 100}%)`;
+  const overlayItem = activeId ? registryMap.get(activeId) : null;
+  const openedApp = openedAppId ? appMap.get(openedAppId) : null;
+  const OpenedAppComponent = openedApp?.component;
+  const collisionDetection: CollisionDetection = (args) => {
+    const pointer = pointerWithin(args);
+    if (pointer?.length) return pointer;
+    return closestCenter(args);
+  };
+  const statusBarStyle = useStatusBarStyle();
+
+  if (OpenedAppComponent) {
+    return (
+      <Box className={classes.root}>
+        <Box className={classes.appScreen}>
+          <div
+            className={classes.homeButton}
+            style={{ backgroundColor: statusBarStyle === 'dark' ? '#000' : '#fff', left: '50%' }}
+            onClick={() => closeOpenedApp()}
+          />
+          <Box className={classes.appContent}>
+            <OpenedAppComponent />
+          </Box>
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Box className={classes.root}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        onDragStart={onDragStart}
+        onDragMove={onDragMove}
+        onDragCancel={onDragCancel}
+        onDragEnd={onDragEnd}
+      >
+        <Box
+          ref={pagesRef}
+          className={classes.pages}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+        >
+          <Box className={classes.pagesInner} style={{ transform: translateX }}>
+            {Array.from({ length: state.pages }).map((_, i) => (
+              <PageGrid
+                key={i}
+                state={state}
+                registryMap={registryMap}
+                pageIndex={i}
+                showSlots={dragging && i === page}
+                onOpen={handleOpen}
+              />
+            ))}
+          </Box>
+
+          <HomePager page={page} pages={state.pages} onChange={setPageWithRef} />
+        </Box>
+
+        <Dock state={state} registryMap={registryMap} showSlots={dragging} onOpen={handleOpen} />
+
+        <DragOverlay dropAnimation={null} adjustScale={false} modifiers={[snapCenterToCursor]}>
+          {overlayItem ? (
+            <Box className={classes.dragOverlay}>
+              <TilePreview item={overlayItem} />
+            </Box>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </Box>
+  );
+}
