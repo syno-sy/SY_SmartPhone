@@ -1,4 +1,5 @@
 import AppStore from './AppStore/AppStore';
+import Banking from './Banking/Banking';
 import Calculator from './Calculator/Calculator';
 import Camera from './Camera/Camera';
 import Message from './Message/Message';
@@ -54,5 +55,11 @@ export const APP_LIST: AppMeta[] = [
         name: 'Valet',
         icon: './img/apps/garages.png',
         component: Valet,
+    },
+    {
+        id: 'banking',
+        name: 'Banking',
+        icon: './img/apps/bank.png',
+        component: Banking,
     }
 ];

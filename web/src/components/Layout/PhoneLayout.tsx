@@ -7,6 +7,7 @@ import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { useLocales } from '../../providers/LocaleProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
 import { setStatusBarStyle } from '../../stores/statusBar';
+import { useWallpaperStore } from '../../stores/wallpaper';
 import { debugData } from '../../utils/debugData';
 import { fetchNui } from '../../utils/fetchNui';
 import { isEnvBrowser } from '../../utils/misc';
@@ -21,8 +22,8 @@ type DragPosition = {
   y: number;
 };
 debugData([
-  { action: 'getPhonePosition', data: { x: 1589.078125, y: 398 } },
-  { action: 'setPhonePosition', data: { isDraggable: true } },
+  { action: 'getPhonePosition', data: { x: 426.41143798828125, y: 143 } },
+  // { action: 'setPhonePosition', data: { isDraggable: true } },
 ]);
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 const ViewPort_Padding = 2;
@@ -50,6 +51,8 @@ function DraggablePhone({
     cursor: canSetPhonePosition ? (isDragging ? 'grabbing' : 'grab') : 'default',
     transformOrigin: '50% 100%',
   };
+
+  const { wallpaperSrc } = useWallpaperStore();
   return (
     <>
       {canSetPhonePosition && (
@@ -76,7 +79,7 @@ function DraggablePhone({
           <img className={classes.phoneFrame} src="./img/white_frame.png" alt="frame" />
           <div
             className={classes.phoneContainer}
-            style={{ backgroundImage: `url(./img/backgrounds/b2.png)` }}
+            style={{ backgroundImage: `url(${wallpaperSrc})` }}
           >
             <Island />
             <PhoneNotification />
@@ -137,7 +140,10 @@ export default function PhoneLayout() {
     console.log('position', phonePosition);
   };
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-  setStatusBarStyle(computedColorScheme === 'dark' ? 'dark' : 'light');
+  useEffect(() => {
+    setStatusBarStyle(computedColorScheme === 'dark' ? 'dark' : 'light');
+  }, [computedColorScheme]);
+
   return (
     <div className={classes.overflowWrapper} data-locale={locale}>
       {isEnvBrowser() && (

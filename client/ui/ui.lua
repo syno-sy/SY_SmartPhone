@@ -66,3 +66,19 @@ RegisterNUICallback('getPhonePosition', function(_, cb)
         }
     })
 end)
+
+
+-- Phone wallpaper
+local key = "wallpaperSrc"
+
+RegisterNUICallback("wallpaper:get", function(_, cb)
+    local src = GetResourceKvpString(key)
+    cb({ src = src })
+end)
+
+RegisterNUICallback("wallpaper:set", function(data, cb)
+    if data and data.src then
+        SetResourceKvp(key, tostring(data.src))
+    end
+    cb({ ok = true })
+end)

@@ -1,24 +1,45 @@
-import { useEffect, useState } from 'react';
-import { Box, Group, Paper, Switch, Text } from '@mantine/core';
+import { ReactNode, useEffect } from 'react';
+import { useStackNav } from '../../../hooks/useStackNav';
 import { setStatusBarOverride } from '../../../stores/statusBar';
-import { fetchNui } from '../../../utils/fetchNui';
+import HomeSettings from './HomeSettings';
+import About from './modules/About/About';
+import Display from './modules/Display/Display';
+import Wallpaper from './modules/Wallpaper/Wallpaper';
+
+export type SettingsRouteName = string;
+
+type PageProps = {
+  push: (r: SettingsRouteName) => void;
+  back: () => void;
+};
+
+const SETTINGS_PAGES: Record<SettingsRouteName, (props: PageProps) => ReactNode> = {
+  home: ({ push }) => (
+    <HomeSettings
+      onOpenDisplay={() => push('display')}
+      onOpenAbout={() => push('about')}
+      onOpenWallpaper={() => push('wallpaper')}
+    />
+  ),
+
+  display: ({ back }) => <Display onBack={back} />,
+
+  wallpaper: ({ back }) => <Wallpaper onBack={back} />,
+
+  about: ({ back }) => <About onBack={back} />,
+};
+
 function Settings() {
-    useEffect(() => {
-        setStatusBarOverride('dark');
-        return () => setStatusBarOverride(null);
-    }, []);
-    const [checked, setChecked] = useState(false);
-    return (<Box p="sm" h="100%" w="100%" bg={'white'} pt={'xl'}>
-      <Text> Settings</Text>
-      <Paper p="sm" mt="md" withBorder>
-        <Group justify="space-between">
-          <Text>Change Phone Position</Text>
-          <Switch checked={checked} onChange={(event) => {
-            setChecked(event.currentTarget.checked);
-            fetchNui('setPhonePosition', event.currentTarget.checked);
-        }}/>
-        </Group>
-      </Paper>
-    </Box>);
+  useEffect(() => {
+    setStatusBarOverride('dark');
+    return () => setStatusBarOverride(null);
+  }, []);
+
+  const { current, push, back } = useStackNav<SettingsRouteName>('home');
+
+  const Page = SETTINGS_PAGES[current];
+
+  return Page({ push, back });
 }
+
 export default Settings;

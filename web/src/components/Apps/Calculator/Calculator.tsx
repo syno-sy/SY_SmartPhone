@@ -84,8 +84,6 @@ function Calculator() {
 
   return (
     <Box p="sm" h="100%" w="100%" bg="black" pt="xl">
-      <Text c="white">Calculator</Text>
-      {/* <div className={classes['calculator-app']} onClick={() => inputRef.current?.focus()}> */}
       <div className={classes['calculator-cover']}>
         <form
           className={classes['calculator-input']}
