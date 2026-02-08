@@ -8,6 +8,7 @@ import {
   DragMoveEvent,
   DragOverlay,
   DragStartEvent,
+  MeasuringStrategy,
   PointerSensor,
   pointerWithin,
   TouchSensor,
@@ -37,7 +38,9 @@ const GRID_PADDING = 18;
 const GRID_GAP = 14;
 const GRID_ROW_HEIGHT = 86;
 const PAGES_TOP_PADDING = 18;
+
 const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
+
 const REGISTRY: RegistryItem[] = [
   {
     id: 'widget:weather',
@@ -102,8 +105,10 @@ export default function HomeLayout() {
       activationConstraint: { distance: 8 },
     })
   );
+
   const registryMap = useMemo(() => new Map(REGISTRY.map((r) => [r.id, r])), []);
   const appMap = useMemo(() => new Map(APP_LIST.map((app) => [app.id, app])), []);
+
   const [state, setState] = useState(defaultState);
   const [page, setPage] = useState(0);
   const [openedAppId, setOpenedAppId] = useState<string | null>(null);
@@ -141,9 +146,11 @@ export default function HomeLayout() {
   function onDragStart(e: DragStartEvent) {
     blockOpenUntilRef.current = performance.now() + 250;
     lastAutoPageTurnRef.current = 0;
+
     const dragStartPoint = getPointFromEvent(e.activatorEvent);
     dragStartPointerRef.current = dragStartPoint;
     dragPointerRef.current = dragStartPoint;
+
     setActiveId(String(e.active.id));
     setDragging(true);
   }
@@ -190,6 +197,7 @@ export default function HomeLayout() {
     setDragging(false);
 
     const activeId = String(active.id);
+
     setState((prev) => {
       const pointer = dragPointerRef.current;
       const pointerSlot = pointer ? getGridSlotFromPointer(pointer.x, pointer.y) : null;
@@ -287,22 +295,33 @@ export default function HomeLayout() {
 
     const now = performance.now();
     if (now - lastAutoPageTurnRef.current < 260) return;
+
     const pointerX = dragPointerRef.current?.x;
     if (pointerX === undefined) return;
 
     const edgeThreshold = Math.max(28, Math.min(56, pageRect.width * 0.14));
 
     if (pointerX >= pageRect.right - edgeThreshold) {
-      if (page < state.pages - 1) {
+      if (pageRef.current < state.pages - 1) {
         lastAutoPageTurnRef.current = now;
-        setPage((p) => Math.min(p + 1, state.pages - 1));
+        setPage((p) => {
+          const next = Math.min(p + 1, state.pages - 1);
+          pageRef.current = next;
+          return next;
+        });
       }
       return;
     }
 
-    if (pointerX <= pageRect.left + edgeThreshold && page > 0) {
-      lastAutoPageTurnRef.current = now;
-      setPage((p) => Math.max(p - 1, 0));
+    if (pointerX <= pageRect.left + edgeThreshold) {
+      if (pageRef.current > 0) {
+        lastAutoPageTurnRef.current = now;
+        setPage((p) => {
+          const next = Math.max(p - 1, 0);
+          pageRef.current = next;
+          return next;
+        });
+      }
     }
   }
 
@@ -325,6 +344,7 @@ export default function HomeLayout() {
   function onPointerMove(ev: React.PointerEvent) {
     if (dragging || openedAppId) return;
     if (!swipeRef.current) return;
+
     const dx = ev.clientX - swipeRef.current.startX;
     const dy = ev.clientY - swipeRef.current.startY;
 
@@ -339,6 +359,7 @@ export default function HomeLayout() {
   function onPointerUp(ev: React.PointerEvent) {
     if (dragging || openedAppId) return;
     if (!swipeRef.current) return;
+
     const dx = ev.clientX - swipeRef.current.startX;
     const moved = swipeRef.current.moved;
     swipeRef.current = null;
@@ -346,9 +367,17 @@ export default function HomeLayout() {
 
     const threshold = 60;
     if (dx <= -threshold) {
-      setPage((p) => Math.min(p + 1, state.pages - 1));
+      setPage((p) => {
+        const next = Math.min(p + 1, state.pages - 1);
+        pageRef.current = next;
+        return next;
+      });
     } else if (dx >= threshold) {
-      setPage((p) => Math.max(p - 1, 0));
+      setPage((p) => {
+        const next = Math.max(p - 1, 0);
+        pageRef.current = next;
+        return next;
+      });
     }
   }
 
@@ -356,11 +385,31 @@ export default function HomeLayout() {
   const overlayItem = activeId ? registryMap.get(activeId) : null;
   const openedApp = openedAppId ? appMap.get(openedAppId) : null;
   const OpenedAppComponent = openedApp?.component;
+
   const collisionDetection: CollisionDetection = (args) => {
-    const pointer = pointerWithin(args);
+    const currentPage = pageRef.current;
+
+    const filteredDroppables = args.droppableContainers.filter((c) => {
+      const id = String(c.id);
+      const slot = parseSlotId(id);
+
+      // Allow sortable tiles (non-slot ids) to still work
+      if (!slot) return true;
+
+      if (slot.type === 'dock') return true;
+      if (slot.type === 'page') return slot.pageIndex === currentPage;
+
+      return true;
+    });
+
+    const filteredArgs = { ...args, droppableContainers: filteredDroppables };
+
+    const pointer = pointerWithin(filteredArgs);
     if (pointer?.length) return pointer;
-    return closestCenter(args);
+
+    return closestCenter(filteredArgs);
   };
+
   const statusBarStyle = useStatusBarStyle();
 
   if (OpenedAppComponent) {
@@ -385,6 +434,7 @@ export default function HomeLayout() {
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
         onDragStart={onDragStart}
         onDragMove={onDragMove}
         onDragCancel={onDragCancel}
@@ -397,16 +447,20 @@ export default function HomeLayout() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
         >
-          <Box className={classes.pagesInner} style={{ transform: translateX }}>
+          <Box
+            className={`${classes.pagesInner} ${dragging ? classes.pagesInnerDragging : ''}`}
+            style={{ transform: translateX }}
+          >
             {Array.from({ length: state.pages }).map((_, i) => (
-              <PageGrid
-                key={i}
-                state={state}
-                registryMap={registryMap}
-                pageIndex={i}
-                showSlots={dragging}
-                onOpen={handleOpen}
-              />
+              <div key={i} className={classes.pageSlide}>
+                <PageGrid
+                  state={state}
+                  registryMap={registryMap}
+                  pageIndex={i}
+                  showSlots={dragging && page === i}
+                  onOpen={handleOpen}
+                />
+              </div>
             ))}
           </Box>
 

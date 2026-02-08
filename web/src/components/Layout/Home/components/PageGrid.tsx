@@ -23,15 +23,18 @@ export function PageGrid({
   const placements = getContainerPlacements(state, { type: 'page', pageIndex });
   const sorted = placements.slice().sort((a, b) => a.y - b.y || a.x - b.x);
   const ids = sorted.map((p) => p.id);
+
   return (
     <Box className={classes.page}>
-      <Box className={`${classes.gridSlots} ${showSlots ? classes.gridSlotsActive : ''}`}>
-        {Array.from({ length: state.rows }).map((_, y) =>
-          Array.from({ length: state.cols }).map((_, x) => (
-            <DroppableSlot key={`${x}-${y}`} id={pageSlotId(pageIndex, x, y)} active={showSlots} />
-          ))
-        )}
-      </Box>
+      {showSlots ? (
+        <Box className={`${classes.gridSlots} ${classes.gridSlotsActive}`}>
+          {Array.from({ length: state.rows }).map((_, y) =>
+            Array.from({ length: state.cols }).map((_, x) => (
+              <DroppableSlot key={`${x}-${y}`} id={pageSlotId(pageIndex, x, y)} active={true} />
+            ))
+          )}
+        </Box>
+      ) : null}
 
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <Box className={classes.grid}>
