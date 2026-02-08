@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { Box, Text } from '@mantine/core';
+import { Box } from '@mantine/core';
 import { setStatusBarOverride } from '../../../stores/statusBar';
+import { safeEvalMath } from './safeEvalMath';
 import classes from './Calculator.module.css';
 
 function Calculator() {
@@ -14,7 +15,7 @@ function Calculator() {
 
   const parseNumericValue = (expression: string): number | null => {
     try {
-      const numeric = Number(eval(expression));
+      const numeric = safeEvalMath(expression);
       return Number.isFinite(numeric) ? numeric : null;
     } catch {
       return null;
