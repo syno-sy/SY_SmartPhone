@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   closestCenter,
   CollisionDetection,
@@ -422,7 +422,9 @@ export default function HomeLayout() {
             onClick={() => closeOpenedApp()}
           />
           <Box className={classes.appContent}>
-            <OpenedAppComponent />
+            <Suspense fallback={null}>
+              <OpenedAppComponent />
+            </Suspense>
           </Box>
         </Box>
       </Box>
