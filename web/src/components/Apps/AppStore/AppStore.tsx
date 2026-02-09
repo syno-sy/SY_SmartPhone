@@ -1,4 +1,4 @@
 function AppStore() {
-    return <div>AppStore</div>;
+  return <div>AppStore</div>;
 }
 export default AppStore;

@@ -1,4 +1,4 @@
 function Phone() {
-    return <div>Phone</div>;
+  return <div>Phone</div>;
 }
 export default Phone;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StatusBarStyle, getStatusBarStyle, subscribeStatusBar } from '../stores/statusBar';
+import { getStatusBarStyle, StatusBarStyle, subscribeStatusBar } from '../stores/statusBar';
 
 export const useStatusBarStyle = (): StatusBarStyle => {
   const [style, setStyle] = useState<StatusBarStyle>(getStatusBarStyle());

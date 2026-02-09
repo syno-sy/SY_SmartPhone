@@ -5,48 +5,60 @@ import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
 import { debugData } from '../../../utils/debugData';
 import classes from './PhoneHeader.module.css';
+
 debugData([
-    { action: 'batteryUpdate', data: 90 },
-    { action: 'batteryCharging', data: 0 },
+  { action: 'batteryUpdate', data: 90 },
+  { action: 'batteryCharging', data: 0 },
 ]);
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
-const Wifi = () => <Icon icon="fluent:wifi-1-20-filled" width="20" height="20"/>;
-const Cellular = () => <Icon icon="fluent:cellular-data-1-20-filled" width="20" height="20"/>;
-function BatteryPill({ percentage, charging, showPercent = true, }: {
-    percentage: number;
-    charging: boolean;
-    showPercent?: boolean;
+const Wifi = () => <Icon icon="fluent:wifi-1-20-filled" width="20" height="20" />;
+const Cellular = () => <Icon icon="fluent:cellular-data-1-20-filled" width="20" height="20" />;
+function BatteryPill({
+  percentage,
+  charging,
+  showPercent = true,
+}: {
+  percentage: number;
+  charging: boolean;
+  showPercent?: boolean;
 }) {
-    const pct = clamp(percentage, 0, 100);
-    const fillPct = useMemo(() => (pct === 0 ? 0 : Math.max(pct, 4)), [pct]);
-    const batteryClass = [
-        classes.batteryBody,
-        charging ? classes.batteryCharging : '',
-        !charging && pct <= 20 ? classes.batteryLow : '',
-    ]
-        .filter(Boolean)
-        .join(' ');
-    return (<div className={classes.batteryWrap} aria-label={`Battery ${pct}%`}>
+  const pct = clamp(percentage, 0, 100);
+  const fillPct = useMemo(() => (pct === 0 ? 0 : Math.max(pct, 4)), [pct]);
+  const batteryClass = [
+    classes.batteryBody,
+    charging ? classes.batteryCharging : '',
+    !charging && pct <= 20 ? classes.batteryLow : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <div className={classes.batteryWrap} aria-label={`Battery ${pct}%`}>
       <div className={batteryClass}>
-        <div className={classes.batteryFill} style={{ width: `${fillPct}%` }}/>
+        <div className={classes.batteryFill} style={{ width: `${fillPct}%` }} />
 
         {showPercent && !charging && <div className={classes.batteryText}>{pct}</div>}
 
-        {charging && (<div className={classes.batteryBolt}>
-            <Icon icon="fluent:flash-16-filled" width="10" height="10"/>
-          </div>)}
+        {charging && (
+          <div className={classes.batteryBolt}>
+            <Icon icon="fluent:flash-16-filled" width="10" height="10" />
+          </div>
+        )}
       </div>
 
-      <div className={classes.batteryCap}/>
-    </div>);
+      <div className={classes.batteryCap} />
+    </div>
+  );
 }
 export default function PhoneHeader() {
-    const statusBarStyle = useStatusBarStyle();
-    const [batteryPercentage, setBatteryPercentage] = useState(100);
-    const [batteryCharging, setBatteryCharging] = useState(false);
-    useNuiEvent<number>('batteryUpdate', (p) => setBatteryPercentage(clamp(Number(p) || 0, 0, 100)));
-    useNuiEvent<number>('batteryCharging', (c) => setBatteryCharging(!!c));
-    return (<div className={`${classes.phoneHeader} ${statusBarStyle === 'dark' ? classes.phoneHeaderDark : classes.phoneHeaderLight}`}>
+  const statusBarStyle = useStatusBarStyle();
+  const [batteryPercentage, setBatteryPercentage] = useState(100);
+  const [batteryCharging, setBatteryCharging] = useState(false);
+  useNuiEvent<number>('batteryUpdate', (p) => setBatteryPercentage(clamp(Number(p) || 0, 0, 100)));
+  useNuiEvent<number>('batteryCharging', (c) => setBatteryCharging(!!c));
+  return (
+    <div
+      className={`${classes.phoneHeader} ${statusBarStyle === 'dark' ? classes.phoneHeaderDark : classes.phoneHeaderLight}`}
+    >
       <Group justify="space-between" px={20} h="100%" style={{ height: '40px', width: '100%' }}>
         <Text className={classes.headerText} size="sm">
           3:16
@@ -55,8 +67,9 @@ export default function PhoneHeader() {
         <Flex gap={1} justify="center" align="center">
           <Cellular />
           <Wifi />
-          <BatteryPill percentage={batteryPercentage} charging={batteryCharging} showPercent/>
+          <BatteryPill percentage={batteryPercentage} charging={batteryCharging} showPercent />
         </Flex>
       </Group>
-    </div>);
+    </div>
+  );
 }

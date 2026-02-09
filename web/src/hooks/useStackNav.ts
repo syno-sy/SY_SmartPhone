@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState } from 'react';
 
 export function useStackNav<T>(initial: T) {
   const [stack, setStack] = useState<T[]>([initial]);

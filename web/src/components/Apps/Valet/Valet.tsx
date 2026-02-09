@@ -1,4 +1,4 @@
 function Valet() {
-    return <div>Valet</div>;
+  return <div>Valet</div>;
 }
 export default Valet;

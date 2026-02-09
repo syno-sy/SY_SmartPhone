@@ -74,10 +74,7 @@ export function safeEvalMath(expression: string): number {
   }
 
   // --- Shunting-yard to RPN (supports unary minus) ---
-  type Rpn =
-    | { k: 'num'; v: number }
-    | { k: 'op'; v: BinaryOp }
-    | { k: 'u-' };
+  type Rpn = { k: 'num'; v: number } | { k: 'op'; v: BinaryOp } | { k: 'u-' };
 
   const output: Rpn[] = [];
   const ops: StackOp[] = [];
@@ -113,8 +110,7 @@ export function safeEvalMath(expression: string): number {
     }
 
     if (tok.t === 'op') {
-      const isUnaryMinus =
-        tok.v === '-' && (prev === null || prev.t === 'op' || prev.t === 'lp');
+      const isUnaryMinus = tok.v === '-' && (prev === null || prev.t === 'op' || prev.t === 'lp');
 
       const op: StackOp = isUnaryMinus ? 'u-' : tok.v;
 

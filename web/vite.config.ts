@@ -4,7 +4,16 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
 const FONT_EXTENSIONS = new Set(['.ttf', '.otf', '.woff', '.woff2', '.eot']);
-const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif', '.ico']);
+const IMAGE_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.svg',
+  '.webp',
+  '.avif',
+  '.ico',
+]);
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac']);
 const APP_SOURCE_MARKER = '/src/components/Apps/';
 
@@ -12,7 +21,7 @@ function toPosixPath(filePath: string): string {
   return filePath.replaceAll('\\', '/');
 }
 
-function isAppSourceFile(filePath?: string): boolean {
+function isAppSourceFile(filePath?: string | null): boolean {
   return !!filePath && toPosixPath(filePath).includes(APP_SOURCE_MARKER);
 }
 

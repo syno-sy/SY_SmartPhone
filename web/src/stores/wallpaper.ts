@@ -9,26 +9,22 @@ let hydrated = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-
 export async function hydrateWallpaperFromLua() {
   if (hydrated) return;
   hydrated = true;
 
   try {
-    
     const res = await fetchNui<{ src?: string | null }>(
       'wallpaper:get',
       {},
-      { src: DEFAULT_WALLPAPER } 
+      { src: DEFAULT_WALLPAPER }
     );
 
     if (res?.src) {
       wallpaperSrc = res.src;
       emit();
     }
-  } catch {
-    
-  }
+  } catch {}
 }
 
 export async function setWallpaper(src: string) {
@@ -39,9 +35,7 @@ export async function setWallpaper(src: string) {
 
   try {
     await fetchNui('wallpaper:set', { src }, { ok: true } as any);
-  } catch {
-   
-  }
+  } catch {}
 }
 
 export function getWallpaperSrc() {
