@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Flex, Group, Paper, Stack, Text, Transition } from '@mantine/core';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
-import { debugData } from '../../utils/debugData';
+//import { debugData } from '../../utils/debugData';
 import classes from './Notification.module.css';
 
 type NotifPayload = {
