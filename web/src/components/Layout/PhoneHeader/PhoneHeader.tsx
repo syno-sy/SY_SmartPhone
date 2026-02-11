@@ -11,8 +11,11 @@ debugData([
   { action: 'batteryCharging', data: 0 },
 ]);
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
-const Wifi = () => <Icon icon="fluent:wifi-1-20-filled" width="20" height="20" />;
-const Cellular = () => <Icon icon="fluent:cellular-data-1-20-filled" width="20" height="20" />;
+const Wifi = () => <Icon icon="material-symbols:wifi-rounded" width="20" height="20" />;
+const Cellular = () => (
+  <Icon icon="material-symbols:android-cell-5-bar-rounded" width="20" height="20" />
+);
+
 function BatteryPill({
   percentage,
   charging,
@@ -60,11 +63,11 @@ export default function PhoneHeader() {
       className={`${classes.phoneHeader} ${statusBarStyle === 'dark' ? classes.phoneHeaderDark : classes.phoneHeaderLight}`}
     >
       <Group justify="space-between" px={20} h="100%" style={{ height: '40px', width: '100%' }}>
-        <Text className={classes.headerText} size="sm">
+        <Text className={classes.headerText} size={'15px'} ml={25} fw={700}>
           3:16
         </Text>
 
-        <Flex gap={1} justify="center" align="center">
+        <Flex gap={3} justify="center" align="center">
           <Cellular />
           <Wifi />
           <BatteryPill percentage={batteryPercentage} charging={batteryCharging} showPercent />

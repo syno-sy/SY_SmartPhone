@@ -1,4 +1,5 @@
 import { ReactNode, useEffect } from 'react';
+import { useMantineColorScheme } from '@mantine/core';
 import { useStackNav } from '../../../hooks/useStackNav';
 import { setStatusBarOverride } from '../../../stores/statusBar';
 import HomeSettings from './HomeSettings';
@@ -30,8 +31,9 @@ const SETTINGS_PAGES: Record<SettingsRouteName, (props: PageProps) => ReactNode>
 };
 
 function Settings() {
+  const { colorScheme } = useMantineColorScheme();
   useEffect(() => {
-    setStatusBarOverride('dark');
+    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
     return () => setStatusBarOverride(null);
   }, []);
 

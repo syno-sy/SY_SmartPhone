@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import { Box, Group, Paper, Text, ThemeIcon, useMantineColorScheme } from '@mantine/core';
 import { setStatusBarOverride } from '../../../../../stores/statusBar';
-import SettingsHeader from '../../SettingsHeader';
+import SettingsModuleHeader from '../../SettingsModuleHeader';
 
 type AboutProps = {
   onBack: () => void;
@@ -16,7 +16,7 @@ function About({ onBack }: AboutProps) {
   }, []);
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsHeader title="About" onBack={onBack}></SettingsHeader>
+      <SettingsModuleHeader title="About" onBack={onBack}></SettingsModuleHeader>
 
       {/* App info */}
       <Paper withBorder p="md" shadow="lg">
@@ -24,20 +24,19 @@ function About({ onBack }: AboutProps) {
           <ThemeIcon variant="light" radius="md">
             <Icon icon="solar:smartphone-bold" width={20} />
           </ThemeIcon>
-          <Text fw={500}>Phone App</Text>
+          <Text fw={500}>Phone OS</Text>
         </Group>
 
+        <Text size="sm" c="dimmed" mt="xs">
+          SY_OS
+        </Text>
         <Text size="sm" c="dimmed">
           Version: 1.0.0
-        </Text>
-
-        <Text size="sm" c="dimmed" mt="xs">
-          Built with React & Mantine UI
         </Text>
       </Paper>
 
       {/* Developer info */}
-      <Paper withBorder p="md" mt="md" shadow="lg">
+      <Paper withBorder p="md" mt="xs" shadow="lg">
         <Group mb="sm">
           <ThemeIcon variant="light" radius="md">
             <Icon icon="solar:user-bold" width={20} />
@@ -47,12 +46,12 @@ function About({ onBack }: AboutProps) {
 
         <Text size="sm">SYNO</Text>
         <Text size="sm" c="dimmed">
-          FiveM UI / NUI Developer
+          SY_Dev Scripts
         </Text>
       </Paper>
 
       {/* Extra section */}
-      <Paper withBorder p="md" mt="md" shadow="lg">
+      <Paper withBorder p="md" mt="xs" shadow="lg">
         <Group mb="sm">
           <ThemeIcon variant="light" radius="md">
             <Icon icon="solar:shield-check-bold" width={20} />

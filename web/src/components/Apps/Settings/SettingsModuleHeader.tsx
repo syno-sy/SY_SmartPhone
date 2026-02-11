@@ -6,7 +6,7 @@ type SettingsHeaderProps = {
   onBack?: () => void;
 };
 
-function SettingsHeader({ title, onBack }: SettingsHeaderProps) {
+function SettingsModuleHeader({ title, onBack }: SettingsHeaderProps) {
   return (
     <Group mb={'md'}>
       {onBack && (
@@ -19,4 +19,4 @@ function SettingsHeader({ title, onBack }: SettingsHeaderProps) {
   );
 }
 
-export default SettingsHeader;
+export default SettingsModuleHeader;

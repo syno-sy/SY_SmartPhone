@@ -25,18 +25,21 @@ const SETTINGS_ITEMS = [
     key: 'display',
     label: 'Display',
     icon: 'solar:sun-bold',
+    color: 'yellow',
     onClick: (actions: Actions) => actions.openDisplay(),
   },
   {
     key: 'wallpaper',
     label: 'Wallpaper',
     icon: 'solar:wallpaper-bold',
+    color: 'cyan',
     onClick: (actions: Actions) => actions.openWallpaper(),
   },
   {
     key: 'about',
     label: 'About',
     icon: 'solar:info-circle-bold',
+    color: 'blue',
     onClick: (actions: Actions) => actions.openAbout(),
   },
 ];
@@ -70,8 +73,8 @@ export default function HomeSettings({
         {/* Phone position (special row) */}
         <Group justify="space-between" m={2}>
           <Group>
-            <ThemeIcon variant="light" radius="md">
-              <Icon icon="solar:maximize-square-2-bold" width={24} />
+            <ThemeIcon variant="light" radius="md" color="grape">
+              <Icon icon="solar:maximize-square-2-bold" width={18} />
             </ThemeIcon>
             <Text>Phone Position</Text>
           </Group>
@@ -94,6 +97,7 @@ export default function HomeSettings({
             <SettingsRow
               icon={item.icon}
               label={item.label}
+              color={item.color}
               onClick={() => item.onClick(actions)}
             />
             {index !== SETTINGS_ITEMS.length - 1 && <Divider />}

@@ -1,6 +1,6 @@
 .island {
   position: absolute;
-  top: 8px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   height: 27.5px;

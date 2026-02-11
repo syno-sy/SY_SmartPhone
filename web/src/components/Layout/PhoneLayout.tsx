@@ -158,7 +158,6 @@ export default function PhoneLayout() {
 
           <div style={{ position: 'fixed', top: 50, left: 10, zIndex: 999999, width: 220 }}>
             <Slider
-              color="blue"
               value={Math.round(phoneScale * 100)}
               onChange={(v) => setPhoneScale(v / 100)}
               min={80}

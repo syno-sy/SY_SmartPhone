@@ -1,9 +1,9 @@
 .phoneHeader {
   position: absolute;
-  top: 0;
+  top: 10px;
   left: 0;
   right: 0;
-  height: 40px;
+  height: 27.5px;
   z-index: 1000;
   background: transparent;
 }

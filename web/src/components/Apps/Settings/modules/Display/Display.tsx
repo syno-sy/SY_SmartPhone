@@ -13,7 +13,7 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { setStatusBarOverride } from '../../../../../stores/statusBar';
-import SettingsHeader from '../../SettingsHeader';
+import SettingsModuleHeader from '../../SettingsModuleHeader';
 
 function Display({ onBack }: { onBack: () => void }) {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -27,7 +27,7 @@ function Display({ onBack }: { onBack: () => void }) {
   }, [computedColorScheme]);
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsHeader title="Display" onBack={onBack} />
+      <SettingsModuleHeader title="Display" onBack={onBack} />
 
       <Text fw={600}>Appearance</Text>
 

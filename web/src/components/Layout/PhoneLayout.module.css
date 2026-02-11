@@ -74,16 +74,18 @@
 }
 
 .phoneContainer {
-  top: var(--phone-screen-top);
-  left: var(--phone-screen-left);
-  width: var(--phone-screen-width);
-  height: var(--phone-screen-height);
-  border-radius: 38px;
-  overflow: hidden;
   position: absolute;
-  transition: all 0.7s;
+  top: calc(var(--phone-screen-top) - 2px);
+  left: calc(var(--phone-screen-left) - 2px);
+  width: calc(var(--phone-screen-width) + 4px);
+  height: calc(var(--phone-screen-height) + 4px);
+  border-radius: 40px;
+  overflow: hidden;
   background-size: cover;
   background-repeat: no-repeat;
+  background-position: center;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .appLayer {

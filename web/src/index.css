@@ -1,5 +1,5 @@
 /* @import url("https://use.typekit.net/wxh5ury.css"); */
-@import url("https://use.typekit.net/qgr5ebd.css");
+@import url('https://use.typekit.net/qgr5ebd.css');
 
 html {
   color-scheme: normal !important;
@@ -30,4 +30,12 @@ p {
   margin: 0;
   width: 0;
   height: 0;
+}
+
+.mantine-Box-root,
+.mantine-Paper-root,
+.mantine-Text-root,
+.mantine-Group-root,
+.mantine-Center-root {
+  transition: all 0.8s;
 }

@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { setStatusBarOverride } from '../../../../../stores/statusBar';
 import { useWallpaperStore } from '../../../../../stores/wallpaper';
-import SettingsHeader from '../../SettingsHeader';
+import SettingsModuleHeader from '../../SettingsModuleHeader';
 import { WallpaperData } from './WallpaperData';
 
 type WallpaperProps = {
@@ -35,7 +35,7 @@ function Wallpaper({ onBack }: WallpaperProps) {
 
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsHeader title="Wallpaper" onBack={onBack} />
+      <SettingsModuleHeader title="Wallpaper" onBack={onBack} />
 
       <Paper p="sm" shadow="lg" withBorder>
         <ScrollArea h={500}>
