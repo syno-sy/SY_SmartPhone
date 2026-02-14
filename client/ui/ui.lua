@@ -1,14 +1,4 @@
-local SetResourceKvp       = SetResourceKvp
-local GetResourceKvpString = GetResourceKvpString
-local json_encode          = json.encode
-local json_decode          = json.decode
-
--- KVP keys
-local KVP_PHONE_POS        = 'sy_phone_ui_pos'
-
-
---island Notification
-
+-- island Notification
 function islandNotification()
     SendNUIMessage({
         action = 'islandNotification',
@@ -20,65 +10,31 @@ function islandNotification()
     })
 end
 
-RegisterNUICallback('setPhonePosition', function(data, cb)
+
+
+-- Phone Config
+RegisterNUICallback('setPhonePosition', function(_, cb)
     SendNUIMessage({
         action = 'setPhonePosition',
         data = {
             isDraggable = true
         }
     })
-    cb('ok')
-end)
-
-
--- Phone Position Handler
-local function saveUiPosition(kvpKey, x, y)
-    SetResourceKvp(kvpKey, json_encode({ x = x, y = y }))
-end
-
-local function loadUiPosition(kvpKey)
-    local posStr = GetResourceKvpString(kvpKey)
-    if not posStr then return nil end
-
-    local pos = json_decode(posStr)
-    if not pos or not pos.x or not pos.y then return nil end
-
-    return pos
-end
-
-RegisterNUICallback('setPhonePositionData', function(data, cb)
-    print('Saving phone position:', data.x, data.y)
-    saveUiPosition(KVP_PHONE_POS, data.x, data.y)
-    cb('ok')
-end)
-
-RegisterNUICallback('getPhonePosition', function(_, cb)
-    cb(1)
-
-    local pos = loadUiPosition(KVP_PHONE_POS)
-    if not pos then return end
-
-    SendNUIMessage({
-        action = 'getPhonePosition',
-        data = {
-            x = pos.x,
-            y = pos.y
-        }
-    })
-end)
-
-
--- Phone wallpaper
-local key = "wallpaperSrc"
-
-RegisterNUICallback("wallpaper:get", function(_, cb)
-    local src = GetResourceKvpString(key)
-    cb({ src = src })
-end)
-
-RegisterNUICallback("wallpaper:set", function(data, cb)
-    if data and data.src then
-        SetResourceKvp(key, tostring(data.src))
-    end
     cb({ ok = true })
+end)
+
+RegisterNUICallback('phoneUi:getConfig', function(_, cb)
+    local config = lib.callback.await('sy_smartphone:getPhoneUiConfig', false)
+    if type(config) ~= 'table' then
+        cb({})
+        return
+    end
+
+    cb(config)
+end)
+
+RegisterNUICallback('phoneUi:updateConfig', function(data, cb)
+    local ok = lib.callback.await('sy_smartphone:updatePhoneUiConfig', false, data)
+    print('updateConfig result:', json.encode(data))
+    cb({ ok = ok == true })
 end)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import {
+  Avatar,
   Box,
   Divider,
   Group,
@@ -10,14 +11,17 @@ import {
   ThemeIcon,
   useMantineColorScheme,
 } from '@mantine/core';
+import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { setStatusBarOverride } from '../../../stores/statusBar';
 import { fetchNui } from '../../../utils/fetchNui';
 import { SettingsRow } from './SettingsRow';
 
 type Actions = {
   openDisplay: () => void;
+  openLockScreen: () => void;
   openWallpaper: () => void;
   openAbout: () => void;
+  openAccount: () => void;
 };
 
 const SETTINGS_ITEMS = [
@@ -27,6 +31,13 @@ const SETTINGS_ITEMS = [
     icon: 'solar:sun-bold',
     color: 'yellow',
     onClick: (actions: Actions) => actions.openDisplay(),
+  },
+  {
+    key: 'lock-screen',
+    label: 'Lock Screen',
+    icon: 'solar:lock-bold',
+    color: 'red',
+    onClick: (actions: Actions) => actions.openLockScreen(),
   },
   {
     key: 'wallpaper',
@@ -46,28 +57,59 @@ const SETTINGS_ITEMS = [
 
 export default function HomeSettings({
   onOpenDisplay,
+  onOpenLockScreen,
   onOpenWallpaper,
   onOpenAbout,
+  onOpenAccount,
 }: {
   onOpenDisplay: () => void;
+  onOpenLockScreen: () => void;
   onOpenWallpaper: () => void;
   onOpenAbout: () => void;
+  onOpenAccount: () => void;
 }) {
   const [checked, setChecked] = useState(false);
+  const { phoneAccount } = usePhoneUiConfigStore();
 
   const actions: Actions = {
     openDisplay: onOpenDisplay,
+    openLockScreen: onOpenLockScreen,
     openWallpaper: onOpenWallpaper,
     openAbout: onOpenAbout,
+    openAccount: onOpenAccount,
   };
   const { colorScheme } = useMantineColorScheme();
   useEffect(() => {
     setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
     return () => setStatusBarOverride(null);
-  }, []);
+  }, [colorScheme]);
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
       <Text fw={600}>Settings</Text>
+
+      <Paper
+        p="sm"
+        mt="md"
+        withBorder
+        shadow="lg"
+        onClick={() => actions.openAccount()}
+        style={{ cursor: 'pointer' }}
+      >
+        <Group>
+          <Avatar src={phoneAccount.avatar} size="xl" />
+          <Box>
+            <Text size="sm" fw={500}>
+              {phoneAccount.name}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {phoneAccount.number}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {phoneAccount.mail}
+            </Text>
+          </Box>
+        </Group>
+      </Paper>
 
       <Paper p="sm" mt="md" withBorder shadow="lg">
         {/* Phone position (special row) */}
@@ -76,7 +118,7 @@ export default function HomeSettings({
             <ThemeIcon variant="light" radius="md" color="grape">
               <Icon icon="solar:maximize-square-2-bold" width={18} />
             </ThemeIcon>
-            <Text>Phone Position</Text>
+            <Text size="sm">Phone Position</Text>
           </Group>
 
           <Switch

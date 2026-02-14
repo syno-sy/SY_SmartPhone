@@ -11,6 +11,7 @@ function containerCapacity(state: HomeLayoutState, c: ContainerKey) {
 function cloneState(state: HomeLayoutState): HomeLayoutState {
   return {
     ...state,
+    hiddenAppIds: state.hiddenAppIds ? [...state.hiddenAppIds] : [],
     placements: state.placements.map((p) => ({ ...p })),
   };
 }
@@ -21,6 +22,7 @@ export function defaultState(): HomeLayoutState {
     rows: 5,
     dockCols: 4,
     pages: 2,
+    hiddenAppIds: [],
     placements: [],
   };
 }
@@ -30,10 +32,12 @@ export function normalizeWithRegistry(
 ): HomeLayoutState {
   const next = cloneState(state);
   const regIds = new Set(registry.map((r) => r.id));
-  next.placements = next.placements.filter((p) => regIds.has(p.id));
+  const hidden = new Set((next.hiddenAppIds ?? []).filter((id) => regIds.has(id)));
+  next.hiddenAppIds = Array.from(hidden);
+  next.placements = next.placements.filter((p) => regIds.has(p.id) && !hidden.has(p.id));
   if (next.pages < 1) next.pages = 1;
   const existing = new Set(next.placements.map((p) => p.id));
-  const missing = registry.filter((r) => !existing.has(r.id));
+  const missing = registry.filter((r) => !existing.has(r.id) && !hidden.has(r.id));
   for (const item of missing) {
     const kind = item.kind ?? 'app';
     const size = item.defaultSize ?? { w: 1, h: 1 };
@@ -46,7 +50,8 @@ export function normalizeWithRegistry(
       })
     );
   }
-  return repackAll(next);
+  // Preserve persisted coordinates exactly; do not compact/reorder on load.
+  return next;
 }
 export function getContainerPlacements(state: HomeLayoutState, c: ContainerKey) {
   return state.placements.filter((p) => sameContainer(p, c));
@@ -290,6 +295,14 @@ function pushForwardFrom(
         });
         continue;
       }
+      const pagePlacement = placeAuto(next, {
+        id: item.id,
+        kind: item.kind,
+        w: item.w,
+        h: item.h,
+      });
+      next = ensurePageCount(next, pagePlacement.pageIndex ?? 0);
+      next.placements.push(pagePlacement);
       continue;
     }
     for (let dy = 0; dy < item.h; dy++) {

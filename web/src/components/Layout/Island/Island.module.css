@@ -4,7 +4,7 @@
   left: 50%;
   transform: translateX(-50%);
   height: 27.5px;
-  width: 100%;
+  /* width: 100%; */
   display: flex;
   justify-content: center;
   z-index: 999999999999;
@@ -57,8 +57,7 @@
   position: absolute;
   top: -18px;
   height: 27.5px;
-  left: 4px;
-  width: 100%;
+  width: 95px;
   z-index: 999999999999;
   bottom: 44px;
 }
@@ -66,8 +65,8 @@
 .island_zoo_img {
   position: relative;
   height: 10px;
-  left: 102px;
-  width: auto;
+  left: 10px;
+  width: 75px;
 }
 .phoneCurrentcallImage {
   position: absolute;

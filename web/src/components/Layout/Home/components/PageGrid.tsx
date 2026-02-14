@@ -13,12 +13,18 @@ export function PageGrid({
   pageIndex,
   onOpen,
   showSlots,
+  editMode,
+  onDeleteApp,
+  onHoldToEdit,
 }: {
   state: HomeLayoutState;
   registryMap: Map<string, RegistryItem>;
   pageIndex: number;
   onOpen: (id: string) => void;
   showSlots: boolean;
+  editMode: boolean;
+  onDeleteApp: (id: string) => void;
+  onHoldToEdit: () => void;
 }) {
   const placements = getContainerPlacements(state, { type: 'page', pageIndex });
   const sorted = placements.slice().sort((a, b) => a.y - b.y || a.x - b.x);
@@ -49,7 +55,14 @@ export function PageGrid({
                   gridRow: `${p.y + 1} / span ${p.h}`,
                 }}
               >
-                <SortableTile item={item} w={p.w} onClick={() => onOpen(p.id)} />
+                <SortableTile
+                  item={item}
+                  w={p.w}
+                  onClick={() => onOpen(p.id)}
+                  editMode={editMode}
+                  onDelete={onDeleteApp}
+                  onHoldToEdit={onHoldToEdit}
+                />
               </Box>
             );
           })}

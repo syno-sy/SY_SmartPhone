@@ -10,11 +10,11 @@ type SettingsRowProps = {
 
 export function SettingsRow({ icon, label, color, onClick }: SettingsRowProps) {
   return (
-    <Group m={2} onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
+    <Group my={6} onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
       <ThemeIcon variant="light" radius="md" color={color}>
         <Icon icon={icon} width={18} />
       </ThemeIcon>
-      <Text>{label}</Text>
+      <Text size="sm">{label}</Text>
     </Group>
   );
 }

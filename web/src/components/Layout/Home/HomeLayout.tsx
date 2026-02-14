@@ -28,6 +28,8 @@ import {
   findPlacement,
   moveToSlotSwapToward,
   normalizeWithRegistry,
+  removePlacement,
+  repackContainer,
 } from './engine/homeEngine';
 import { loadLayoutFromDB, saveLayoutDebounced } from './engine/homePersistence';
 import type { HomeLayoutState, RegistryItem } from './engine/homeTypes';
@@ -38,6 +40,9 @@ const GRID_PADDING = 18;
 const GRID_GAP = 14;
 const GRID_ROW_HEIGHT = 86;
 const PAGES_TOP_PADDING = 18;
+const HOLD_TO_EDIT_DELAY_MS = 5000;
+const HOLD_TO_EDIT_TOLERANCE = 36;
+const EDIT_TOUCH_DELAY_MS = 220;
 
 const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
 
@@ -96,13 +101,23 @@ function getPointFromEvent(event: Event | null): { x: number; y: number } | null
   return null;
 }
 
-export default function HomeLayout() {
+export default function HomeLayout({
+  isEditMode,
+  onEditModeChange,
+}: {
+  isEditMode: boolean;
+  onEditModeChange: (next: boolean) => void;
+}) {
   const sensors = useSensors(
     useSensor(TouchSensor, {
-      activationConstraint: { delay: 220, tolerance: 8 },
+      activationConstraint: isEditMode
+        ? { delay: EDIT_TOUCH_DELAY_MS, tolerance: 8 }
+        : { delay: HOLD_TO_EDIT_DELAY_MS, tolerance: HOLD_TO_EDIT_TOLERANCE },
     }),
     useSensor(PointerSensor, {
-      activationConstraint: { distance: 8 },
+      activationConstraint: isEditMode
+        ? { distance: 8 }
+        : { delay: HOLD_TO_EDIT_DELAY_MS, tolerance: HOLD_TO_EDIT_TOLERANCE },
     })
   );
 
@@ -143,7 +158,26 @@ export default function HomeLayout() {
     pageRef.current = page;
   }, [page]);
 
+  useEffect(() => {
+    setPage((prev) => Math.min(prev, Math.max(0, state.pages - 1)));
+  }, [state.pages]);
+
+  useEffect(() => {
+    if (isEditMode) return;
+    if (!dragging && !activeId) return;
+
+    blockOpenUntilRef.current = performance.now() + 120;
+    dragStartPointerRef.current = null;
+    dragPointerRef.current = null;
+    setDragging(false);
+    setActiveId(null);
+  }, [isEditMode, dragging, activeId]);
+
   function onDragStart(e: DragStartEvent) {
+    if (!isEditMode) {
+      onEditModeChange(true);
+    }
+
     blockOpenUntilRef.current = performance.now() + 250;
     lastAutoPageTurnRef.current = 0;
 
@@ -327,13 +361,40 @@ export default function HomeLayout() {
 
   function handleOpen(id: string) {
     if (performance.now() < blockOpenUntilRef.current) return;
+    if (isEditMode) return;
     if (dragging || activeId) return;
     if (!appMap.has(id)) return;
     setOpenedAppId(id);
   }
 
+  function handleHoldToEdit() {
+    if (isEditMode) return;
+    blockOpenUntilRef.current = performance.now() + 320;
+    onEditModeChange(true);
+  }
+
   function closeOpenedApp() {
     setOpenedAppId(null);
+  }
+
+  function deleteApp(id: string) {
+    if (!isEditMode) return;
+
+    setState((prev) => {
+      const placement = findPlacement(prev, id);
+      if (!placement || placement.kind !== 'app') return prev;
+
+      const next = removePlacement(prev, id);
+      const hidden = new Set(next.hiddenAppIds ?? []);
+      hidden.add(id);
+      next.hiddenAppIds = Array.from(hidden);
+
+      if (placement.container === 'dock') {
+        return repackContainer(next, { type: 'dock' });
+      }
+
+      return repackContainer(next, { type: 'page', pageIndex: placement.pageIndex ?? 0 });
+    });
   }
 
   function onPointerDown(ev: React.PointerEvent) {
@@ -461,6 +522,9 @@ export default function HomeLayout() {
                   pageIndex={i}
                   showSlots={dragging && page === i}
                   onOpen={handleOpen}
+                  editMode={isEditMode}
+                  onDeleteApp={deleteApp}
+                  onHoldToEdit={handleHoldToEdit}
                 />
               </div>
             ))}
@@ -469,7 +533,15 @@ export default function HomeLayout() {
           <HomePager page={page} pages={state.pages} onChange={setPage} />
         </Box>
 
-        <Dock state={state} registryMap={registryMap} showSlots={dragging} onOpen={handleOpen} />
+        <Dock
+          state={state}
+          registryMap={registryMap}
+          showSlots={dragging}
+          onOpen={handleOpen}
+          editMode={isEditMode}
+          onDeleteApp={deleteApp}
+          onHoldToEdit={handleHoldToEdit}
+        />
 
         <DragOverlay dropAnimation={null} adjustScale={false} modifiers={[snapCenterToCursor]}>
           {overlayItem ? (

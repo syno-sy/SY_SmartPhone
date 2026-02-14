@@ -68,4 +68,10 @@ export const APP_LIST: AppMeta[] = [
     icon: './img/apps/bank.png',
     component: Banking,
   },
+  {
+    id: 'socials',
+    name: 'Socials',
+    icon: './img/apps/socials.png',
+    component: lazy(() => import('./Socials/Socials')), 
+  }
 ];

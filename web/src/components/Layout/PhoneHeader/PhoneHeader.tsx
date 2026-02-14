@@ -52,7 +52,13 @@ function BatteryPill({
     </div>
   );
 }
-export default function PhoneHeader() {
+export default function PhoneHeader({
+  isHomeEditMode = false,
+  onDoneHomeEdit,
+}: {
+  isHomeEditMode?: boolean;
+  onDoneHomeEdit?: () => void;
+}) {
   const statusBarStyle = useStatusBarStyle();
   const [batteryPercentage, setBatteryPercentage] = useState(100);
   const [batteryCharging, setBatteryCharging] = useState(false);
@@ -67,11 +73,17 @@ export default function PhoneHeader() {
           3:16
         </Text>
 
-        <Flex gap={3} justify="center" align="center">
-          <Cellular />
-          <Wifi />
-          <BatteryPill percentage={batteryPercentage} charging={batteryCharging} showPercent />
-        </Flex>
+        {isHomeEditMode ? (
+          <button type="button" className={classes.doneButton} onClick={() => onDoneHomeEdit?.()}>
+            Done
+          </button>
+        ) : (
+          <Flex gap={3} justify="center" align="center">
+            <Cellular />
+            <Wifi />
+            <BatteryPill percentage={batteryPercentage} charging={batteryCharging} showPercent />
+          </Flex>
+        )}
       </Group>
     </div>
   );

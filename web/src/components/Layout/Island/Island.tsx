@@ -48,14 +48,13 @@ function Island() {
   });
   return (
     <div className={classes.island}>
-      <div className={classes.islandContainer}></div>
-
-      {config.islandZoo && (
-        <div className={classes.island_zoo}>
-          <img className={classes.island_zoo_img} src={config.islandZoo_url} alt="" />
-        </div>
-      )}
-
+      <div className={classes.islandContainer}>
+        {config.islandZoo && (
+          <div className={classes.island_zoo}>
+            <img className={classes.island_zoo_img} src={config.islandZoo_url} alt="" />
+          </div>
+        )}
+      </div>
       <div
         className={classes.islandCallAlert}
         style={{

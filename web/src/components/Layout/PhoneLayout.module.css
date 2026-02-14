@@ -173,20 +173,6 @@
   z-index: 140;
 }
 
-.homeButton {
-  cursor: pointer;
-  width: 110px;
-  height: 4px;
-  background-color: black;
-  border-radius: 10px;
-  position: absolute;
-  bottom: 14;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 999999999;
-  transition: all 0.4s;
-}
-
 .dragdown {
   cursor: pointer;
   background-color: black;

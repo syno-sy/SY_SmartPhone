@@ -42,6 +42,7 @@
 
 .tile,
 .tilePreview {
+  position: relative;
   width: 100%;
   height: 86px;
   border-radius: 18px;
@@ -57,6 +58,15 @@
   border-radius: 22px;
 }
 
+.tileContent {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
 .icon {
   width: 56px;
   height: 56px;
@@ -65,6 +75,10 @@
   backdrop-filter: blur(10px);
   display: grid;
   place-items: center;
+}
+
+.iconEditing {
+  animation: jiggle 120ms ease-in-out infinite alternate;
 }
 
 .widgetTile {
@@ -92,6 +106,36 @@
 .title {
   margin-top: 6px;
   color: rgba(255, 255, 255, 0.9);
+}
+
+.deleteBadge {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 999px;
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.78);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  z-index: 4;
+}
+
+@keyframes jiggle {
+  from {
+    transform: rotate(-2deg);
+  }
+
+  to {
+    transform: rotate(2deg);
+  }
 }
 
 .pager {
@@ -140,7 +184,7 @@
 
 .gridSlots {
   position: absolute;
-  inset: 18px 18px 0 18px;
+  inset: 18px 8px 0 8px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   grid-auto-rows: 86px;
@@ -224,11 +268,11 @@
 
 .homeButton {
   cursor: pointer;
-  width: 110px;
-  height: 4px;
+  width: 95px;
+  height: 5px;
   border-radius: 10px;
   position: absolute;
-  bottom: 5px;
+  bottom: 8px;
   transform: translateX(-50%);
   z-index: 999999999;
   transition: all 0.4s;

@@ -12,11 +12,17 @@ export function Dock({
   registryMap,
   onOpen,
   showSlots,
+  editMode,
+  onDeleteApp,
+  onHoldToEdit,
 }: {
   state: HomeLayoutState;
   registryMap: Map<string, RegistryItem>;
   onOpen: (id: string) => void;
   showSlots: boolean;
+  editMode: boolean;
+  onDeleteApp: (id: string) => void;
+  onHoldToEdit: () => void;
 }) {
   const placements = getContainerPlacements(state, { type: 'dock' });
   const sorted = placements.slice().sort((a, b) => a.x - b.x);
@@ -36,7 +42,15 @@ export function Dock({
             if (!item) return null;
             return (
               <Box key={p.id} style={{ width: `${100 / state.dockCols}%` }}>
-                <SortableTile item={item} w={1} showTitle={false} onClick={() => onOpen(p.id)} />
+                <SortableTile
+                  item={item}
+                  w={1}
+                  showTitle={false}
+                  onClick={() => onOpen(p.id)}
+                  editMode={editMode}
+                  onDelete={onDeleteApp}
+                  onHoldToEdit={onHoldToEdit}
+                />
               </Box>
             );
           })}

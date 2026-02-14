@@ -1,0 +1,142 @@
+.root {
+  width: 100%;
+  height: 100%;
+  padding: 58px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    linear-gradient(180deg, rgba(7, 8, 11, 0.12) 0%, rgba(7, 8, 11, 0.72) 100%),
+    radial-gradient(circle at 50% 14%, rgba(255, 255, 255, 0.2), transparent 48%);
+  backdrop-filter: blur(4px);
+  color: #fff;
+}
+
+.clockBlock {
+  text-align: center;
+  margin-top: 2px;
+}
+
+.time {
+  font-size: 52px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+
+.date {
+  margin-top: 6px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.helperText {
+  min-height: 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #ffd3d3;
+  text-align: center;
+}
+
+.bottomBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.promptWrap {
+  min-height: 930px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.promptText {
+  font-size: 14px;
+  text-align: center;
+  opacity: 0.92;
+}
+
+.passcodePanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.passcodeTitle {
+  margin-top: 8px;
+  font-size: 46px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+}
+
+.passcodeDots {
+  margin-top: 18px;
+  display: flex;
+  gap: 12px;
+}
+
+.passcodeDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.96);
+  background: transparent;
+}
+
+.passcodeDotFilled {
+  background: #ffffff;
+}
+
+.keypad {
+  margin-top: 26px;
+  width: 100%;
+  max-width: 280px;
+}
+
+.keypadButton {
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+
+.keypadButton:active {
+  transform: scale(0.97);
+}
+
+.keypadButtonGhost {
+  width: 78px;
+  height: 78px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.keypadNumber {
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.cancelText {
+  margin-top: 4px;
+  font-size: 16px;
+  opacity: 0.95;
+  cursor: pointer;
+}
+
+.lockScreenHomeButton {
+  cursor: pointer;
+  width: 95px;
+  height: 5px;
+  border-radius: 10px;
+  position: absolute;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 999999999;
+  transition: all 0.4s;
+}

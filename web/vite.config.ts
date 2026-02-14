@@ -40,7 +40,6 @@ function copyStaticResourceFolders(): Plugin {
       const folderCopies: Array<{ source: string; target: string }> = [
         { source: 'img', target: 'img' },
         { source: 'sounds', target: 'sounds' },
-        { source: 'font', target: 'fonts' },
       ];
 
       for (const { source, target } of folderCopies) {

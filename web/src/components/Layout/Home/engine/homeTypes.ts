@@ -33,5 +33,6 @@ export type HomeLayoutState = {
   rows: number;
   dockCols: number;
   pages: number;
+  hiddenAppIds?: AppId[];
   placements: Placement[];
 };

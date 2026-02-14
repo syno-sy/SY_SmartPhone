@@ -8,13 +8,16 @@ type SettingsHeaderProps = {
 
 function SettingsModuleHeader({ title, onBack }: SettingsHeaderProps) {
   return (
-    <Group mb={'md'}>
+    <Group mb="md" w="100%" h={28} justify="center" pos="relative">
       {onBack && (
-        <ActionIcon variant="light" onClick={onBack}>
+        <ActionIcon variant="light" onClick={onBack} pos="absolute" left={0}>
           <Icon icon="solar:alt-arrow-left-linear" width={24} height={24} />
         </ActionIcon>
       )}
-      <Text fw={600}>{title}</Text>
+
+      <Text size="sm" fw={400} ta="center">
+        {title}
+      </Text>
     </Group>
   );
 }

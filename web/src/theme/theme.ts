@@ -17,11 +17,12 @@ export const theme = createTheme({
   colors: {
     deepRed: DeepRed,
   },
+  focusRing: 'never',
   primaryColor: 'deepRed',
   defaultRadius: 'xl',
-  fontFamily: 'Quicksand, sans-serif',
-  fontFamilyMonospace: 'Monaco, Courier, monospace',
+  fontFamily: 'Roboto, sans-serif',
+  fontFamilyMonospace: 'Roboto Mono, monospace    ',
   headings: {
-    fontFamily: `Quicksand, ${DEFAULT_THEME.fontFamily}`,
+    fontFamily: `Roboto, ${DEFAULT_THEME.fontFamily}`,
   },
 });
