@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Flex, Group, Paper, Stack, Text, Transition } from '@mantine/core';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
-//import { debugData } from '../../utils/debugData';
+import { upsertPhoneNotification } from '../../stores/notifications';
+// import { debugData } from '../../utils/debugData';
+import { fetchNui } from '../../utils/fetchNui';
 import classes from './Notification.module.css';
 
 type NotifPayload = {
@@ -10,6 +12,9 @@ type NotifPayload = {
   message: string;
   iconUrl?: string;
   durationMs?: number;
+  appId?: string;
+  app?: string;
+  openApp?: string;
 };
 
 type NotifItem = {
@@ -17,8 +22,18 @@ type NotifItem = {
   title: string;
   message: string;
   iconUrl?: string;
+  appId: string | null;
   createdAt: number;
   durationMs: number;
+};
+
+type NotificationOpenIntent = {
+  notificationId: string;
+  appId: string | null;
+};
+
+type PhoneNotificationProps = {
+  onNotificationOpen?: (intent: NotificationOpenIntent) => void;
 };
 
 const DEFAULT_DURATION = 5000;
@@ -30,6 +45,18 @@ function makeId(payload?: NotifPayload) {
   return String(seed);
 }
 
+function normalizeAppId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const next = value.trim().toLowerCase();
+  return next.length > 0 ? next : null;
+}
+
+function resolvePayloadAppId(payload: NotifPayload): string | null {
+  return (
+    normalizeAppId(payload.appId) ?? normalizeAppId(payload.app) ?? normalizeAppId(payload.openApp)
+  );
+}
+
 // debugData(
 //   [
 //     {
@@ -37,9 +64,10 @@ function makeId(payload?: NotifPayload) {
 //       data: {
 //         visible: true,
 //         id: 'notif-1',
-//         title: 'New Message',
-//         message: 'You received a message from John',
-//         iconUrl: 'https://i.imgur.com/8Km9tLL.png',
+//         title: 'Settings',
+//         message: 'Display brightness was changed',
+//         iconUrl: './img/apps/settings.png',
+//         appId: 'settings',
 //         durationMs: 5000,
 //       },
 //     },
@@ -48,10 +76,11 @@ function makeId(payload?: NotifPayload) {
 //       data: {
 //         visible: true,
 //         id: 'notif-2',
-//         title: 'Bank',
-//         message: '₹25,000 credited to your account',
-//         iconUrl: 'https://i.imgur.com/QCNbOAo.png',
-//         durationMs: 5000,
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
 //       },
 //     },
 //     {
@@ -59,17 +88,78 @@ function makeId(payload?: NotifPayload) {
 //       data: {
 //         visible: true,
 //         id: 'notif-3',
-//         title: 'System',
-//         message: 'Your vehicle has been impounded',
-//         iconUrl: 'https://i.imgur.com/Z6qK8XH.png',
-//         durationMs: 6000,
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
+//       },
+//     },
+//     {
+//       action: 'phoneNotification',
+//       data: {
+//         visible: true,
+//         id: 'notif-4',
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
+//       },
+//     },
+//     {
+//       action: 'phoneNotification',
+//       data: {
+//         visible: true,
+//         id: 'notif-5',
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
+//       },
+//     },
+//     {
+//       action: 'phoneNotification',
+//       data: {
+//         visible: true,
+//         id: 'notif-6',
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
+//       },
+//     },
+//     {
+//       action: 'phoneNotification',
+//       data: {
+//         visible: true,
+//         id: 'notif-7',
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
+//       },
+//     },
+//     {
+//       action: 'phoneNotification',
+//       data: {
+//         visible: true,
+//         id: 'notif-8',
+//         title: 'Messages',
+//         message: 'You received a new message',
+//         iconUrl: './img/apps/messages.png',
+//         appId: 'message',
+//         durationMs: 7000,
 //       },
 //     },
 //   ],
 //   1200
 // );
 
-export default function PhoneNotification() {
+export default function PhoneNotification({ onNotificationOpen }: PhoneNotificationProps) {
   const [visible, setVisible] = useState(false);
   const [items, setItems] = useState<NotifItem[]>([]);
   const timeoutsRef = useRef<Map<string, number>>(new Map());
@@ -80,10 +170,7 @@ export default function PhoneNotification() {
   const lastSoundAtRef = useRef<number>(0);
   const [audioReady, setAudioReady] = useState(false);
 
-  const soundSrc = useMemo(
-    () => new URL('../../../sounds/phone_notification.mp3', import.meta.url).href,
-    []
-  );
+  const soundSrc = useMemo(() => new URL('', import.meta.url).href, []);
 
   useEffect(() => {
     const Ctx = window.AudioContext || (window as any).webkitAudioContext;
@@ -173,6 +260,8 @@ export default function PhoneNotification() {
   const add = (payload: NotifPayload) => {
     const id = makeId(payload);
     const durationMs = payload.durationMs ?? DEFAULT_DURATION;
+    const appId = resolvePayloadAppId(payload);
+    const createdAt = Date.now();
 
     setItems((prev) => {
       const next: NotifItem[] = [
@@ -181,13 +270,36 @@ export default function PhoneNotification() {
           title: payload.title ?? 'Notification',
           message: payload.message ?? '',
           iconUrl: payload.iconUrl,
-          createdAt: Date.now(),
+          appId,
+          createdAt,
           durationMs,
         },
         ...prev,
       ];
       return next.slice(0, MAX_STACK);
     });
+
+    upsertPhoneNotification({
+      id,
+      title: payload.title ?? 'Notification',
+      message: payload.message ?? '',
+      iconUrl: payload.iconUrl,
+      appId,
+      createdAt,
+    });
+
+    void fetchNui<{ ok: boolean }>(
+      'phoneNotification:save',
+      {
+        id,
+        title: payload.title ?? 'Notification',
+        message: payload.message ?? '',
+        iconUrl: payload.iconUrl,
+        appId,
+        createdAt,
+      },
+      { ok: true }
+    ).catch(() => {});
 
     const timeoutId = window.setTimeout(() => remove(id), durationMs);
     timeoutsRef.current.set(id, timeoutId);
@@ -197,9 +309,12 @@ export default function PhoneNotification() {
 
   useNuiEvent<any>('phoneNotification', (data) => {
     if (!data) return;
-    if (data.visible === false) return;
+    if (data.visible === false) {
+      setVisible(false);
+      return;
+    }
 
-    setVisible(!!data.visible);
+    setVisible(true);
 
     add({
       id: data.id,
@@ -207,6 +322,9 @@ export default function PhoneNotification() {
       message: data.message ?? '',
       iconUrl: data.iconUrl,
       durationMs: data.durationMs,
+      appId: data.appId,
+      app: data.app,
+      openApp: data.openApp,
     });
   });
 
@@ -219,11 +337,23 @@ export default function PhoneNotification() {
           {(styles) => (
             <Stack gap={2} style={{ ...styles, zIndex: 999999999999 }}>
               {items.map((n) => (
-                <Paper key={n.id} mx={5} w="97%" p="xs" className={classes.notificationContainer}>
+                <Paper
+                  key={n.id}
+                  mx={5}
+                  w="97%"
+                  p="xs"
+                  className={classes.notificationContainer}
+                  onClick={() =>
+                    onNotificationOpen?.({
+                      notificationId: n.id,
+                      appId: n.appId,
+                    })
+                  }
+                >
                   <Group align="flex-start" wrap="nowrap">
                     <Avatar src={n.iconUrl} radius="xl" />
                     <Flex direction="column" style={{ flex: 1 }}>
-                      <Text fw={700} size="sm" lineClamp={1}>
+                      <Text fw={700} c={'white'} size="sm" lineClamp={1}>
                         {n.title}
                       </Text>
                       <Text size="xs" c="dimmed" lineClamp={2}>

@@ -1,11 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
 import PhoneLayout from './components/Layout/PhoneLayout';
-import { getPhoneUiConfigSnapshot, hydratePhoneUiConfigFromLua } from './stores/phoneUiConfig';
+import { useNuiEvent } from './hooks/useNuiEvent';
+import {
+  applyPhoneUiConfigFromLua,
+  getPhoneUiConfigSnapshot,
+  hydratePhoneUiConfigFromLua,
+} from './stores/phoneUiConfig';
 
 const App: React.FC = () => {
   const { setColorScheme } = useMantineColorScheme();
   const [ready, setReady] = useState(false);
+
+  useNuiEvent('phoneUi:setConfig', (data) => {
+    applyPhoneUiConfigFromLua(data);
+    const { darkMode } = getPhoneUiConfigSnapshot();
+    setColorScheme(darkMode ? 'dark' : 'light');
+  });
 
   useEffect(() => {
     let cancelled = false;

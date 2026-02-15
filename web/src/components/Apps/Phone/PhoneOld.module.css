@@ -1,0 +1,301 @@
+.phoneApp {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(10, 18, 27, 0.92) 0%, rgba(12, 25, 38, 0.9) 100%);
+  color: #eef5ff;
+  position: relative;
+  overflow: hidden;
+}
+
+.tabBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 14px 14px 8px;
+}
+
+.tabButton {
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(238, 245, 255, 0.74);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 8px 10px;
+}
+
+.tabButtonActive {
+  background: rgba(49, 162, 255, 0.26);
+  color: #f8fcff;
+}
+
+.errorBanner {
+  margin: 0 14px 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  background: rgba(255, 76, 76, 0.2);
+  color: #ffd6d6;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 14px 16px;
+}
+
+.list {
+  height: 100%;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.empty {
+  opacity: 0.68;
+  font-size: 12px;
+  text-align: center;
+  margin-top: 24px;
+}
+
+.recentRow {
+  width: 100%;
+  border: 0;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.recentMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recentName {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recentNumber {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.recentMeta {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+}
+
+.recentTime {
+  opacity: 0.72;
+}
+
+.callType {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+.callTypeincoming {
+  color: #7fe4b0;
+}
+
+.callTypeoutgoing {
+  color: #9fd3ff;
+}
+
+.callTypemissed {
+  color: #ff9d9d;
+}
+
+.keypadPane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dialDisplay {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: center;
+  margin-bottom: 10px;
+  min-height: 22px;
+}
+
+.keyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.keyButton {
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef5ff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.keypadActions {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.secondaryButton {
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f0f6ff;
+  font-size: 11px;
+  font-weight: 600;
+  height: 34px;
+}
+
+.callButton {
+  border: 0;
+  border-radius: 10px;
+  background: #2eaf66;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  height: 34px;
+}
+
+.anonymousToggle {
+  margin-top: 10px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.9;
+}
+
+.quickContacts {
+  margin-top: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.quickTitle {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-bottom: 6px;
+}
+
+.quickList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.quickContact {
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #eef5ff;
+  text-align: left;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quickContact span {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quickContact small {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.callOverlay {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 18px;
+  border-radius: 14px;
+  background: rgba(7, 15, 23, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.36);
+  padding: 12px;
+}
+
+.callLabel {
+  font-size: 11px;
+  opacity: 0.76;
+  margin-bottom: 4px;
+}
+
+.callName {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.callNumber {
+  font-size: 12px;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.callTime {
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.callActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.declineButton,
+.answerButton {
+  border: 0;
+  border-radius: 10px;
+  height: 34px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 14px;
+}
+
+.declineButton {
+  background: #d94343;
+}
+
+.answerButton {
+  background: #27b15f;
+}

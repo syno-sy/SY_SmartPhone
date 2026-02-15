@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { ActionIcon, SimpleGrid, Text } from '@mantine/core';
+import {
+  clearPhoneNotifications,
+  removePhoneNotification,
+  usePhoneNotifications,
+  type PhoneNotificationEntry,
+} from '../../../stores/notifications';
 import classes from './LockScreen.module.css';
 
 const DEFAULT_PIN_LENGTH = 6;
+
+type NotificationOpenIntent = {
+  notificationId: string;
+  appId: string;
+};
 
 type LockScreenProps = {
   isVisible: boolean;
@@ -11,6 +22,9 @@ type LockScreenProps = {
   pinLength?: number;
   onUnlockWithoutPassword: () => void;
   onUnlockWithPassword: (password: string) => boolean;
+  onNotificationOpen: (intent: NotificationOpenIntent) => void;
+  onOpenCamera: () => void;
+  onToggleTorch: () => Promise<boolean>;
 };
 
 export default function LockScreen({
@@ -19,11 +33,18 @@ export default function LockScreen({
   pinLength = DEFAULT_PIN_LENGTH,
   onUnlockWithoutPassword,
   onUnlockWithPassword,
+  onNotificationOpen,
+  onOpenCamera,
+  onToggleTorch,
 }: LockScreenProps) {
   const [showPinEntry, setShowPinEntry] = useState(false);
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
+  const [pendingNotificationIntent, setPendingNotificationIntent] =
+    useState<NotificationOpenIntent | null>(null);
+  const [torchEnabled, setTorchEnabled] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  const notifications = usePhoneNotifications();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -31,16 +52,21 @@ export default function LockScreen({
   }, []);
 
   const timeLabel = useMemo(
-    () => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(now),
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(now),
     [now]
   );
 
   const dateLabel = useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
-        weekday: 'long',
-        month: 'long',
+        weekday: 'short',
         day: 'numeric',
+        month: 'short',
       }).format(now),
     [now]
   );
@@ -56,6 +82,7 @@ export default function LockScreen({
     setShowPinEntry(false);
     setInput('');
     setError('');
+    setPendingNotificationIntent(null);
   }, [hasPassword]);
 
   useEffect(() => {
@@ -63,6 +90,7 @@ export default function LockScreen({
       setShowPinEntry(false);
       setInput('');
       setError('');
+      setPendingNotificationIntent(null);
     }
   }, [isVisible]);
 
@@ -96,6 +124,7 @@ export default function LockScreen({
     setShowPinEntry(false);
     setInput('');
     setError('');
+    setPendingNotificationIntent(null);
   }
 
   function tryUnlockPin(attempt: string) {
@@ -104,6 +133,11 @@ export default function LockScreen({
       setError('Incorrect PIN');
       setInput('');
       return false;
+    }
+
+    if (pendingNotificationIntent) {
+      onNotificationOpen(pendingNotificationIntent);
+      setPendingNotificationIntent(null);
     }
 
     setInput('');
@@ -146,14 +180,69 @@ export default function LockScreen({
     if (error) setError('');
   }
 
+  function handleNotificationPress(notification: PhoneNotificationEntry) {
+    if (!notification.appId) return;
+
+    const intent: NotificationOpenIntent = {
+      notificationId: notification.id,
+      appId: notification.appId,
+    };
+
+    if (hasPassword) {
+      setPendingNotificationIntent(intent);
+      setShowPinEntry(true);
+      setInput('');
+      setError('');
+      return;
+    }
+
+    onNotificationOpen(intent);
+    onUnlockWithoutPassword();
+  }
+
+  function clearNotification(id: string) {
+    if (pendingNotificationIntent?.notificationId === id) {
+      setPendingNotificationIntent(null);
+    }
+    removePhoneNotification(id);
+  }
+
+  function clearAll() {
+    setPendingNotificationIntent(null);
+    clearPhoneNotifications();
+  }
+
+  function handleOpenCamera() {
+    onOpenCamera();
+  }
+
+  function handleToggleTorch() {
+    void onToggleTorch()
+      .then((enabled) => {
+        setTorchEnabled(enabled);
+      })
+      .catch(() => {});
+  }
+
   const showPasscodeView = hasPassword && showPinEntry;
 
   return (
     <div className={classes.root}>
+      <div className={classes.topBlock}>
+        {!showPasscodeView && (
+          <>
+            <div className={classes.clockBlock}>
+              <Text className={classes.date}>{dateLabel}</Text>
+              <Text className={classes.time}>{timeLabel}</Text>
+            </div>
+          </>
+        )}
+      </div>
+
       <div className={classes.bottomBlock}>
         {showPasscodeView ? (
           <div className={classes.passcodePanel}>
-            <Text mt={45}>Enter Passcode</Text>
+            <Text mt={35}>Enter Passcode</Text>
 
             <div className={classes.passcodeDots}>
               {Array.from({ length: effectivePinLength }).map((_, index) => (
@@ -201,25 +290,99 @@ export default function LockScreen({
             </SimpleGrid>
 
             <Text className={classes.helperText}>{error}</Text>
-
-            <Text className={classes.cancelText} onClick={resetPinEntry}>
-              Cancel
-            </Text>
           </div>
         ) : (
           <>
-            <div className={classes.clockBlock}>
-              {!showPasscodeView && (
-                <>
-                  <Text className={classes.time}>{timeLabel}</Text>
-                  <Text className={classes.date}>{dateLabel}</Text>
-                </>
-              )}
-            </div>
-            <div className={classes.promptWrap}>
+            {notifications.length > 0 && (
+              <div className={classes.notificationsWrap}>
+                <div className={classes.notificationsHeader}>
+                  <Text className={classes.notificationsLabel}>Notifications</Text>
+                  <button type="button" className={classes.clearAllButton} onClick={clearAll}>
+                    Clear all
+                  </button>
+                </div>
+
+                <div className={classes.notificationsList}>
+                  {notifications.map((notification) => {
+                    const canOpen = !!notification.appId;
+                    return (
+                      <div
+                        key={notification.id}
+                        className={`${classes.notificationCard} ${canOpen ? classes.notificationCardClickable : ''}`}
+                        role={canOpen ? 'button' : undefined}
+                        tabIndex={canOpen ? 0 : undefined}
+                        onClick={() => {
+                          if (canOpen) handleNotificationPress(notification);
+                        }}
+                        onKeyDown={(event) => {
+                          if (!canOpen) return;
+                          if (event.key !== 'Enter' && event.key !== ' ') return;
+                          event.preventDefault();
+                          handleNotificationPress(notification);
+                        }}
+                      >
+                        <div className={classes.notificationBody}>
+                          <img
+                            src={notification.iconUrl || './img/app_details/default.png'}
+                            alt=""
+                            className={classes.notificationIcon}
+                          />
+                          <div className={classes.notificationTextBlock}>
+                            <Text className={classes.notificationTitle} lineClamp={1}>
+                              {notification.title}
+                            </Text>
+                            <Text className={classes.notificationMessage} lineClamp={2}>
+                              {notification.message}
+                            </Text>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          className={classes.notificationClearButton}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            clearNotification(notification.id);
+                          }}
+                          aria-label="Clear notification"
+                        >
+                          <Icon icon="lucide:x" width="14" height="14" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* <div className={classes.promptWrap}>
               <Text className={classes.promptText}>
-                {hasPassword ? 'Press Home to enter PIN' : 'Press Home to open phone'}
+                {hasPassword && pendingNotificationIntent
+                  ? 'Enter PIN to open notification app'
+                  : hasPassword
+                    ? 'Press Home to enter PIN'
+                    : 'Press Home to open phone'}
               </Text>
+            </div> */}
+
+            <div className={classes.quickActions}>
+              <button
+                type="button"
+                className={`${classes.quickActionButton} ${torchEnabled ? classes.quickActionButtonActive : ''}`}
+                onClick={handleToggleTorch}
+                aria-label="Toggle torch"
+              >
+                <Icon icon="solar:flashlight-bold" width="20" height="20" />
+              </button>
+
+              <button
+                type="button"
+                className={classes.quickActionButton}
+                onClick={handleOpenCamera}
+                aria-label="Open camera"
+              >
+                <Icon icon="solar:camera-bold" width="20" height="20" />
+              </button>
             </div>
           </>
         )}

@@ -1,8 +1,9 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
 import { useStackNav } from '../../../hooks/useStackNav';
 import { setStatusBarOverride } from '../../../stores/statusBar';
 import HomeSettings from './HomeSettings';
+import classes from './Settings.module.css';
 import About from './modules/About/About';
 import Account from './modules/Account/Account';
 import Display from './modules/Display/Display';
@@ -39,16 +40,50 @@ const SETTINGS_PAGES: Record<SettingsRouteName, (props: PageProps) => ReactNode>
 
 function Settings() {
   const { colorScheme } = useMantineColorScheme();
+  const settingsBackground = colorScheme === 'dark' ? '#000' : '#fff';
+
   useEffect(() => {
     setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
     return () => setStatusBarOverride(null);
   }, []);
 
   const { current, push, back } = useStackNav<SettingsRouteName>('home');
+  const [transitionKey, setTransitionKey] = useState(0);
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
+  const previousRouteRef = useRef<SettingsRouteName>(current);
+
+  useEffect(() => {
+    if (previousRouteRef.current === current) return;
+    previousRouteRef.current = current;
+    setTransitionKey((prev) => prev + 1);
+  }, [current]);
+
+  const goForward = (route: SettingsRouteName) => {
+    setDirection('forward');
+    push(route);
+  };
+
+  const goBack = () => {
+    setDirection('back');
+    back();
+  };
 
   const Page = SETTINGS_PAGES[current];
+  const pageClassName = `${classes.page} ${
+    transitionKey === 0
+      ? ''
+      : direction === 'forward'
+        ? classes.pageEnterFromRight
+        : classes.pageEnterFromLeft
+  }`.trim();
 
-  return Page({ push, back });
+  return (
+    <div className={classes.viewport} style={{ backgroundColor: settingsBackground }}>
+      <div key={`${current}-${transitionKey}`} className={pageClassName}>
+        {Page({ push: goForward, back: goBack })}
+      </div>
+    </div>
+  );
 }
 
 export default Settings;

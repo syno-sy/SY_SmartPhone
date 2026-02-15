@@ -11,9 +11,9 @@ debugData([
   { action: 'batteryCharging', data: 0 },
 ]);
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
-const Wifi = () => <Icon icon="material-symbols:wifi-rounded" width="20" height="20" />;
+const Wifi = () => <Icon icon="material-symbols:wifi-rounded" width="16" height="16" />;
 const Cellular = () => (
-  <Icon icon="material-symbols:android-cell-5-bar-rounded" width="20" height="20" />
+  <Icon icon="material-symbols:android-cell-5-bar-rounded" width="16" height="16" />
 );
 
 function BatteryPill({

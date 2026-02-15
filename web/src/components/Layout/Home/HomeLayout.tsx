@@ -43,6 +43,7 @@ const PAGES_TOP_PADDING = 18;
 const HOLD_TO_EDIT_DELAY_MS = 5000;
 const HOLD_TO_EDIT_TOLERANCE = 36;
 const EDIT_TOUCH_DELAY_MS = 220;
+const APP_TRANSITION_MS = 240;
 
 const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
 
@@ -104,9 +105,13 @@ function getPointFromEvent(event: Event | null): { x: number; y: number } | null
 export default function HomeLayout({
   isEditMode,
   onEditModeChange,
+  forcedOpenAppId,
+  onForcedOpenHandled,
 }: {
   isEditMode: boolean;
   onEditModeChange: (next: boolean) => void;
+  forcedOpenAppId?: string | null;
+  onForcedOpenHandled?: (opened: boolean) => void;
 }) {
   const sensors = useSensors(
     useSensor(TouchSensor, {
@@ -126,7 +131,10 @@ export default function HomeLayout({
 
   const [state, setState] = useState(defaultState);
   const [page, setPage] = useState(0);
-  const [openedAppId, setOpenedAppId] = useState<string | null>(null);
+  const [renderedAppId, setRenderedAppId] = useState<string | null>(null);
+  const [appTransitionState, setAppTransitionState] = useState<
+    'closed' | 'opening' | 'open' | 'closing'
+  >('closed');
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -137,6 +145,7 @@ export default function HomeLayout({
   const lastAutoPageTurnRef = useRef(0);
   const dragStartPointerRef = useRef<{ x: number; y: number } | null>(null);
   const dragPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const appTransitionTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -153,6 +162,15 @@ export default function HomeLayout({
   useEffect(() => {
     saveLayoutDebounced(state);
   }, [state]);
+
+  useEffect(() => {
+    return () => {
+      if (appTransitionTimerRef.current) {
+        window.clearTimeout(appTransitionTimerRef.current);
+        appTransitionTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     pageRef.current = page;
@@ -359,12 +377,35 @@ export default function HomeLayout({
     }
   }
 
+  const clearAppTransitionTimer = () => {
+    if (!appTransitionTimerRef.current) return;
+    window.clearTimeout(appTransitionTimerRef.current);
+    appTransitionTimerRef.current = null;
+  };
+
+  const startOpenApp = (id: string) => {
+    if (!appMap.has(id)) return false;
+
+    clearAppTransitionTimer();
+    setRenderedAppId(id);
+    setAppTransitionState('opening');
+
+    appTransitionTimerRef.current = window.setTimeout(() => {
+      setAppTransitionState('open');
+      appTransitionTimerRef.current = null;
+    }, APP_TRANSITION_MS);
+
+    return true;
+  };
+
+  const hasAppOverlay = renderedAppId !== null;
+
   function handleOpen(id: string) {
     if (performance.now() < blockOpenUntilRef.current) return;
     if (isEditMode) return;
+    if (hasAppOverlay) return;
     if (dragging || activeId) return;
-    if (!appMap.has(id)) return;
-    setOpenedAppId(id);
+    startOpenApp(id);
   }
 
   function handleHoldToEdit() {
@@ -374,7 +415,15 @@ export default function HomeLayout({
   }
 
   function closeOpenedApp() {
-    setOpenedAppId(null);
+    if (!renderedAppId) return;
+
+    clearAppTransitionTimer();
+    setAppTransitionState('closing');
+    appTransitionTimerRef.current = window.setTimeout(() => {
+      setRenderedAppId(null);
+      setAppTransitionState('closed');
+      appTransitionTimerRef.current = null;
+    }, APP_TRANSITION_MS);
   }
 
   function deleteApp(id: string) {
@@ -398,12 +447,12 @@ export default function HomeLayout({
   }
 
   function onPointerDown(ev: React.PointerEvent) {
-    if (dragging || openedAppId) return;
+    if (dragging || hasAppOverlay) return;
     swipeRef.current = { startX: ev.clientX, startY: ev.clientY, moved: false };
   }
 
   function onPointerMove(ev: React.PointerEvent) {
-    if (dragging || openedAppId) return;
+    if (dragging || hasAppOverlay) return;
     if (!swipeRef.current) return;
 
     const dx = ev.clientX - swipeRef.current.startX;
@@ -418,7 +467,7 @@ export default function HomeLayout({
   }
 
   function onPointerUp(ev: React.PointerEvent) {
-    if (dragging || openedAppId) return;
+    if (dragging || hasAppOverlay) return;
     if (!swipeRef.current) return;
 
     const dx = ev.clientX - swipeRef.current.startX;
@@ -444,8 +493,8 @@ export default function HomeLayout({
 
   const translateX = `translateX(-${page * 100}%)`;
   const overlayItem = activeId ? registryMap.get(activeId) : null;
-  const openedApp = openedAppId ? appMap.get(openedAppId) : null;
-  const OpenedAppComponent = openedApp?.component;
+  const renderedApp = renderedAppId ? appMap.get(renderedAppId) : null;
+  const RenderedAppComponent = renderedApp?.component;
 
   const collisionDetection: CollisionDetection = (args) => {
     const currentPage = pageRef.current;
@@ -473,24 +522,20 @@ export default function HomeLayout({
 
   const statusBarStyle = useStatusBarStyle();
 
-  if (OpenedAppComponent) {
-    return (
-      <Box className={classes.root}>
-        <Box className={classes.appScreen}>
-          <div
-            className={classes.homeButton}
-            style={{ backgroundColor: statusBarStyle === 'dark' ? '#000' : '#fff', left: '50%' }}
-            onClick={() => closeOpenedApp()}
-          />
-          <Box className={classes.appContent}>
-            <Suspense fallback={null}>
-              <OpenedAppComponent />
-            </Suspense>
-          </Box>
-        </Box>
-      </Box>
-    );
-  }
+  useEffect(() => {
+    if (!forcedOpenAppId) return;
+
+    const opened = startOpenApp(forcedOpenAppId);
+    onForcedOpenHandled?.(opened);
+  }, [forcedOpenAppId, onForcedOpenHandled]);
+
+  const appScreenClassName = `${classes.appScreen} ${
+    appTransitionState === 'opening'
+      ? classes.appScreenOpening
+      : appTransitionState === 'closing'
+        ? classes.appScreenClosing
+        : ''
+  }`.trim();
 
   return (
     <Box className={classes.root}>
@@ -551,6 +596,21 @@ export default function HomeLayout({
           ) : null}
         </DragOverlay>
       </DndContext>
+
+      {RenderedAppComponent ? (
+        <Box className={appScreenClassName}>
+          <div
+            className={classes.homeButton}
+            style={{ backgroundColor: statusBarStyle === 'dark' ? '#000' : '#fff', left: '50%' }}
+            onClick={() => closeOpenedApp()}
+          />
+          <Box className={classes.appContent}>
+            <Suspense fallback={null}>
+              <RenderedAppComponent />
+            </Suspense>
+          </Box>
+        </Box>
+      ) : null}
     </Box>
   );
 }

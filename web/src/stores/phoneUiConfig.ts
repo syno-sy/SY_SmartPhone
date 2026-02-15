@@ -29,7 +29,7 @@ export type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount'>> & 
 export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   wallpaperSrc: './img/backgrounds/b7.png',
   brightness: 100,
-  darkMode: false,
+  darkMode: true,
   homePassword: '1111',
   phonePosition: { x: 460.5138854980469, y: 62.888916015625 },
   homeLayout: null,
@@ -164,6 +164,12 @@ export async function hydratePhoneUiConfigFromLua() {
     phoneUiConfig = normalizeConfig(res, DEFAULT_PHONE_UI_CONFIG);
     emit();
   } catch { }
+}
+
+export function applyPhoneUiConfigFromLua(value: unknown) {
+  phoneUiConfig = normalizeConfig(value, phoneUiConfig);
+  hydrated = true;
+  emit();
 }
 
 export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DndContext, DragEndEvent, useDraggable } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { Button, Paper, Slider, useComputedColorScheme } from '@mantine/core';
@@ -9,8 +9,10 @@ import { useVisibility } from '../../providers/VisibilityProvider';
 import { useBrightnessStore } from '../../stores/brightness';
 import { subscribeLockScreen } from '../../stores/lockScreen';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
+import { removePhoneNotification } from '../../stores/notifications';
 import { setStatusBarStyle } from '../../stores/statusBar';
 import { useWallpaperStore } from '../../stores/wallpaper';
+import { fetchNui } from '../../utils/fetchNui';
 // import { debugData } from '../../utils/debugData';
 import { isEnvBrowser } from '../../utils/misc';
 import PhoneNotification from '../Notifications/PhoneNotification';
@@ -23,6 +25,11 @@ import classes from './PhoneLayout.module.css';
 type DragPosition = {
   x: number;
   y: number;
+};
+
+type NotificationOpenIntent = {
+  notificationId: string;
+  appId: string | null;
 };
 // debugData([{ action: 'setPhonePosition', data: { isDraggable: true } }]);
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
@@ -39,6 +46,12 @@ function DraggablePhone({
   onUnlockWithPassword,
   isHomeEditMode,
   onHomeEditModeChange,
+  onBannerNotificationOpen,
+  onLockScreenNotificationOpen,
+  onOpenCameraFromLockScreen,
+  onToggleTorchFromLockScreen,
+  forcedOpenAppId,
+  onForcedOpenHandled,
 }: {
   position: DragPosition;
   isVisible: boolean;
@@ -51,6 +64,12 @@ function DraggablePhone({
   onUnlockWithPassword: (password: string) => boolean;
   isHomeEditMode: boolean;
   onHomeEditModeChange: (next: boolean) => void;
+  onBannerNotificationOpen: (intent: NotificationOpenIntent) => void;
+  onLockScreenNotificationOpen: (intent: { notificationId: string; appId: string }) => void;
+  onOpenCameraFromLockScreen: () => void;
+  onToggleTorchFromLockScreen: () => Promise<boolean>;
+  forcedOpenAppId: string | null;
+  onForcedOpenHandled: (opened: boolean) => void;
 }) {
   const [canSetPhonePosition, setCanSetPhonePosition] = useState(false);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -100,23 +119,34 @@ function DraggablePhone({
             }}
           >
             <Island />
-            <PhoneNotification />
+            <PhoneNotification onNotificationOpen={onBannerNotificationOpen} />
             <div className={classes.appLayer}>
               {isLocked ? (
-                <LockScreen
-                  isVisible={isVisible}
-                  hasPassword={hasPassword}
-                  pinLength={pinLength}
-                  onUnlockWithoutPassword={onUnlockWithoutPassword}
-                  onUnlockWithPassword={onUnlockWithPassword}
-                />
+                <>
+                  <PhoneHeader />
+                  <LockScreen
+                    isVisible={isVisible}
+                    hasPassword={hasPassword}
+                    pinLength={pinLength}
+                    onUnlockWithoutPassword={onUnlockWithoutPassword}
+                    onUnlockWithPassword={onUnlockWithPassword}
+                    onNotificationOpen={onLockScreenNotificationOpen}
+                    onOpenCamera={onOpenCameraFromLockScreen}
+                    onToggleTorch={onToggleTorchFromLockScreen}
+                  />
+                </>
               ) : (
                 <>
                   <PhoneHeader
                     isHomeEditMode={isHomeEditMode}
                     onDoneHomeEdit={() => onHomeEditModeChange(false)}
                   />
-                  <HomeLayout isEditMode={isHomeEditMode} onEditModeChange={onHomeEditModeChange} />
+                  <HomeLayout
+                    isEditMode={isHomeEditMode}
+                    onEditModeChange={onHomeEditModeChange}
+                    forcedOpenAppId={forcedOpenAppId}
+                    onForcedOpenHandled={onForcedOpenHandled}
+                  />
                 </>
               )}
             </div>
@@ -136,7 +166,13 @@ export default function PhoneLayout() {
   const [phoneScale, setPhoneScale] = useState(1);
   const [isHomeEditMode, setIsHomeEditMode] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [pendingQuickOpenAppId, setPendingQuickOpenAppId] = useState<string | null>(null);
+  const [pendingNotificationOpen, setPendingNotificationOpen] = useState<{
+    notificationId: string;
+    appId: string;
+  } | null>(null);
   const measureRef = useRef<HTMLDivElement | null>(null);
+  const torchEnabledRef = useRef(false);
   const requiredPassword = homePassword.trim();
   const isPasswordEnabled = requiredPassword.length > 0;
   const pinLength = requiredPassword.length > 0 ? requiredPassword.length : 6;
@@ -175,6 +211,8 @@ export default function PhoneLayout() {
     if (!visible) {
       setIsHomeEditMode(false);
       setIsUnlocked(false);
+      setPendingQuickOpenAppId(null);
+      setPendingNotificationOpen(null);
     }
   }, [visible]);
 
@@ -182,6 +220,8 @@ export default function PhoneLayout() {
     return subscribeLockScreen(() => {
       setIsHomeEditMode(false);
       setIsUnlocked(false);
+      setPendingQuickOpenAppId(null);
+      setPendingNotificationOpen(null);
     });
   }, []);
 
@@ -216,6 +256,73 @@ export default function PhoneLayout() {
     }
     return ok;
   };
+
+  const normalizeAppId = (appId: string | null): string | null => {
+    if (typeof appId !== 'string') return null;
+    const normalized = appId.trim().toLowerCase();
+    return normalized.length > 0 ? normalized : null;
+  };
+
+  const queueNotificationOpen = useCallback((notificationId: string, appId: string | null) => {
+    const normalizedAppId = normalizeAppId(appId);
+    if (!normalizedAppId) return;
+
+    setPendingNotificationOpen({
+      notificationId,
+      appId: normalizedAppId,
+    });
+  }, []);
+
+  const handleBannerNotificationOpen = useCallback(
+    (intent: NotificationOpenIntent) => {
+      if (isLocked && isPasswordEnabled) return;
+
+      queueNotificationOpen(intent.notificationId, intent.appId);
+
+      if (isLocked && !isPasswordEnabled) {
+        setIsUnlocked(true);
+      }
+    },
+    [isLocked, isPasswordEnabled, queueNotificationOpen]
+  );
+
+  const handleLockScreenNotificationOpen = useCallback(
+    (intent: { notificationId: string; appId: string }) => {
+      queueNotificationOpen(intent.notificationId, intent.appId);
+    },
+    [queueNotificationOpen]
+  );
+
+  const handleForcedOpenHandled = useCallback((opened: boolean) => {
+    setPendingQuickOpenAppId(null);
+    setPendingNotificationOpen((prev) => {
+      if (prev && opened) {
+        removePhoneNotification(prev.notificationId);
+      }
+      return null;
+    });
+  }, []);
+
+  const handleOpenCameraFromLockScreen = useCallback(() => {
+    setPendingQuickOpenAppId('camera');
+    setIsUnlocked(true);
+  }, []);
+
+  const handleToggleTorchFromLockScreen = useCallback(async () => {
+    const desired = !torchEnabledRef.current;
+    try {
+      const response = await fetchNui<{ ok?: boolean; enabled?: boolean }>(
+        'lockScreen:toggleTorch',
+        { enabled: desired },
+        { ok: true, enabled: desired }
+      );
+      torchEnabledRef.current = !!response?.enabled;
+      return torchEnabledRef.current;
+    } catch {
+      torchEnabledRef.current = desired;
+      return torchEnabledRef.current;
+    }
+  }, []);
 
   return (
     <div className={classes.overflowWrapper} data-locale={locale}>
@@ -266,6 +373,12 @@ export default function PhoneLayout() {
           onUnlockWithPassword={unlockWithPassword}
           isHomeEditMode={isHomeEditMode}
           onHomeEditModeChange={setIsHomeEditMode}
+          onBannerNotificationOpen={handleBannerNotificationOpen}
+          onLockScreenNotificationOpen={handleLockScreenNotificationOpen}
+          onOpenCameraFromLockScreen={handleOpenCameraFromLockScreen}
+          onToggleTorchFromLockScreen={handleToggleTorchFromLockScreen}
+          forcedOpenAppId={pendingQuickOpenAppId ?? pendingNotificationOpen?.appId ?? null}
+          onForcedOpenHandled={handleForcedOpenHandled}
         />
       </DndContext>
     </div>
