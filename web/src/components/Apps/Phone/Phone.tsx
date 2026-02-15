@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Box, Flex, FloatingIndicator, Tabs, Text, useMantineColorScheme } from '@mantine/core';
 import { setStatusBarOverride } from '../../../stores/statusBar';

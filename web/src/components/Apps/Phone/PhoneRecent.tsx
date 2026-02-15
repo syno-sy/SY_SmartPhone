@@ -1,8 +1,5 @@
-import React from 'react';
-import { Box } from '@mantine/core';
-
 function PhoneRecent() {
-  return <></>;
+  return <>PhoneRecent Tab</>;
 }
 
 export default PhoneRecent;
