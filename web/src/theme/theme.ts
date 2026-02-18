@@ -18,7 +18,7 @@ export const theme = createTheme({
     deepRed: DeepRed,
   },
   focusRing: 'never',
-  primaryColor: 'deepRed',
+  primaryColor: 'blue',
   defaultRadius: 'xl',
   fontFamily: 'Roboto, sans-serif',
   fontFamilyMonospace: 'Roboto Mono, monospace    ',

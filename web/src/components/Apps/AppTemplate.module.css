@@ -1,0 +1,62 @@
+.list {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: 80%;
+  padding: 2px;
+  padding-bottom: 3px;
+  padding-right: 3px;
+  margin-bottom: var(--mantine-spacing-md);
+
+  border-radius: var(--mantine-radius-xl);
+  background-color: var(--mantine-color-white);
+  border: 1px solid var(--mantine-color-gray-2);
+  box-shadow: var(--mantine-shadow-sm);
+
+  display: flex;
+  align-items: center;
+
+  justify-content: stretch;
+
+  @mixin dark {
+    background-color: var(--mantine-color-dark-6);
+    border-color: var(--mantine-color-dark-4);
+  }
+}
+
+.indicator {
+  background-color: var(--mantine-color-white);
+  border-radius: var(--mantine-radius-xl);
+  border: 1px solid var(--mantine-color-gray-2);
+  box-shadow: var(--mantine-shadow-sm);
+  @mixin dark {
+    background-color: var(--mantine-color-dark-6);
+    border-color: var(--mantine-color-dark-4);
+  }
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  z-index: 1;
+  font-weight: 500;
+  transition: color 100ms ease;
+  color: var(--mantine-color-gray-7);
+
+  border-radius: var(--mantine-radius-xl);
+
+  @mixin dark {
+    color: var(--mantine-color-dark-1);
+  }
+}
+
+.tab[data-active] {
+  color: var(--mantine-primary-color-filled);
+}

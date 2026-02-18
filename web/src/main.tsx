@@ -2,8 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 // import '../font/QuicksandFonts/Quicksand.css';
 import '../font/RobotoFonts/Roboto.css';
-import './index.css';
 import '@mantine/core/styles.css';
+import './index.css';
 
 import { MantineProvider } from '@mantine/core';
 import App from './App';
@@ -24,6 +24,7 @@ if (isEnvBrowser()) {
   const root = document.getElementById('root');
   root!.style.backgroundColor = 'black';
 }
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <VisibilityProvider>

@@ -15,6 +15,8 @@ import { useWallpaperStore } from '../../stores/wallpaper';
 import { fetchNui } from '../../utils/fetchNui';
 // import { debugData } from '../../utils/debugData';
 import { isEnvBrowser } from '../../utils/misc';
+import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
+import { PhoneModalProvider } from '../../providers/PhoneModalProvider';
 import PhoneNotification from '../Notifications/PhoneNotification';
 import HomeLayout from './Home/HomeLayout';
 import Island from './Island/Island';
@@ -120,36 +122,38 @@ function DraggablePhone({
           >
             <Island />
             <PhoneNotification onNotificationOpen={onBannerNotificationOpen} />
-            <div className={classes.appLayer}>
-              {isLocked ? (
-                <>
-                  <PhoneHeader />
-                  <LockScreen
-                    isVisible={isVisible}
-                    hasPassword={hasPassword}
-                    pinLength={pinLength}
-                    onUnlockWithoutPassword={onUnlockWithoutPassword}
-                    onUnlockWithPassword={onUnlockWithPassword}
-                    onNotificationOpen={onLockScreenNotificationOpen}
-                    onOpenCamera={onOpenCameraFromLockScreen}
-                    onToggleTorch={onToggleTorchFromLockScreen}
-                  />
-                </>
-              ) : (
-                <>
-                  <PhoneHeader
-                    isHomeEditMode={isHomeEditMode}
-                    onDoneHomeEdit={() => onHomeEditModeChange(false)}
-                  />
-                  <HomeLayout
-                    isEditMode={isHomeEditMode}
-                    onEditModeChange={onHomeEditModeChange}
-                    forcedOpenAppId={forcedOpenAppId}
-                    onForcedOpenHandled={onForcedOpenHandled}
-                  />
-                </>
-              )}
-            </div>
+            <PhoneDrawerProvider className={classes.appLayer}>
+              <PhoneModalProvider>
+                {isLocked ? (
+                  <>
+                    <PhoneHeader />
+                    <LockScreen
+                      isVisible={isVisible}
+                      hasPassword={hasPassword}
+                      pinLength={pinLength}
+                      onUnlockWithoutPassword={onUnlockWithoutPassword}
+                      onUnlockWithPassword={onUnlockWithPassword}
+                      onNotificationOpen={onLockScreenNotificationOpen}
+                      onOpenCamera={onOpenCameraFromLockScreen}
+                      onToggleTorch={onToggleTorchFromLockScreen}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <PhoneHeader
+                      isHomeEditMode={isHomeEditMode}
+                      onDoneHomeEdit={() => onHomeEditModeChange(false)}
+                    />
+                    <HomeLayout
+                      isEditMode={isHomeEditMode}
+                      onEditModeChange={onHomeEditModeChange}
+                      forcedOpenAppId={forcedOpenAppId}
+                      onForcedOpenHandled={onForcedOpenHandled}
+                    />
+                  </>
+                )}
+              </PhoneModalProvider>
+            </PhoneDrawerProvider>
           </div>
         </div>
       </div>
