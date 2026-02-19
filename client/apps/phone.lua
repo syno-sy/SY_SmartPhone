@@ -319,18 +319,16 @@ function CancelCall()
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
     sendCallEndedNotification()
 
-    if phoneData.isOpen then
-        SendNUIMessage({
-            action = 'SetupHomeCall',
-            data = phoneData.CallData,
-            CallData = phoneData.CallData,
-        })
+    SendNUIMessage({
+        action = 'SetupHomeCall',
+        data = phoneData.CallData,
+        CallData = phoneData.CallData,
+    })
 
-        SendNUIMessage({
-            action = 'CancelOutgoingCall',
-            data = {},
-        })
-    end
+    SendNUIMessage({
+        action = 'CancelOutgoingCall',
+        data = {},
+    })
 end
 
 function AnswerCall(skipServerSync)
@@ -452,18 +450,16 @@ RegisterNetEvent('SY_SmartPhone:client:CancelCall', function()
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
     sendCallEndedNotification()
 
-    if phoneData.isOpen then
-        SendNUIMessage({
-            action = 'SetupHomeCall',
-            data = phoneData.CallData,
-            CallData = phoneData.CallData,
-        })
+    SendNUIMessage({
+        action = 'SetupHomeCall',
+        data = phoneData.CallData,
+        CallData = phoneData.CallData,
+    })
 
-        SendNUIMessage({
-            action = 'CancelOutgoingCall',
-            data = {},
-        })
-    end
+    SendNUIMessage({
+        action = 'CancelOutgoingCall',
+        data = {},
+    })
 end)
 
 RegisterNetEvent('SY_SmartPhone:client:AddRecentCall', function(data, time, callType)
@@ -537,6 +533,19 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
                 AnonymousCall = anonymousCall,
             })
             TriggerServerEvent('SY_SmartPhone:server:AddRecentCall', 'missed', callData)
+
+            phoneData.CallData.CallType = nil
+            phoneData.CallData.InCall = false
+            phoneData.CallData.AnsweredCall = false
+            phoneData.CallData.TargetData = {}
+            phoneData.CallData.CallId = nil
+
+            TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
+            SendNUIMessage({
+                action = 'SetupHomeCall',
+                data = phoneData.CallData,
+                CallData = phoneData.CallData,
+            })
             break
         end
 

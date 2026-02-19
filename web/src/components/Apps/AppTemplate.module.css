@@ -27,6 +27,16 @@
 }
 
 .indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 150ms ease,
+    width 150ms ease,
+    height 150ms ease;
+  will-change: transform, width, height;
   background-color: var(--mantine-color-white);
   border-radius: var(--mantine-radius-xl);
   border: 1px solid var(--mantine-color-gray-2);

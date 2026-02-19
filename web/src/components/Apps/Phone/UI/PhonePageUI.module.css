@@ -1,0 +1,84 @@
+.phoneCallingPage {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  padding: 26px 18px;
+  background:
+    radial-gradient(1200px 900px at 50% 10%, rgba(255, 255, 255, 0.08), transparent 55%),
+    linear-gradient(180deg, #0b0b0f 0%, #050507 100%);
+  color: white;
+  display: flex;
+  flex-direction: column;
+}
+
+.callingTop {
+  margin-top: 10px;
+}
+
+.callingStatus {
+  font-size: 14px;
+  opacity: 0.85;
+  text-transform: lowercase;
+  letter-spacing: 0.2px;
+}
+
+.callingName {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.callingNumber {
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+.callingActions {
+  margin-top: 26px;
+  opacity: 0.95;
+}
+
+.actionPill {
+  width: 96px;
+  height: 54px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+}
+
+.actionPillLabel {
+  font-size: 12px;
+  opacity: 0.9;
+  text-transform: lowercase;
+}
+
+.callingBottom {
+  margin-top: auto;
+  padding-bottom: 14px;
+}
+
+.bottomButtons {
+  width: 100%;
+}
+
+.bottomLabel {
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.btnDecline {
+  background: #ff3b30;
+  color: white;
+}
+
+.btnAnswer {
+  background: #34c759;
+  color: white;
+}
+
+.btnEnd {
+  background: #ff3b30;
+  color: white;
+}

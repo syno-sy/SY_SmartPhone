@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Icon } from '@iconify/react';
-import { Box, Flex, FloatingIndicator, Tabs, Text, useMantineColorScheme } from '@mantine/core';
+import { Box, Flex, Tabs, Text, useMantineColorScheme } from '@mantine/core';
 import { setStatusBarOverride } from '../../stores/statusBar';
 import classes from './AppTemplate.module.css';
 
@@ -30,6 +38,13 @@ export type AppTemplateProps = {
   onTabChange?: (next: string | null) => void;
 
   storagePrefix?: string;
+};
+
+type IndicatorPosition = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 };
 
 export function createAppTabs(inputs: AppTabInput[]): AppTab[] {
@@ -88,12 +103,87 @@ export default function AppTemplate({
 
   const [rootRef, setRootRef] = useState<HTMLDivElement | null>(null);
   const [value, setValue] = useState<string | null>(initialValue);
+  const [indicatorPosition, setIndicatorPosition] = useState<IndicatorPosition | null>(null);
   const controlsRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     if (value && allowedValues.has(value)) return;
     setValue(initialValue);
   }, [allowedValues, initialValue, value]);
+
+  const updateIndicatorPosition = useCallback(() => {
+    if (!rootRef || !value) {
+      setIndicatorPosition(null);
+      return;
+    }
+
+    const target = controlsRefs.current[value];
+    if (!target) {
+      setIndicatorPosition(null);
+      return;
+    }
+
+    let left = 0;
+    let top = 0;
+    let node: HTMLElement | null = target;
+
+    while (node && node !== rootRef) {
+      left += node.offsetLeft;
+      top += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+
+    if (node !== rootRef) {
+      setIndicatorPosition(null);
+      return;
+    }
+
+    const next: IndicatorPosition = {
+      left,
+      top,
+      width: target.offsetWidth,
+      height: target.offsetHeight,
+    };
+
+    setIndicatorPosition((current) => {
+      if (
+        current &&
+        current.left === next.left &&
+        current.top === next.top &&
+        current.width === next.width &&
+        current.height === next.height
+      ) {
+        return current;
+      }
+
+      return next;
+    });
+  }, [rootRef, value]);
+
+  useLayoutEffect(() => {
+    updateIndicatorPosition();
+  }, [updateIndicatorPosition, tabs.length]);
+
+  useEffect(() => {
+    if (!rootRef) return;
+
+    const update = () => updateIndicatorPosition();
+    const resizeObserver = new ResizeObserver(update);
+
+    resizeObserver.observe(rootRef);
+
+    const target = value ? controlsRefs.current[value] : null;
+    if (target) {
+      resizeObserver.observe(target);
+    }
+
+    window.addEventListener('resize', update);
+
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [rootRef, updateIndicatorPosition, value]);
 
   const setControlRef = useCallback(
     (val: string) => (node: HTMLButtonElement | null) => {
@@ -150,11 +240,16 @@ export default function AppTemplate({
             </Tabs.Tab>
           ))}
 
-          <FloatingIndicator
-            target={value ? controlsRefs.current[value] : null}
-            parent={rootRef}
-            className={classes.indicator}
-          />
+          {indicatorPosition ? (
+            <Box
+              className={classes.indicator}
+              style={{
+                transform: `translate3d(${indicatorPosition.left}px, ${indicatorPosition.top}px, 0)`,
+                width: indicatorPosition.width,
+                height: indicatorPosition.height,
+              }}
+            />
+          ) : null}
         </Tabs.List>
       </Tabs>
     </Box>

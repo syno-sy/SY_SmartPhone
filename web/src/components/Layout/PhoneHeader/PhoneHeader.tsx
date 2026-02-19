@@ -81,7 +81,7 @@ export default function PhoneHeader({
           <Flex gap={3} justify="center" align="center">
             <Cellular />
             <Wifi />
-            <BatteryPill percentage={batteryPercentage} charging={batteryCharging} showPercent />
+            <BatteryPill percentage={batteryPercentage} charging={batteryCharging} />
           </Flex>
         )}
       </Group>

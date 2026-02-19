@@ -3,20 +3,22 @@ import { DndContext, DragEndEvent, useDraggable } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { Button, Paper, Slider, useComputedColorScheme } from '@mantine/core';
 import { useViewportSize } from '@mantine/hooks';
+import PhoneCallingPage from '../Apps/Phone/UI/PhoneCallingPage';
+import type { LiveCallState } from '../Apps/Phone/phone.types';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { useLocales } from '../../providers/LocaleProvider';
+import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
+import { PhoneModalProvider } from '../../providers/PhoneModalProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
 import { useBrightnessStore } from '../../stores/brightness';
 import { subscribeLockScreen } from '../../stores/lockScreen';
-import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
 import { removePhoneNotification } from '../../stores/notifications';
+import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
 import { setStatusBarStyle } from '../../stores/statusBar';
 import { useWallpaperStore } from '../../stores/wallpaper';
-import { fetchNui } from '../../utils/fetchNui';
 // import { debugData } from '../../utils/debugData';
+import { fetchNui } from '../../utils/fetchNui';
 import { isEnvBrowser } from '../../utils/misc';
-import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
-import { PhoneModalProvider } from '../../providers/PhoneModalProvider';
 import PhoneNotification from '../Notifications/PhoneNotification';
 import HomeLayout from './Home/HomeLayout';
 import Island from './Island/Island';
@@ -33,6 +35,65 @@ type NotificationOpenIntent = {
   notificationId: string;
   appId: string | null;
 };
+
+type CallTargetData = {
+  name?: string;
+  number?: string;
+  anonymous?: boolean;
+};
+
+type CallDataPayload = {
+  InCall?: boolean;
+  CallType?: 'incoming' | 'outgoing' | 'ongoing' | null;
+  AnsweredCall?: boolean;
+  TargetData?: CallTargetData;
+};
+
+type IncomingAlertPayload = {
+  CallData?: CallTargetData;
+  Canceled?: boolean;
+  AnonymousCall?: boolean;
+};
+
+const IDLE_CALL_STATE: LiveCallState = {
+  mode: 'idle',
+  name: '',
+  number: '',
+  time: 0,
+  anonymous: false,
+};
+
+function getDisplayName(name: string | undefined, number: string, anonymous: boolean) {
+  if (anonymous) return 'Anonymous';
+  if (typeof name === 'string' && name.trim().length > 0) return name.trim();
+  return number;
+}
+
+function toLiveStateFromCallData(payload: CallDataPayload): LiveCallState {
+  const target = payload.TargetData ?? {};
+  const number = typeof target.number === 'string' ? target.number : '';
+  const anonymous = target.anonymous === true;
+  const name = getDisplayName(
+    typeof target.name === 'string' ? target.name : undefined,
+    number,
+    anonymous
+  );
+
+  if (payload.InCall !== true) {
+    return IDLE_CALL_STATE;
+  }
+
+  if (payload.AnsweredCall === true || payload.CallType === 'ongoing') {
+    return { mode: 'ongoing', name, number, time: 0, anonymous };
+  }
+
+  if (payload.CallType === 'incoming') {
+    return { mode: 'incoming', name, number, time: 0, anonymous };
+  }
+
+  return { mode: 'outgoing', name, number, time: 0, anonymous };
+}
+
 // debugData([{ action: 'setPhonePosition', data: { isDraggable: true } }]);
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 const ViewPort_Padding = 2;
@@ -54,6 +115,11 @@ function DraggablePhone({
   onToggleTorchFromLockScreen,
   forcedOpenAppId,
   onForcedOpenHandled,
+  liveCall,
+  onAnswerCall,
+  onDeclineCall,
+  onCancelOutgoingCall,
+  onEndOngoingCall,
 }: {
   position: DragPosition;
   isVisible: boolean;
@@ -72,6 +138,11 @@ function DraggablePhone({
   onToggleTorchFromLockScreen: () => Promise<boolean>;
   forcedOpenAppId: string | null;
   onForcedOpenHandled: (opened: boolean) => void;
+  liveCall: LiveCallState;
+  onAnswerCall: () => void;
+  onDeclineCall: () => void;
+  onCancelOutgoingCall: () => void;
+  onEndOngoingCall: () => void;
 }) {
   const [canSetPhonePosition, setCanSetPhonePosition] = useState(false);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -154,6 +225,15 @@ function DraggablePhone({
                 )}
               </PhoneModalProvider>
             </PhoneDrawerProvider>
+            {liveCall.mode !== 'idle' ? (
+              <PhoneCallingPage
+                call={liveCall}
+                onAnswer={onAnswerCall}
+                onDecline={onDeclineCall}
+                onCancel={onCancelOutgoingCall}
+                onEnd={onEndOngoingCall}
+              />
+            ) : null}
           </div>
         </div>
       </div>
@@ -162,14 +242,15 @@ function DraggablePhone({
 }
 export default function PhoneLayout() {
   const { locale } = useLocales();
-  const { visible, setVisible } = useVisibility();
+  const { visible, setVisible, displayVisible } = useVisibility();
   const { phonePosition: persistedPhonePosition, homePassword } = usePhoneUiConfigStore();
   const { width: viewportW, height: viewportH } = useViewportSize();
   const [phonePosition, setPhonePosition] = useState<DragPosition>(persistedPhonePosition);
   const [size, setSize] = useState({ w: 329, h: 680 });
-  const [phoneScale, setPhoneScale] = useState(1);
+  const [phoneScale, setPhoneScale] = useState(1.1);
   const [isHomeEditMode, setIsHomeEditMode] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [liveCall, setLiveCall] = useState<LiveCallState>(IDLE_CALL_STATE);
   const [pendingQuickOpenAppId, setPendingQuickOpenAppId] = useState<string | null>(null);
   const [pendingNotificationOpen, setPendingNotificationOpen] = useState<{
     notificationId: string;
@@ -234,6 +315,91 @@ export default function PhoneLayout() {
       setIsHomeEditMode(false);
     }
   }, [isLocked]);
+
+  useNuiEvent<CallDataPayload>('SetupHomeCall', (payload) => {
+    if (!payload || typeof payload !== 'object') {
+      setLiveCall(IDLE_CALL_STATE);
+      return;
+    }
+
+    const next = toLiveStateFromCallData(payload);
+    setLiveCall((current) => {
+      if (next.mode === 'ongoing' && current.mode === 'ongoing') {
+        return { ...next, time: current.time };
+      }
+      return next;
+    });
+  });
+
+  useNuiEvent<CallDataPayload>('AnswerCall', (payload) => {
+    if (!payload || typeof payload !== 'object') {
+      return;
+    }
+
+    setLiveCall((current) => {
+      const next = toLiveStateFromCallData(payload);
+      return { ...next, mode: 'ongoing', time: current.time };
+    });
+  });
+
+  useNuiEvent<{ Time?: number; Name?: string }>('UpdateCallTime', (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    const time = Number(payload.Time);
+
+    setLiveCall((current) => {
+      if (current.mode === 'idle') return current;
+
+      return {
+        ...current,
+        mode: 'ongoing',
+        time: Number.isFinite(time) && time >= 0 ? time : current.time,
+        name:
+          typeof payload.Name === 'string' && payload.Name.trim().length > 0
+            ? payload.Name
+            : current.name,
+      };
+    });
+  });
+
+  useNuiEvent<IncomingAlertPayload>('IncomingCallAlert', (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+
+    if (payload.Canceled === true) {
+      setLiveCall((current) => {
+        if (current.mode === 'incoming' || current.mode === 'outgoing') {
+          return IDLE_CALL_STATE;
+        }
+
+        return current;
+      });
+      return;
+    }
+
+    const callData = payload.CallData ?? {};
+    const number = typeof callData.number === 'string' ? callData.number : '';
+    const anonymous = payload.AnonymousCall === true || callData.anonymous === true;
+    const name = getDisplayName(
+      typeof callData.name === 'string' ? callData.name : undefined,
+      number,
+      anonymous
+    );
+
+    setLiveCall({
+      mode: 'incoming',
+      name,
+      number,
+      time: 0,
+      anonymous,
+    });
+  });
+
+  useNuiEvent('CancelOutgoingCall', () => {
+    setLiveCall(IDLE_CALL_STATE);
+  });
+
+  useNuiEvent('CancelOngoingCall', () => {
+    setLiveCall(IDLE_CALL_STATE);
+  });
 
   const savePosition = () => {
     updatePhoneUiConfig({
@@ -328,6 +494,26 @@ export default function PhoneLayout() {
     }
   }, []);
 
+  const answerIncomingCall = useCallback(async () => {
+    await fetchNui('AnswerCall', {}, 'ok').catch(() => null);
+    setLiveCall((current) => (current.mode === 'idle' ? current : { ...current, mode: 'ongoing' }));
+  }, []);
+
+  const declineIncomingCall = useCallback(async () => {
+    await fetchNui('DenyIncomingCall', {}, 'ok').catch(() => null);
+    setLiveCall(IDLE_CALL_STATE);
+  }, []);
+
+  const cancelOutgoingCall = useCallback(async () => {
+    await fetchNui('CancelOutgoingCall', {}, 'ok').catch(() => null);
+    setLiveCall(IDLE_CALL_STATE);
+  }, []);
+
+  const endOngoingCall = useCallback(async () => {
+    await fetchNui('CancelOngoingCall', {}, 'ok').catch(() => null);
+    setLiveCall(IDLE_CALL_STATE);
+  }, []);
+
   return (
     <div className={classes.overflowWrapper} data-locale={locale}>
       {isEnvBrowser() && (
@@ -367,7 +553,7 @@ export default function PhoneLayout() {
 
         <DraggablePhone
           position={phonePosition}
-          isVisible={!!visible}
+          isVisible={displayVisible}
           scale={phoneScale}
           onSavePosition={savePosition}
           isLocked={isLocked}
@@ -383,6 +569,11 @@ export default function PhoneLayout() {
           onToggleTorchFromLockScreen={handleToggleTorchFromLockScreen}
           forcedOpenAppId={pendingQuickOpenAppId ?? pendingNotificationOpen?.appId ?? null}
           onForcedOpenHandled={handleForcedOpenHandled}
+          liveCall={liveCall}
+          onAnswerCall={() => void answerIncomingCall()}
+          onDeclineCall={() => void declineIncomingCall()}
+          onCancelOutgoingCall={() => void cancelOutgoingCall()}
+          onEndOngoingCall={() => void endOngoingCall()}
         />
       </DndContext>
     </div>

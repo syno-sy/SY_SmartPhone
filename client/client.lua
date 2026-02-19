@@ -89,6 +89,11 @@ local function openNui(open)
 
   if shouldOpen then
     pushPhoneUiConfigToWeb()
+    SendNUIMessage({
+      action = 'SetupHomeCall',
+      data = PhoneData.CallData,
+      CallData = PhoneData.CallData,
+    })
 
     SetTimeout(100, function()
       if not PhoneData.isOpen then
