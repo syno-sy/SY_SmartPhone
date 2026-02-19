@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
-import { ActionIcon, Box, Group, ScrollArea, SimpleGrid, Switch, Text } from '@mantine/core';
+import { ActionIcon, Box, Group, SimpleGrid, Switch, Text } from '@mantine/core';
 import type { PhoneContact } from './phone.types';
 import classes from './Phone.module.css';
 
@@ -21,13 +21,11 @@ type PhoneKeyPadProps = {
 function PhoneKeyPad({
   dialNumber,
   anonymousCall,
-  quickDialContacts,
   onAppendDigit,
   onBackspace,
   onClear,
   onCall,
   onAnonymousCallChange,
-  onQuickCall,
 }: PhoneKeyPadProps) {
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -126,31 +124,6 @@ function PhoneKeyPad({
           label="Anonymous call"
         />
       </Group>
-
-      {/* {quickDialContacts.length > 0 ? (
-        <Box mt="sm">
-          <Text size="xs" c="dimmed" fw={500} mb={4}>
-            Quick call
-          </Text>
-          <ScrollArea h={110} type="never">
-            <Group gap={6}>
-              {quickDialContacts.map((contact) => (
-                <ActionIcon
-                  key={`${contact.number}-${contact.name}`}
-                  size={38}
-                  radius="xl"
-                  variant="light"
-                  color="green"
-                  aria-label={`quick-call-${contact.number}`}
-                  onClick={() => onQuickCall(contact, anonymousCall)}
-                >
-                  <Icon icon="solar:phone-calling-rounded-bold" width={18} height={18} />
-                </ActionIcon>
-              ))}
-            </Group>
-          </ScrollArea>
-        </Box>
-      ) : null} */}
     </Box>
   );
 }

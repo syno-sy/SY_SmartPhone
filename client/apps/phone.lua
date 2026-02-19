@@ -155,6 +155,71 @@ local function pushRecentCallsToNui()
     })
 end
 
+local function syncCallDataToNui(phoneData)
+    SendNUIMessage({
+        action = 'SetupHomeCall',
+        data = phoneData.CallData,
+        CallData = phoneData.CallData,
+    })
+end
+
+local function sendCancelOutgoingToNui()
+    SendNUIMessage({
+        action = 'CancelOutgoingCall',
+        data = {},
+    })
+end
+
+local function sendIncomingCallAlert(targetData, canceled, anonymousCall)
+    local safeTargetData = type(targetData) == 'table' and targetData or {}
+    local isCanceled = canceled == true
+    local isAnonymous = anonymousCall == true
+
+    SendNUIMessage({
+        action = 'IncomingCallAlert',
+        data = {
+            CallData = safeTargetData,
+            Canceled = isCanceled,
+            AnonymousCall = isAnonymous,
+        },
+        CallData = safeTargetData,
+        Canceled = isCanceled,
+        AnonymousCall = isAnonymous,
+    })
+end
+
+local function resetCallData(phoneData)
+    phoneData.CallData.CallType = nil
+    phoneData.CallData.InCall = false
+    phoneData.CallData.AnsweredCall = false
+    phoneData.CallData.TargetData = {}
+    phoneData.CallData.CallId = nil
+    phoneData.CallData.CallTime = 0
+end
+
+local function stopPhoneAnimationAndPropIfClosed(phoneData)
+    if phoneData.isOpen then
+        return
+    end
+
+    local animationLib = phoneData.AnimationData.lib
+    local animationName = phoneData.AnimationData.anim
+    if type(animationLib) == 'string' and type(animationName) == 'string' then
+        StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
+    end
+    deletePhone()
+end
+
+local function clearAnimationState(phoneData)
+    phoneData.AnimationData.lib = nil
+    phoneData.AnimationData.anim = nil
+end
+
+local function notifyMissedIncomingCall(phoneData, callData, anonymousCall)
+    sendIncomingCallAlert(phoneData.CallData.TargetData, true, anonymousCall)
+    TriggerServerEvent('SY_SmartPhone:server:AddRecentCall', 'missed', callData)
+end
+
 -- NUI callbacks
 RegisterNUICallback('CancelOutgoingCall', function(_, cb)
     CancelCall()
@@ -256,11 +321,7 @@ function CallContact(callData, anonymousCall)
     phoneData.CallData.TargetData = targetData
     phoneData.CallData.AnsweredCall = false
     phoneData.CallData.CallId = GenerateCallId(ownPhoneNumber, targetData.number)
-    SendNUIMessage({
-        action = 'SetupHomeCall',
-        data = phoneData.CallData,
-        CallData = phoneData.CallData,
-    })
+    syncCallDataToNui(phoneData)
 
     TriggerServerEvent('SY_SmartPhone:server:CallContact', phoneData.CallData.TargetData, phoneData.CallData.CallId,
         anonymousCall == true)
@@ -298,37 +359,15 @@ function CancelCall()
         safeRemoveFromVoiceCall(phoneData.CallData.CallId)
     end
 
-    phoneData.CallData.CallType = nil
-    phoneData.CallData.InCall = false
-    phoneData.CallData.AnsweredCall = false
-    phoneData.CallData.TargetData = {}
-    phoneData.CallData.CallId = nil
-
-    if not phoneData.isOpen then
-        local animationLib = phoneData.AnimationData.lib
-        local animationName = phoneData.AnimationData.anim
-        if type(animationLib) == 'string' and type(animationName) == 'string' then
-            StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
-        end
-        deletePhone()
-    end
-
-    phoneData.AnimationData.lib = nil
-    phoneData.AnimationData.anim = nil
+    resetCallData(phoneData)
+    stopPhoneAnimationAndPropIfClosed(phoneData)
+    clearAnimationState(phoneData)
 
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
     sendCallEndedNotification()
 
-    SendNUIMessage({
-        action = 'SetupHomeCall',
-        data = phoneData.CallData,
-        CallData = phoneData.CallData,
-    })
-
-    SendNUIMessage({
-        action = 'CancelOutgoingCall',
-        data = {},
-    })
+    syncCallDataToNui(phoneData)
+    sendCancelOutgoingToNui()
 end
 
 function AnswerCall(skipServerSync)
@@ -340,7 +379,7 @@ function AnswerCall(skipServerSync)
         phoneData.CallData.CallTime = 0
 
         SendNUIMessage({ action = 'AnswerCall', data = phoneData.CallData, CallData = phoneData.CallData })
-        SendNUIMessage({ action = 'SetupHomeCall', data = phoneData.CallData, CallData = phoneData.CallData })
+        syncCallDataToNui(phoneData)
 
         TriggerServerEvent('SY_SmartPhone:server:SetCallState', true)
 
@@ -375,9 +414,7 @@ function AnswerCall(skipServerSync)
         return
     end
 
-    phoneData.CallData.InCall = false
-    phoneData.CallData.CallType = nil
-    phoneData.CallData.AnsweredCall = false
+    resetCallData(phoneData)
 
     if type(phoneNotification) == 'function' then
         phoneNotification('Phone', "You don't have an incoming call...", 'phone')
@@ -430,36 +467,15 @@ RegisterNetEvent('SY_SmartPhone:client:CancelCall', function()
         safeRemoveFromVoiceCall(phoneData.CallData.CallId)
     end
 
-    phoneData.CallData.CallType = nil
-    phoneData.CallData.InCall = false
-    phoneData.CallData.AnsweredCall = false
-    phoneData.CallData.TargetData = {}
-
-    if not phoneData.isOpen then
-        local animationLib = phoneData.AnimationData.lib
-        local animationName = phoneData.AnimationData.anim
-        if type(animationLib) == 'string' and type(animationName) == 'string' then
-            StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
-        end
-        deletePhone()
-    end
-
-    phoneData.AnimationData.lib = nil
-    phoneData.AnimationData.anim = nil
+    resetCallData(phoneData)
+    stopPhoneAnimationAndPropIfClosed(phoneData)
+    clearAnimationState(phoneData)
 
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
     sendCallEndedNotification()
 
-    SendNUIMessage({
-        action = 'SetupHomeCall',
-        data = phoneData.CallData,
-        CallData = phoneData.CallData,
-    })
-
-    SendNUIMessage({
-        action = 'CancelOutgoingCall',
-        data = {},
-    })
+    syncCallDataToNui(phoneData)
+    sendCancelOutgoingToNui()
 end)
 
 RegisterNetEvent('SY_SmartPhone:client:AddRecentCall', function(data, time, callType)
@@ -506,11 +522,7 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
 
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', true)
 
-    SendNUIMessage({
-        action = 'SetupHomeCall',
-        data = phoneData.CallData,
-        CallData = phoneData.CallData,
-    })
+    syncCallDataToNui(phoneData)
 
     local repeats = getCallRepeats()
     local timeout = getRepeatTimeout()
@@ -521,47 +533,15 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
         end
 
         if repeatCount + 1 == repeats + 1 then
-            SendNUIMessage({
-                action = 'IncomingCallAlert',
-                data = {
-                    CallData = phoneData.CallData.TargetData,
-                    Canceled = true,
-                    AnonymousCall = anonymousCall,
-                },
-                CallData = phoneData.CallData.TargetData,
-                Canceled = true,
-                AnonymousCall = anonymousCall,
-            })
-            TriggerServerEvent('SY_SmartPhone:server:AddRecentCall', 'missed', callData)
-
-            phoneData.CallData.CallType = nil
-            phoneData.CallData.InCall = false
-            phoneData.CallData.AnsweredCall = false
-            phoneData.CallData.TargetData = {}
-            phoneData.CallData.CallId = nil
-
+            notifyMissedIncomingCall(phoneData, callData, anonymousCall)
+            resetCallData(phoneData)
             TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
-            SendNUIMessage({
-                action = 'SetupHomeCall',
-                data = phoneData.CallData,
-                CallData = phoneData.CallData,
-            })
+            syncCallDataToNui(phoneData)
             break
         end
 
         if not phoneData.CallData.InCall then
-            SendNUIMessage({
-                action = 'IncomingCallAlert',
-                data = {
-                    CallData = phoneData.CallData.TargetData,
-                    Canceled = true,
-                    AnonymousCall = anonymousCall,
-                },
-                CallData = phoneData.CallData.TargetData,
-                Canceled = true,
-                AnonymousCall = anonymousCall,
-            })
-            TriggerServerEvent('SY_SmartPhone:server:AddRecentCall', 'missed', callData)
+            notifyMissedIncomingCall(phoneData, callData, anonymousCall)
             break
         end
 
@@ -570,17 +550,7 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
             TriggerServerEvent('InteractSound_SV:PlayOnSource', 'ringing', 0.2)
 
             if not phoneData.isOpen then
-                SendNUIMessage({
-                    action = 'IncomingCallAlert',
-                    data = {
-                        CallData = phoneData.CallData.TargetData,
-                        Canceled = false,
-                        AnonymousCall = anonymousCall,
-                    },
-                    CallData = phoneData.CallData.TargetData,
-                    Canceled = false,
-                    AnonymousCall = anonymousCall,
-                })
+                sendIncomingCallAlert(phoneData.CallData.TargetData, false, anonymousCall)
             end
         end
 

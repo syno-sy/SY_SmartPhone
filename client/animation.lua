@@ -51,12 +51,11 @@ function NewPhoneProp()
     local ped = PlayerPedId()
     local bone = GetPedBoneIndex(ped, 28422)
 
+    local rotX, rotY, rotZ = 0.0, 0.0, 0.0
     if phoneModel == `prop_cs_phone_01` then
-        AttachEntityToEntity(phoneProp, ped, bone, 0.0, 0.0, 0.0, 50.0, 320.0, 50.0, true, true, false, false, 2,
-            true)
-    else
-        AttachEntityToEntity(phoneProp, ped, bone, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, false, 2, true)
+        rotX, rotY, rotZ = 50.0, 320.0, 50.0
     end
+    AttachEntityToEntity(phoneProp, ped, bone, 0.0, 0.0, 0.0, rotX, rotY, rotZ, true, true, false, false, 2, true)
 
     SetModelAsNoLongerNeeded(phoneModel)
 end

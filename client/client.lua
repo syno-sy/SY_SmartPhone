@@ -14,25 +14,17 @@ PhoneData.PlayerData = PhoneData.PlayerData or { charinfo = { phone = '' } }
 PhoneData.Contacts = PhoneData.Contacts or {}
 PhoneData.RecentCalls = PhoneData.RecentCalls or {}
 
+local DISPLAY_CONTROL_ACTIONS = {
+  1, 2, 3, 4, 5, 6,
+  263, 264, 257,
+  140, 141, 142, 143,
+  177, 200, 202, 322, 245,
+}
+
 local function disableDisplayControlActions()
-  DisableControlAction(0, 1, true)
-  DisableControlAction(0, 2, true)
-  DisableControlAction(0, 3, true)
-  DisableControlAction(0, 4, true)
-  DisableControlAction(0, 5, true)
-  DisableControlAction(0, 6, true)
-  DisableControlAction(0, 263, true)
-  DisableControlAction(0, 264, true)
-  DisableControlAction(0, 257, true)
-  DisableControlAction(0, 140, true)
-  DisableControlAction(0, 141, true)
-  DisableControlAction(0, 142, true)
-  DisableControlAction(0, 143, true)
-  DisableControlAction(0, 177, true)
-  DisableControlAction(0, 200, true)
-  DisableControlAction(0, 202, true)
-  DisableControlAction(0, 322, true)
-  DisableControlAction(0, 245, true)
+  for i = 1, #DISPLAY_CONTROL_ACTIONS do
+    DisableControlAction(0, DISPLAY_CONTROL_ACTIONS[i], true)
+  end
 end
 
 local function notifyUnavailable(message)
@@ -69,6 +61,42 @@ local function pushPhoneUiConfigToWeb()
   })
 end
 
+local function syncSelfPhoneData()
+  if type(SyncSelfPhoneData) == 'function' then
+    SyncSelfPhoneData()
+  end
+end
+
+local function refreshSelfPhoneAndUiConfig()
+  syncSelfPhoneData()
+  pushPhoneUiConfigToWeb()
+end
+
+local function hasAnsweredCallInProgress()
+  local callData = PhoneData.CallData
+  return callData and callData.InCall and callData.AnsweredCall
+end
+
+local function hasAnyCallInProgress()
+  local callData = PhoneData.CallData
+  return callData and callData.InCall
+end
+
+local function stopPhoneAnimationFallback()
+  local animationLib = PhoneData.AnimationData and PhoneData.AnimationData.lib or nil
+  local animationName = PhoneData.AnimationData and PhoneData.AnimationData.anim or nil
+  if type(animationLib) == 'string' and type(animationName) == 'string' then
+    StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
+  end
+
+  if PhoneData.AnimationData then
+    PhoneData.AnimationData.lib = nil
+    PhoneData.AnimationData.anim = nil
+  end
+
+  deletePhone()
+end
+
 local function openNui(open)
   local shouldOpen = open == true
   local wasOpen = PhoneData.isOpen == true
@@ -102,12 +130,12 @@ local function openNui(open)
 
       NewPhoneProp()
 
-      if PhoneData.CallData and PhoneData.CallData.InCall and PhoneData.CallData.AnsweredCall then
+      if hasAnsweredCallInProgress() then
         DoPhoneAnimation('cellphone_call_to_text')
       else
         DoPhoneAnimation('cellphone_text_in')
         SetTimeout(260, function()
-          if PhoneData.isOpen and not (PhoneData.CallData and PhoneData.CallData.InCall) then
+          if PhoneData.isOpen and not hasAnyCallInProgress() then
             DoPhoneAnimation('cellphone_text_read_base')
           end
         end)
@@ -116,10 +144,10 @@ local function openNui(open)
     return
   end
 
-  if PhoneData.CallData and PhoneData.CallData.InCall and PhoneData.CallData.AnsweredCall then
+  if hasAnsweredCallInProgress() then
     DoPhoneAnimation('cellphone_text_to_call')
     SetTimeout(260, function()
-      if not PhoneData.isOpen and PhoneData.CallData and PhoneData.CallData.InCall and PhoneData.CallData.AnsweredCall then
+      if not PhoneData.isOpen and hasAnsweredCallInProgress() then
         DoPhoneAnimation('cellphone_call_listen_base')
       end
     end)
@@ -128,7 +156,7 @@ local function openNui(open)
 
   DoPhoneAnimation('cellphone_text_out')
   SetTimeout(260, function()
-    if PhoneData.isOpen or (PhoneData.CallData and PhoneData.CallData.InCall) then
+    if PhoneData.isOpen or hasAnyCallInProgress() then
       return
     end
 
@@ -137,17 +165,7 @@ local function openNui(open)
       return
     end
 
-    local animationLib = PhoneData.AnimationData and PhoneData.AnimationData.lib or nil
-    local animationName = PhoneData.AnimationData and PhoneData.AnimationData.anim or nil
-    if type(animationLib) == 'string' and type(animationName) == 'string' then
-      StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
-    end
-
-    if PhoneData.AnimationData then
-      PhoneData.AnimationData.lib = nil
-      PhoneData.AnimationData.anim = nil
-    end
-    deletePhone()
+    stopPhoneAnimationFallback()
   end)
 end
 
@@ -164,19 +182,13 @@ end)
 
 CreateThread(function()
   Wait(1000)
-  if type(SyncSelfPhoneData) == 'function' then
-    SyncSelfPhoneData()
-  end
-  pushPhoneUiConfigToWeb()
+  refreshSelfPhoneAndUiConfig()
 end)
 
 RegisterNetEvent('esx:playerLoaded', function()
   CreateThread(function()
     Wait(500)
-    if type(SyncSelfPhoneData) == 'function' then
-      SyncSelfPhoneData()
-    end
-    pushPhoneUiConfigToWeb()
+    refreshSelfPhoneAndUiConfig()
   end)
 end)
 
@@ -192,16 +204,12 @@ RegisterCommand('openPhone', function()
     return
   end
 
-  if type(SyncSelfPhoneData) == 'function' then
-    SyncSelfPhoneData()
-  end
+  syncSelfPhoneData()
   openNui(true)
 end, false)
 
 RegisterNetEvent('SY_SmartPhone:client:use_phone', function()
-  if type(SyncSelfPhoneData) == 'function' then
-    SyncSelfPhoneData()
-  end
+  syncSelfPhoneData()
   openNui(true)
 end)
 
