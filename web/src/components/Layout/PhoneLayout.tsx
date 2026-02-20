@@ -12,6 +12,7 @@ import { PhoneModalProvider } from '../../providers/PhoneModalProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
 import { useBrightnessStore } from '../../stores/brightness';
 import { subscribeLockScreen } from '../../stores/lockScreen';
+import { setMessageUnreadFromChannels, setMessageUnreadTotal } from '../../stores/messageUnread';
 import { removePhoneNotification } from '../../stores/notifications';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
 import { setStatusBarStyle } from '../../stores/statusBar';
@@ -53,6 +54,11 @@ type IncomingAlertPayload = {
   CallData?: CallTargetData;
   Canceled?: boolean;
   AnonymousCall?: boolean;
+};
+
+type MessageUnreadPayload = {
+  total?: unknown;
+  channels?: unknown;
 };
 
 const IDLE_CALL_STATE: LiveCallState = {
@@ -399,6 +405,19 @@ export default function PhoneLayout() {
 
   useNuiEvent('CancelOngoingCall', () => {
     setLiveCall(IDLE_CALL_STATE);
+  });
+
+  useNuiEvent<MessageUnreadPayload>('message:unreadUpdate', (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+
+    if (Array.isArray(payload.channels)) {
+      setMessageUnreadFromChannels(payload.channels as any);
+      return;
+    }
+
+    if (payload.total !== undefined) {
+      setMessageUnreadTotal(payload.total);
+    }
   });
 
   const savePosition = () => {

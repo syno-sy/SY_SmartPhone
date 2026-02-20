@@ -2,6 +2,8 @@ export type PhoneContact = {
   name: string;
   number: string;
   anonymous?: boolean;
+  favorite?: boolean;
+  blocked?: boolean;
 };
 
 export type RecentCall = {

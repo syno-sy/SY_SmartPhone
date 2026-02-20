@@ -68,6 +68,7 @@
 }
 
 .icon {
+  position: relative;
   width: 56px;
   height: 56px;
   border-radius: 16px;
@@ -75,6 +76,24 @@
   backdrop-filter: blur(10px);
   display: grid;
   place-items: center;
+}
+
+.appUnreadBadge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f03e3e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
 }
 
 .iconEditing {

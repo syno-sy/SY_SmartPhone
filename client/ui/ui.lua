@@ -12,22 +12,6 @@ local function generateNotificationId(prefix)
     if type(GenerateNotificationId) == 'function' then
         return GenerateNotificationId(prefix)
     end
-
-    notificationIdCounter = notificationIdCounter + 1
-    local safePrefix = type(prefix) == 'string' and prefix or 'notif'
-    local serverId = GetPlayerServerId(PlayerId()) or 0
-    local unixTime = os.clock()
-    local gameTime = GetGameTimer()
-    local randomPart = math.random(1000, 9999)
-
-    return ('%s_%s_%s_%s_%s_%s'):format(
-        safePrefix,
-        tostring(serverId),
-        tostring(unixTime),
-        tostring(gameTime),
-        tostring(notificationIdCounter),
-        tostring(randomPart)
-    )
 end
 
 local function getCameraForwardVector()

@@ -1,4 +1,4 @@
-import { ActionIcon, createTheme, DEFAULT_THEME, MantineColorsTuple } from '@mantine/core';
+import { createTheme, DEFAULT_THEME, MantineColorsTuple } from '@mantine/core';
 
 const DeepRed: MantineColorsTuple = [
   '#ffeaec',

@@ -16,6 +16,25 @@ type CallStateResponse = {
   InCall?: boolean;
 };
 
+type AddContactResponse = {
+  ok?: boolean;
+  error?: string;
+  contact?: PhoneContact;
+  contacts?: PhoneContact[];
+};
+
+type UpdateContactPayload = {
+  currentNumber: string;
+  name?: string;
+  number?: string;
+  favorite?: boolean;
+  blocked?: boolean;
+};
+
+type DeleteContactPayload = {
+  number: string;
+};
+
 const RECENT_CALL_MOCK: RecentCall[] = [
   { name: 'Alex', number: '5550101', type: 'incoming', time: '12:42', anonymous: false },
   { name: 'Unknown', number: '5556621', type: 'missed', time: '11:20', anonymous: true },
@@ -28,6 +47,19 @@ const CONTACTS_MOCK: PhoneContact[] = [
 
 function digitsOnly(value: string) {
   return value.replace(/\D/g, '');
+}
+
+function toBooleanFlag(value: unknown) {
+  if (value === true) return true;
+  if (typeof value === 'number') return value >= 1;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return (
+      normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on'
+    );
+  }
+
+  return false;
 }
 
 function normalizeRecentCalls(value: unknown): RecentCall[] {
@@ -69,7 +101,9 @@ function normalizeContacts(value: unknown): PhoneContact[] {
     normalized.push({
       name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : number,
       number,
-      anonymous: entry.anonymous === true,
+      anonymous: toBooleanFlag(entry.anonymous),
+      favorite: toBooleanFlag(entry.favorite ?? entry.fav),
+      blocked: toBooleanFlag(entry.blocked ?? entry.block),
     });
   }
 
@@ -193,6 +227,190 @@ export default function Phone() {
     await startCall({ name: number, number }, anonymousCall);
   }, [anonymousCall, dialNumber, startCall]);
 
+  const createContact = useCallback(async (name: string, rawNumber: string) => {
+    const number = digitsOnly(rawNumber);
+    if (!number) {
+      setErrorMessage('Enter a phone number first.');
+      return false;
+    }
+
+    const displayName = name.trim() || number;
+    setErrorMessage('');
+
+    const response: AddContactResponse = await fetchNui<AddContactResponse>(
+      'phone:addContact',
+      {
+        name: displayName,
+        number,
+      },
+      {
+        ok: true,
+        contact: {
+          name: displayName,
+          number,
+        },
+      }
+    ).catch(
+      (): AddContactResponse => ({
+        ok: false,
+        error: 'Failed to save contact.',
+      })
+    );
+
+    if (response.ok !== true) {
+      setErrorMessage(response.error ?? 'Failed to save contact.');
+      return false;
+    }
+
+    if (Array.isArray(response.contacts)) {
+      setContacts(normalizeContacts(response.contacts));
+    } else {
+      setContacts((current) => {
+        const next = normalizeContacts(current);
+        let updated = false;
+        for (let i = 0; i < next.length; i += 1) {
+          if (digitsOnly(next[i].number) === number) {
+            next[i] = {
+              ...next[i],
+              name: displayName,
+              number,
+            };
+            updated = true;
+            break;
+          }
+        }
+
+        if (!updated) {
+          next.push({
+            name: displayName,
+            number,
+            favorite: false,
+            blocked: false,
+          });
+        }
+
+        return normalizeContacts(next);
+      });
+    }
+
+    return true;
+  }, []);
+
+  const updateContact = useCallback(async (payload: UpdateContactPayload) => {
+    const currentNumber = digitsOnly(payload.currentNumber);
+    if (!currentNumber) {
+      setErrorMessage('Invalid contact number.');
+      return false;
+    }
+
+    const nextNumber = payload.number ? digitsOnly(payload.number) : undefined;
+    if (payload.number && !nextNumber) {
+      setErrorMessage('Invalid phone number.');
+      return false;
+    }
+
+    const nextName = payload.name?.trim();
+    const nameForUpdate = nextName && nextName.length > 0 ? nextName : undefined;
+    setErrorMessage('');
+
+    const response: AddContactResponse = await fetchNui<AddContactResponse>(
+      'phone:updateContact',
+      {
+        currentNumber,
+        name: nameForUpdate,
+        number: nextNumber,
+        favorite: payload.favorite,
+        blocked: payload.blocked,
+      },
+      {
+        ok: true,
+      }
+    ).catch(
+      (): AddContactResponse => ({
+        ok: false,
+        error: 'Failed to update contact.',
+      })
+    );
+
+    if (response.ok !== true) {
+      setErrorMessage(response.error ?? 'Failed to update contact.');
+      return false;
+    }
+
+    if (Array.isArray(response.contacts)) {
+      setContacts(normalizeContacts(response.contacts));
+      return true;
+    }
+
+    setContacts((current) => {
+      const next = normalizeContacts(current);
+      const index = next.findIndex((contact) => digitsOnly(contact.number) === currentNumber);
+      if (index < 0) return next;
+
+      const targetNumber = nextNumber ?? next[index].number;
+      const duplicateIndex = next.findIndex(
+        (contact, contactIndex) =>
+          contactIndex !== index && digitsOnly(contact.number) === digitsOnly(targetNumber)
+      );
+      if (duplicateIndex >= 0) {
+        return next;
+      }
+
+      next[index] = {
+        ...next[index],
+        name: nameForUpdate ?? next[index].name,
+        number: targetNumber,
+        favorite: payload.favorite === undefined ? next[index].favorite : payload.favorite === true,
+        blocked: payload.blocked === undefined ? next[index].blocked : payload.blocked === true,
+      };
+
+      return normalizeContacts(next);
+    });
+
+    return true;
+  }, []);
+
+  const deleteContact = useCallback(async (payload: DeleteContactPayload) => {
+    const number = digitsOnly(payload.number);
+    if (!number) {
+      setErrorMessage('Invalid contact number.');
+      return false;
+    }
+
+    setErrorMessage('');
+
+    const response: AddContactResponse = await fetchNui<AddContactResponse>(
+      'phone:deleteContact',
+      {
+        number,
+      },
+      {
+        ok: true,
+      }
+    ).catch(
+      (): AddContactResponse => ({
+        ok: false,
+        error: 'Failed to delete contact.',
+      })
+    );
+
+    if (response.ok !== true) {
+      setErrorMessage(response.error ?? 'Failed to delete contact.');
+      return false;
+    }
+
+    if (Array.isArray(response.contacts)) {
+      setContacts(normalizeContacts(response.contacts));
+      return true;
+    }
+
+    setContacts((current) =>
+      normalizeContacts(current.filter((contact) => digitsOnly(contact.number) !== number))
+    );
+
+    return true;
+  }, []);
+
   const callFromRecent = useCallback(
     (call: RecentCall) => {
       void startCall({ name: call.name, number: call.number, anonymous: call.anonymous }, false);
@@ -219,63 +437,72 @@ export default function Phone() {
     );
   }, [errorMessage]);
 
-  const tabs = useMemo(
-    () => {
-      const tabItems = [
-        {
-          label: 'Recent',
-          icon: 'solar:clock-circle-broken',
-          panel: <PhoneRecent recentCalls={recentCalls} onCallRecent={callFromRecent} />,
-        },
-        {
-          label: 'Contacts',
-          icon: 'solar:user-bold',
-          panel: <PhoneContacts contacts={contacts} onCallContact={callFromContact} />,
-        },
-        {
-          label: 'KeyPad',
-          icon: 'eva:keypad-fill',
-          panel: (
-            <PhoneKeyPad
-              dialNumber={dialNumber}
-              anonymousCall={anonymousCall}
-              quickDialContacts={quickDialContacts}
-              onAppendDigit={appendDialDigit}
-              onBackspace={backspaceDial}
-              onClear={clearDial}
-              onCall={() => void callFromDial()}
-              onAnonymousCallChange={setAnonymousCall}
-              onQuickCall={callFromContact}
-            />
-          ),
-        },
-      ];
+  const tabs = useMemo(() => {
+    const tabItems = [
+      {
+        label: 'Recent',
+        icon: 'solar:clock-circle-broken',
+        panel: <PhoneRecent recentCalls={recentCalls} onCallRecent={callFromRecent} />,
+      },
+      {
+        label: 'Contacts',
+        icon: 'solar:user-bold',
+        panel: (
+          <PhoneContacts
+            contacts={contacts}
+            onCallContact={callFromContact}
+            onCreateContact={createContact}
+            onUpdateContact={updateContact}
+            onDeleteContact={deleteContact}
+          />
+        ),
+      },
+      {
+        label: 'KeyPad',
+        icon: 'eva:keypad-fill',
+        panel: (
+          <PhoneKeyPad
+            dialNumber={dialNumber}
+            anonymousCall={anonymousCall}
+            quickDialContacts={quickDialContacts}
+            onAppendDigit={appendDialDigit}
+            onBackspace={backspaceDial}
+            onClear={clearDial}
+            onCall={() => void callFromDial()}
+            onAnonymousCallChange={setAnonymousCall}
+            onQuickCall={callFromContact}
+            onCreateContact={createContact}
+          />
+        ),
+      },
+    ];
 
-      if (showDebugTab) {
-        tabItems.push({
-          label: 'Debug',
-          icon: 'solar:bug-bold',
-          panel: <PhoneDebug />,
-        });
-      }
+    if (showDebugTab) {
+      tabItems.push({
+        label: 'Debug',
+        icon: 'solar:bug-bold',
+        panel: <PhoneDebug />,
+      });
+    }
 
-      return createAppTabs(tabItems);
-    },
-    [
-      anonymousCall,
-      appendDialDigit,
-      backspaceDial,
-      callFromContact,
-      callFromDial,
-      callFromRecent,
-      clearDial,
-      contacts,
-      dialNumber,
-      quickDialContacts,
-      recentCalls,
-      showDebugTab,
-    ]
-  );
+    return createAppTabs(tabItems);
+  }, [
+    anonymousCall,
+    appendDialDigit,
+    backspaceDial,
+    callFromContact,
+    callFromDial,
+    callFromRecent,
+    clearDial,
+    contacts,
+    createContact,
+    deleteContact,
+    dialNumber,
+    quickDialContacts,
+    recentCalls,
+    showDebugTab,
+    updateContact,
+  ]);
 
   return (
     <AppTemplate

@@ -44,6 +44,9 @@ const HOLD_TO_EDIT_DELAY_MS = 5000;
 const HOLD_TO_EDIT_TOLERANCE = 36;
 const EDIT_TOUCH_DELAY_MS = 220;
 const APP_TRANSITION_MS = 240;
+type OpenAppIntentDetail = {
+  appId?: string | null;
+};
 
 const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
 
@@ -528,6 +531,22 @@ export default function HomeLayout({
     const opened = startOpenApp(forcedOpenAppId);
     onForcedOpenHandled?.(opened);
   }, [forcedOpenAppId, onForcedOpenHandled]);
+
+  useEffect(() => {
+    const onOpenAppIntent = (event: Event) => {
+      const detail = (event as CustomEvent<OpenAppIntentDetail>).detail;
+      if (!detail || typeof detail !== 'object') return;
+
+      const rawAppId = typeof detail.appId === 'string' ? detail.appId : '';
+      const appId = rawAppId.trim().toLowerCase();
+      if (!appId) return;
+
+      startOpenApp(appId);
+    };
+
+    window.addEventListener('syphone:open-app', onOpenAppIntent as EventListener);
+    return () => window.removeEventListener('syphone:open-app', onOpenAppIntent as EventListener);
+  }, [startOpenApp]);
 
   const appScreenClassName = `${classes.appScreen} ${
     appTransitionState === 'opening'

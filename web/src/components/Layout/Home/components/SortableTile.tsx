@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Box, Text } from '@mantine/core';
+import { useMessageUnread } from '../../../../stores/messageUnread';
 import type { RegistryItem } from '../engine/homeTypes';
 import classes from '../HomeLayout.module.css';
 
@@ -28,10 +29,14 @@ export function SortableTile({
   const isWidget = item.kind === 'widget';
   const holdTimerRef = useRef<number | null>(null);
   const holdStartRef = useRef<{ x: number; y: number } | null>(null);
+  const unreadState = useMessageUnread();
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
+
+  const unreadBadgeCount =
+    item.kind === 'app' && item.id === 'message' ? Math.min(999, unreadState.total) : 0;
 
   function clearHoldTimer() {
     if (holdTimerRef.current) {
@@ -94,6 +99,11 @@ export function SortableTile({
           className={`${isWidget ? classes.widgetBody : classes.icon} ${editMode && !isWidget ? classes.iconEditing : ''}`}
         >
           {item.icon}
+          {unreadBadgeCount > 0 && (
+            <span className={classes.appUnreadBadge}>
+              {unreadBadgeCount > 99 ? '99+' : unreadBadgeCount}
+            </span>
+          )}
         </Box>
         {showTitle && !isWidget && (
           <Text size="xs" ta="center" className={classes.title}>

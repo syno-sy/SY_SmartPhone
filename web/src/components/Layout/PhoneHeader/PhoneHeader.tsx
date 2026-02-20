@@ -19,7 +19,7 @@ const Cellular = () => (
 function BatteryPill({
   percentage,
   charging,
-  showPercent = true,
+  showPercent = false,
 }: {
   percentage: number;
   charging: boolean;

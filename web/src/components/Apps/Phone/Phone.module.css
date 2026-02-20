@@ -1,5 +1,12 @@
 /* Keypad */
 
+.KeypadPanel {
+  position: absolute;
+  /* top: 110px; */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 .keypad {
   margin-top: 26px;
   width: 100%;

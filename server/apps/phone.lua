@@ -5,8 +5,12 @@ local activeCalls = {}
 local phoneCache = {}
 local invalidPhoneColumns = {}
 local disableDbPhoneLookup = false
-local DEFAULT_RECENT_CALLS_TABLE = 'sy_smartphone_recent_calls'
-local RECENT_CALLS_TABLE = DEFAULT_RECENT_CALLS_TABLE
+local RECENT_CALLS_TABLE = 'sy_smartphone_recent_calls'
+local RECENT_CALLS_STORAGE = 'legacy'
+local RECENT_CALLS_COLUMNS = {}
+local CONTACTS_TABLE = 'sy_smartphone_contacts'
+local CONTACT_NAME_MAX_LENGTH = 50
+local CONTACT_PHONE_MAX_LENGTH = 50
 local getPlayerIdentifier
 
 local function toCleanString(value)
@@ -75,6 +79,42 @@ local function formatRecentCallLabel(createdAt)
     return ('%s:%s'):format(os.date('%H'), os.date('%M'))
 end
 
+local function toTrimmedLimitedString(value, maxLen)
+    local text = toCleanString(value)
+    if not text then
+        return nil
+    end
+
+    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
+        text = text:sub(1, maxLen)
+    end
+
+    return text
+end
+
+local function normalizeContactPhone(value)
+    local cleaned = toTrimmedLimitedString(value, CONTACT_PHONE_MAX_LENGTH)
+    if not cleaned then
+        return nil
+    end
+
+    local digitsOnly = cleaned:gsub('%D', '')
+    if digitsOnly ~= '' then
+        return digitsOnly:sub(1, CONTACT_PHONE_MAX_LENGTH)
+    end
+
+    return cleaned
+end
+
+local function normalizeContactName(value, fallback)
+    local name = toTrimmedLimitedString(value, CONTACT_NAME_MAX_LENGTH)
+    if name then
+        return name
+    end
+
+    return toTrimmedLimitedString(fallback, CONTACT_NAME_MAX_LENGTH)
+end
+
 local function ensureRecentCallsTable()
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -91,7 +131,121 @@ local function ensureRecentCallsTable()
     ]]):format(RECENT_CALLS_TABLE))
 end
 
+local function getRecentCallsTableColumns()
+    local ok, rowsOrError = pcall(function()
+        return MySQL.query.await(('SHOW COLUMNS FROM `%s`'):format(RECENT_CALLS_TABLE))
+    end)
+
+    if not ok or type(rowsOrError) ~= 'table' then
+        return nil
+    end
+
+    local columns = {}
+    for i = 1, #rowsOrError do
+        local row = rowsOrError[i]
+        local field = toCleanString(row.Field or row.COLUMN_NAME)
+        if field then
+            columns[field] = true
+        end
+    end
+
+    return columns
+end
+
+local function detectRecentCallsStorage()
+    local columns = getRecentCallsTableColumns()
+    RECENT_CALLS_COLUMNS = columns or {}
+
+    if not columns then
+        return nil
+    end
+
+    if columns.identifier and columns.phone_number and columns.call_type then
+        return 'legacy'
+    end
+
+    if columns.call_id and columns.phone_number and columns.is_outgoing and columns.answer_status then
+        return 'history'
+    end
+
+    return 'unknown'
+end
+
+local function normalizeRecentCallsLimit(limit)
+    local safeLimit = math.floor(tonumber(limit) or 30)
+    if safeLimit < 1 then
+        safeLimit = 1
+    elseif safeLimit > 100 then
+        safeLimit = 100
+    end
+    return safeLimit
+end
+
+local function buildPhoneSearchValues(value)
+    local values = {}
+    local seen = {}
+
+    local function push(candidate)
+        local clean = toCleanString(candidate)
+        if not clean or seen[clean] then
+            return
+        end
+
+        seen[clean] = true
+        values[#values + 1] = clean
+    end
+
+    push(value)
+    push(normalizeContactPhone(value))
+    push(toPhoneKey(value))
+
+    return values
+end
+
+local function mapHistoryCallType(row)
+    local isOutgoing = tonumber(row.is_outgoing) == 1
+    if isOutgoing then
+        return 'outgoing'
+    end
+
+    local joinedRaw = row.joined
+    local hasJoinedState = joinedRaw ~= nil
+    local joined = joinedRaw == true or tonumber(joinedRaw) == 1
+    if hasJoinedState and not joined then
+        return 'missed'
+    end
+
+    local answerStatus = tonumber(row.answer_status)
+    if answerStatus ~= nil and answerStatus <= 0 then
+        return 'missed'
+    end
+
+    return 'incoming'
+end
+
+local function ensureContactsTable()
+    MySQL.query.await(([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` INT(11) NOT NULL AUTO_INCREMENT,
+            `owner_phone` CHAR(50) NOT NULL COLLATE 'utf8mb4_unicode_ci',
+            `target_phone` CHAR(50) NOT NULL COLLATE 'utf8mb4_unicode_ci',
+            `name` CHAR(50) NOT NULL COLLATE 'utf8mb4_unicode_ci',
+            `block` TINYINT(4) NULL DEFAULT NULL,
+            `fav` TINYINT(4) NULL DEFAULT NULL,
+            PRIMARY KEY (`id`) USING BTREE,
+            INDEX `idx_contacts_owner_name` (`owner_phone`, `name`) USING BTREE,
+            INDEX `idx_owner_fav` (`fav`) USING BTREE
+        )
+        COLLATE='utf8mb4_unicode_ci'
+        ENGINE=InnoDB;
+    ]]):format(CONTACTS_TABLE))
+end
+
 local function saveRecentCallByIdentifier(identifier, callType, payload)
+    if RECENT_CALLS_STORAGE ~= 'legacy' then
+        return false
+    end
+
     if not identifier or type(payload) ~= 'table' then
         return false
     end
@@ -115,6 +269,10 @@ local function saveRecentCallByIdentifier(identifier, callType, payload)
 end
 
 local function saveRecentCallBySource(src, callType, payload)
+    if RECENT_CALLS_STORAGE ~= 'legacy' then
+        return false
+    end
+
     local identifier = getPlayerIdentifier(src)
     if not identifier then
         return false
@@ -128,12 +286,7 @@ local function getRecentCallsByIdentifier(identifier, limit)
         return {}
     end
 
-    local safeLimit = math.floor(tonumber(limit) or 30)
-    if safeLimit < 1 then
-        safeLimit = 1
-    elseif safeLimit > 100 then
-        safeLimit = 100
-    end
+    local safeLimit = normalizeRecentCallsLimit(limit)
 
     local rows = MySQL.query.await(
         ('SELECT `phone_number`, `display_name`, `call_type`, `anonymous`, `created_at` FROM `%s` WHERE `identifier` = ? ORDER BY `id` DESC LIMIT ?')
@@ -157,6 +310,309 @@ local function getRecentCallsByIdentifier(identifier, limit)
     end
 
     return recentCalls
+end
+
+local function getRecentCallsByHistoryNumber(ownerPhone, limit)
+    local searchValues = buildPhoneSearchValues(ownerPhone)
+    if #searchValues == 0 then
+        return {}
+    end
+
+    local safeLimit = normalizeRecentCallsLimit(limit)
+    local historyOrderColumn = RECENT_CALLS_COLUMNS.id and '`history_peer`.`id`' or '`history_peer`.`created_at`'
+    local peerWhere =
+    '`history_peer`.`call_id` = `self`.`call_id` AND `history_peer`.`phone_number` <> `self`.`phone_number`'
+    if RECENT_CALLS_COLUMNS.is_deleted then
+        peerWhere = peerWhere .. ' AND `history_peer`.`is_deleted` = 0'
+    end
+
+    local peerPhoneSubquery = ([[(
+        SELECT `history_peer`.`phone_number`
+        FROM `%s` AS `history_peer`
+        WHERE %s
+        ORDER BY %s DESC
+        LIMIT 1
+    ) AS `peer_phone_number`]]):format(RECENT_CALLS_TABLE, peerWhere, historyOrderColumn)
+
+    local selectedColumns = {
+        '`self`.`phone_number`',
+        '`self`.`is_outgoing`',
+        '`self`.`answer_status`',
+        '`self`.`created_at`',
+        peerPhoneSubquery
+    }
+
+    if RECENT_CALLS_COLUMNS.joined then
+        selectedColumns[#selectedColumns + 1] = '`self`.`joined`'
+    end
+    if RECENT_CALLS_COLUMNS.join_time then
+        selectedColumns[#selectedColumns + 1] = '`self`.`join_time`'
+    end
+    if RECENT_CALLS_COLUMNS.leave_time then
+        selectedColumns[#selectedColumns + 1] = '`self`.`leave_time`'
+    end
+
+    local placeholders = {}
+    for _ = 1, #searchValues do
+        placeholders[#placeholders + 1] = '?'
+    end
+
+    local orderByColumn = RECENT_CALLS_COLUMNS.id and '`self`.`id`' or '`self`.`created_at`'
+    local sql = ('SELECT %s FROM `%s` AS `self` WHERE `self`.`phone_number` IN (%s)')
+        :format(table.concat(selectedColumns, ', '), RECENT_CALLS_TABLE, table.concat(placeholders, ', '))
+
+    if RECENT_CALLS_COLUMNS.is_deleted then
+        sql = sql .. ' AND `self`.`is_deleted` = 0'
+    end
+
+    sql = sql .. (' ORDER BY %s DESC LIMIT ?'):format(orderByColumn)
+
+    local params = {}
+    for i = 1, #searchValues do
+        params[#params + 1] = searchValues[i]
+    end
+    params[#params + 1] = safeLimit
+
+    local rows = MySQL.query.await(sql, params) or {}
+    local recentCalls = {}
+    for i = 1, #rows do
+        local row = rows[i]
+        local number = toCleanString(row.peer_phone_number) or toCleanString(row.phone_number)
+        if number then
+            local timeSource = toCleanString(row.leave_time) or toCleanString(row.join_time) or
+                toCleanString(row.created_at)
+            recentCalls[#recentCalls + 1] = {
+                name = number,
+                number = number,
+                type = mapHistoryCallType(row),
+                anonymous = false,
+                time = formatRecentCallLabel(timeSource)
+            }
+        end
+    end
+
+    return recentCalls
+end
+
+local function getRecentCallsBySource(src, limit)
+    if RECENT_CALLS_STORAGE == 'history' then
+        local ownerPhone = getPhoneBySource(src) or tostring(src)
+        return getRecentCallsByHistoryNumber(ownerPhone, limit)
+    end
+
+    if RECENT_CALLS_STORAGE ~= 'legacy' then
+        return {}
+    end
+
+    local identifier = getPlayerIdentifier(src)
+    if not identifier then
+        return {}
+    end
+
+    return getRecentCallsByIdentifier(identifier, limit)
+end
+
+local function getContactsByOwnerPhone(ownerPhone)
+    local normalizedOwner = normalizeContactPhone(ownerPhone)
+    if not normalizedOwner then
+        return {}
+    end
+
+    local rows = MySQL.query.await(
+        ('SELECT `target_phone`, `name`, `fav`, `block` FROM `%s` WHERE `owner_phone` = ? ORDER BY COALESCE(`fav`, 0) DESC, `name` ASC, `id` ASC')
+        :format(CONTACTS_TABLE),
+        { normalizedOwner }
+    ) or {}
+
+    local contacts = {}
+    local seenByNumber = {}
+    for i = 1, #rows do
+        local row = rows[i]
+        local number = normalizeContactPhone(row.target_phone)
+        if number then
+            local key = toPhoneKey(number) or number
+            if not seenByNumber[key] then
+                seenByNumber[key] = true
+                contacts[#contacts + 1] = {
+                    name = normalizeContactName(row.name, number) or number,
+                    number = number,
+                    favorite = tonumber(row.fav) == 1,
+                    blocked = tonumber(row.block) == 1
+                }
+            end
+        end
+    end
+
+    return contacts
+end
+
+local function findContactByNumber(contacts, targetNumber)
+    local normalizedTarget = normalizeContactPhone(targetNumber)
+    if not normalizedTarget then
+        return nil
+    end
+
+    local targetKey = toPhoneKey(normalizedTarget) or normalizedTarget
+    for i = 1, #contacts do
+        local contact = contacts[i]
+        local number = normalizeContactPhone(type(contact) == 'table' and contact.number or nil)
+        if number then
+            local key = toPhoneKey(number) or number
+            if key == targetKey then
+                return contact
+            end
+        end
+    end
+
+    return nil
+end
+
+local function saveOrUpdateContact(ownerPhone, targetPhone, name)
+    local normalizedOwner = normalizeContactPhone(ownerPhone)
+    local normalizedTarget = normalizeContactPhone(targetPhone)
+    local normalizedName = normalizeContactName(name, normalizedTarget)
+
+    if not normalizedOwner or not normalizedTarget or not normalizedName then
+        return false
+    end
+
+    local updatedRows = MySQL.update.await(
+        ('UPDATE `%s` SET `name` = ? WHERE `owner_phone` = ? AND `target_phone` = ?'):format(CONTACTS_TABLE),
+        { normalizedName, normalizedOwner, normalizedTarget }
+    )
+
+    if (tonumber(updatedRows) or 0) < 1 then
+        MySQL.insert.await(
+            ('INSERT INTO `%s` (`owner_phone`, `target_phone`, `name`) VALUES (?, ?, ?)'):format(CONTACTS_TABLE),
+            { normalizedOwner, normalizedTarget, normalizedName }
+        )
+    end
+
+    return true
+end
+
+local function normalizeContactFlag(value, fallback)
+    if value == nil then
+        return fallback == 1 and 1 or 0
+    end
+
+    if value == true then
+        return 1
+    end
+
+    if value == false then
+        return 0
+    end
+
+    local number = tonumber(value)
+    if number ~= nil then
+        return number >= 1 and 1 or 0
+    end
+
+    local text = toCleanString(value)
+    if text then
+        text = text:lower()
+        if text == '1' or text == 'true' or text == 'yes' or text == 'on' then
+            return 1
+        end
+    end
+
+    return 0
+end
+
+local function findContactByOwnerAndTarget(ownerPhone, targetPhone)
+    local normalizedOwner = normalizeContactPhone(ownerPhone)
+    local normalizedTarget = normalizeContactPhone(targetPhone)
+    if not normalizedOwner or not normalizedTarget then
+        return nil
+    end
+
+    return MySQL.single.await(
+        ('SELECT `id`, `target_phone`, `name`, `fav`, `block` FROM `%s` WHERE `owner_phone` = ? AND `target_phone` = ? ORDER BY `id` ASC LIMIT 1')
+        :format(CONTACTS_TABLE),
+        { normalizedOwner, normalizedTarget }
+    )
+end
+
+local function updateContactByOwnerPhone(ownerPhone, currentTargetPhone, updates)
+    local payload = type(updates) == 'table' and updates or {}
+    local normalizedOwner = normalizeContactPhone(ownerPhone)
+    local normalizedCurrentTarget = normalizeContactPhone(currentTargetPhone)
+    if not normalizedOwner or not normalizedCurrentTarget then
+        return false, 'Invalid contact number.'
+    end
+
+    local existing = findContactByOwnerAndTarget(normalizedOwner, normalizedCurrentTarget)
+    if not existing then
+        return false, 'Contact not found.'
+    end
+
+    local nextNumber = normalizeContactPhone(payload.number or payload.target_phone or existing.target_phone)
+    if not nextNumber then
+        return false, 'Invalid phone number.'
+    end
+
+    local ownerKey = toPhoneKey(normalizedOwner)
+    local targetKey = toPhoneKey(nextNumber)
+    if ownerKey and targetKey and ownerKey == targetKey then
+        return false, 'You cannot save your own number.'
+    end
+
+    local existingNumber = normalizeContactPhone(existing.target_phone) or normalizedCurrentTarget
+    local existingKey = toPhoneKey(existingNumber)
+    local nextKey = toPhoneKey(nextNumber)
+    if nextKey and existingKey and nextKey ~= existingKey then
+        local duplicate = findContactByOwnerAndTarget(normalizedOwner, nextNumber)
+        if duplicate then
+            return false, 'A contact with this number already exists.'
+        end
+    end
+
+    local nextName = toTrimmedLimitedString(payload.name, CONTACT_NAME_MAX_LENGTH)
+    if not nextName then
+        nextName = normalizeContactName(existing.name, nextNumber)
+    end
+    if not nextName then
+        nextName = normalizeContactName(nextNumber, nextNumber)
+    end
+
+    if not nextName then
+        return false, 'Invalid contact name.'
+    end
+
+    local nextFavorite = normalizeContactFlag(payload.favorite, tonumber(existing.fav))
+    local nextBlocked = normalizeContactFlag(payload.blocked, tonumber(existing.block))
+
+    local updatedRows = MySQL.update.await(
+        ('UPDATE `%s` SET `target_phone` = ?, `name` = ?, `fav` = ?, `block` = ? WHERE `id` = ?'):format(CONTACTS_TABLE),
+        { nextNumber, nextName, nextFavorite, nextBlocked, existing.id }
+    )
+
+    if (tonumber(updatedRows) or 0) < 1 then
+        return false, 'Failed to update contact.'
+    end
+
+    return true, {
+        name = nextName,
+        number = nextNumber,
+        favorite = nextFavorite == 1,
+        blocked = nextBlocked == 1
+    }
+end
+
+local function deleteContactByOwnerPhone(ownerPhone, targetPhone)
+    local normalizedOwner = normalizeContactPhone(ownerPhone)
+    local normalizedTarget = normalizeContactPhone(targetPhone)
+    if not normalizedOwner or not normalizedTarget then
+        return false
+    end
+
+    local deletedRows = MySQL.update.await(
+        ('DELETE FROM `%s` WHERE `owner_phone` = ? AND `target_phone` = ?'):format(CONTACTS_TABLE),
+        { normalizedOwner, normalizedTarget }
+    )
+
+    return (tonumber(deletedRows) or 0) > 0
 end
 
 getPlayerIdentifier = function(src)
@@ -494,12 +950,161 @@ lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
 end)
 
 lib.callback.register('SY_SmartPhone:server:GetRecentCalls', function(source, limit)
-    local identifier = getPlayerIdentifier(source)
-    if not identifier then
+    return getRecentCallsBySource(source, limit)
+end)
+
+lib.callback.register('SY_SmartPhone:server:GetContacts', function(source)
+    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local ok, contactsOrError = pcall(function()
+        return getContactsByOwnerPhone(ownerPhone)
+    end)
+
+    if not ok then
+        print(('[SY_SmartPhone] Failed to fetch contacts for source %s: %s'):format(source, tostring(contactsOrError)))
         return {}
     end
 
-    return getRecentCallsByIdentifier(identifier, limit)
+    return contactsOrError
+end)
+
+lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
+    local payload = type(data) == 'table' and data or {}
+    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local targetPhone = normalizeContactPhone(payload.number or payload.target_phone)
+
+    if not targetPhone then
+        return {
+            ok = false,
+            error = 'Invalid phone number.'
+        }
+    end
+
+    local ownerKey = toPhoneKey(ownerPhone)
+    local targetKey = toPhoneKey(targetPhone)
+    if ownerKey and targetKey and ownerKey == targetKey then
+        return {
+            ok = false,
+            error = 'You cannot save your own number.'
+        }
+    end
+
+    local displayName = normalizeContactName(payload.name, targetPhone)
+    if not displayName then
+        return {
+            ok = false,
+            error = 'Invalid contact name.'
+        }
+    end
+
+    local ok, resultOrError = pcall(function()
+        saveOrUpdateContact(ownerPhone, targetPhone, displayName)
+        return getContactsByOwnerPhone(ownerPhone)
+    end)
+
+    if not ok then
+        print(('[SY_SmartPhone] Failed to save contact for source %s: %s'):format(source, tostring(resultOrError)))
+        return {
+            ok = false,
+            error = 'Failed to save contact.'
+        }
+    end
+
+    local addedContact = findContactByNumber(resultOrError, targetPhone) or {
+        name = displayName,
+        number = targetPhone,
+        favorite = false,
+        blocked = false
+    }
+
+    return {
+        ok = true,
+        contact = addedContact,
+        contacts = resultOrError
+    }
+end)
+
+lib.callback.register('SY_SmartPhone:server:UpdateContact', function(source, data)
+    local payload = type(data) == 'table' and data or {}
+    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local currentNumber = normalizeContactPhone(payload.currentNumber or payload.number or payload.target_phone)
+
+    if not currentNumber then
+        return {
+            ok = false,
+            error = 'Invalid contact number.'
+        }
+    end
+
+    local ok, callbackOk, callbackDataOrError = pcall(function()
+        local success, result = updateContactByOwnerPhone(ownerPhone, currentNumber, payload)
+        if not success then
+            return false, result
+        end
+
+        return true, {
+            contact = result,
+            contacts = getContactsByOwnerPhone(ownerPhone)
+        }
+    end)
+
+    if not ok then
+        print(('[SY_SmartPhone] Failed to update contact for source %s: %s'):format(source, tostring(callbackOk)))
+        return {
+            ok = false,
+            error = 'Failed to update contact.'
+        }
+    end
+
+    if callbackOk ~= true then
+        return {
+            ok = false,
+            error = toCleanString(callbackDataOrError) or 'Failed to update contact.'
+        }
+    end
+
+    return {
+        ok = true,
+        contact = callbackDataOrError.contact,
+        contacts = callbackDataOrError.contacts
+    }
+end)
+
+lib.callback.register('SY_SmartPhone:server:DeleteContact', function(source, data)
+    local payload = type(data) == 'table' and data or {}
+    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local targetPhone = normalizeContactPhone(payload.number or payload.target_phone)
+
+    if not targetPhone then
+        return {
+            ok = false,
+            error = 'Invalid contact number.'
+        }
+    end
+
+    local ok, resultOrError = pcall(function()
+        local deleted = deleteContactByOwnerPhone(ownerPhone, targetPhone)
+        if not deleted then
+            return {
+                ok = false,
+                error = 'Contact not found.'
+            }
+        end
+
+        return {
+            ok = true,
+            contacts = getContactsByOwnerPhone(ownerPhone)
+        }
+    end)
+
+    if not ok then
+        print(('[SY_SmartPhone] Failed to delete contact for source %s: %s'):format(source, tostring(resultOrError)))
+        return {
+            ok = false,
+            error = 'Failed to delete contact.'
+        }
+    end
+
+    return resultOrError
 end)
 
 if not _G.SYSmartPhoneSelfDataCallbackRegistered then
@@ -516,7 +1121,24 @@ end
 
 CreateThread(function()
     RECENT_CALLS_TABLE = sanitizeTableName(Config.PhoneRecentCallsTableName, DEFAULT_RECENT_CALLS_TABLE)
-    ensureRecentCallsTable()
+    local detectedStorage = detectRecentCallsStorage()
+    if detectedStorage ~= 'legacy' and detectedStorage ~= 'history' and RECENT_CALLS_TABLE == DEFAULT_RECENT_CALLS_TABLE then
+        ensureRecentCallsTable()
+        detectedStorage = detectRecentCallsStorage()
+    end
+
+    if detectedStorage == 'history' then
+        RECENT_CALLS_STORAGE = 'history'
+        print(('[SY_SmartPhone] Using call history schema for recent calls: `%s`.'):format(RECENT_CALLS_TABLE))
+    elseif detectedStorage == 'legacy' then
+        RECENT_CALLS_STORAGE = 'legacy'
+    else
+        RECENT_CALLS_STORAGE = 'disabled'
+        print(('[SY_SmartPhone] Recent calls storage disabled: `%s` has an unsupported schema.'):format(
+            RECENT_CALLS_TABLE))
+    end
+
+    ensureContactsTable()
 end)
 
 AddEventHandler('playerDropped', function()
