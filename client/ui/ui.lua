@@ -16,7 +16,7 @@ local function generateNotificationId(prefix)
     notificationIdCounter = notificationIdCounter + 1
     local safePrefix = type(prefix) == 'string' and prefix or 'notif'
     local serverId = GetPlayerServerId(PlayerId()) or 0
-    local unixTime = os.time()
+    local unixTime = os.clock()
     local gameTime = GetGameTimer()
     local randomPart = math.random(1000, 9999)
 
