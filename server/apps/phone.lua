@@ -106,7 +106,8 @@ local function saveRecentCallByIdentifier(identifier, callType, payload)
     local anonymous = payload.anonymous == true and 1 or 0
 
     MySQL.insert.await(
-        ('INSERT INTO `%s` (`identifier`, `phone_number`, `display_name`, `call_type`, `anonymous`) VALUES (?, ?, ?, ?, ?)'):format(RECENT_CALLS_TABLE),
+        ('INSERT INTO `%s` (`identifier`, `phone_number`, `display_name`, `call_type`, `anonymous`) VALUES (?, ?, ?, ?, ?)')
+        :format(RECENT_CALLS_TABLE),
         { identifier, targetNumber, displayName, normalizedType, anonymous }
     )
 
@@ -135,7 +136,8 @@ local function getRecentCallsByIdentifier(identifier, limit)
     end
 
     local rows = MySQL.query.await(
-        ('SELECT `phone_number`, `display_name`, `call_type`, `anonymous`, `created_at` FROM `%s` WHERE `identifier` = ? ORDER BY `id` DESC LIMIT ?'):format(RECENT_CALLS_TABLE),
+        ('SELECT `phone_number`, `display_name`, `call_type`, `anonymous`, `created_at` FROM `%s` WHERE `identifier` = ? ORDER BY `id` DESC LIMIT ?')
+        :format(RECENT_CALLS_TABLE),
         { identifier, safeLimit }
     ) or {}
 

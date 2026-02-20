@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Flex, Group, Paper, Stack, Text, Transition } from '@mantine/core';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { upsertPhoneNotification } from '../../stores/notifications';
-// import { debugData } from '../../utils/debugData';
+import { debugData } from '../../utils/debugData';
 import { fetchNui } from '../../utils/fetchNui';
 import classes from './Notification.module.css';
 
@@ -57,20 +57,20 @@ function resolvePayloadAppId(payload: NotifPayload): string | null {
   );
 }
 
-// debugData(
-//   [
-//     {
-//       action: 'phoneNotification',
-//       data: {
-//         visible: true,
-//         id: 'notif-1',
-//         title: 'Settings',
-//         message: 'Display brightness was changed',
-//         iconUrl: './img/apps/settings.png',
-//         appId: 'settings',
-//         durationMs: 5000,
-//       },
-//     },
+debugData([
+  {
+    action: 'phoneNotification',
+    data: {
+      visible: true,
+      id: 'notif-1',
+      title: 'Settings',
+      message: 'Display brightness was changed',
+      iconUrl: 'settings',
+      appId: 'settings',
+      durationMs: 5000,
+    },
+  },
+]);
 //     {
 //       action: 'phoneNotification',
 //       data: {
@@ -320,7 +320,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
       id: data.id,
       title: data.title ?? 'Notification',
       message: data.message ?? '',
-      iconUrl: data.iconUrl,
+      iconUrl: `./img/apps/${data.iconUrl}.png`,
       durationMs: data.durationMs,
       appId: data.appId,
       app: data.app,

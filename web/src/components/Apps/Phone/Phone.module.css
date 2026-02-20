@@ -14,12 +14,22 @@
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
   backdrop-filter: blur(8px);
+  transition: transform 150ms ease;
+  @mixin hover {
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    transform: scale(1.06);
+  }
   @mixin light {
     color: var(--mantine-color-black);
     background-color: var(--mantine-color-white);
     border: 1px solid var(--mantine-color-gray-2);
     @mixin hover {
-      background-color: var(--mantine-primary-color-light-hover);
+      color: var(--mantine-color-black);
+      background-color: var(--mantine-color-white);
+      border: 1px solid var(--mantine-color-gray-2);
+      transform: scale(1.06);
     }
   }
 }
@@ -32,8 +42,10 @@
   background: var(--mantine-color-green-6);
   color: white;
   backdrop-filter: blur(8px);
+  transition: transform 150ms ease;
   @mixin hover {
     background: var(--mantine-color-green-6);
+    transform: scale(1.06);
   }
 }
 

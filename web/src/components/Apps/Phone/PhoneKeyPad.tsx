@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Action } from '@dnd-kit/core/dist/store';
 import { Icon } from '@iconify/react';
 import { ActionIcon, Box, Group, SimpleGrid, Switch, Text } from '@mantine/core';
 import type { PhoneContact } from './phone.types';
@@ -72,6 +73,17 @@ function PhoneKeyPad({
 
   return (
     <Box mt={34}>
+      <Group justify="space-between" mt="sm">
+        <ActionIcon
+          variant={anonymousCall ? 'filled' : 'subtle'}
+          onClick={() => onAnonymousCallChange(!anonymousCall)}
+        >
+          <Icon icon="mdi:anonymous" width="18" height="18" />
+        </ActionIcon>
+        <ActionIcon type="button" variant="subtle" onClick={onClear} aria-label="clear">
+          <Icon icon="solar:user-plus-bold" width="24" height="24" />
+        </ActionIcon>
+      </Group>
       <Text fw={500} size="40px" ta="center" mt="xs">
         {dialNumber === '' ? '0' : dialNumber}
       </Text>
@@ -88,15 +100,7 @@ function PhoneKeyPad({
           </ActionIcon>
         ))}
 
-        <ActionIcon
-          type="button"
-          className={classes.keypadButton}
-          onClick={onBackspace}
-          aria-label="backspace"
-        >
-          <Icon icon="lucide:delete" width="24" height="24" />
-        </ActionIcon>
-
+        <ActionIcon className={classes.keypadButtonGhost}></ActionIcon>
         <ActionIcon
           type="button"
           className={classes.keypadCallButton}
@@ -105,25 +109,15 @@ function PhoneKeyPad({
         >
           <Icon className={classes.keypadNumber} icon="solar:phone-bold" />
         </ActionIcon>
-
         <ActionIcon
           type="button"
           className={classes.keypadButton}
-          aria-label="clear"
-          onClick={onClear}
+          onClick={onBackspace}
+          aria-label="backspace"
         >
-          <Icon icon="solar:eraser-bold" width="22" height="22" />
+          <Icon icon="solar:backspace-broken" width="24" height="24" />
         </ActionIcon>
       </SimpleGrid>
-
-      <Group justify="center" mt="sm">
-        <Switch
-          size="sm"
-          checked={anonymousCall}
-          onChange={(event) => onAnonymousCallChange(event.currentTarget.checked)}
-          label="Anonymous call"
-        />
-      </Group>
     </Box>
   );
 }
