@@ -113,7 +113,7 @@ function Account({ onBack }: { onBack: () => void }) {
       </Group>
 
       <Text size="xs" c="dimmed" mt="xs">
-        Account info is stored in your local phone UI configuration.
+        Account info is stored in your phone profile configuration.
       </Text>
     </Box>
   );

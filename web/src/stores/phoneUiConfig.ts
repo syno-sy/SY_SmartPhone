@@ -14,6 +14,9 @@ export type PhoneUiConfig = {
   brightness: number;
   darkMode: boolean;
   homePassword: string;
+  setupFinished: boolean;
+  setupHasCredentials: boolean;
+  setupEmail: string;
   phonePosition: {
     x: number;
     y: number;
@@ -31,13 +34,16 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   brightness: 100,
   darkMode: true,
   homePassword: '',
+  setupFinished: false,
+  setupHasCredentials: false,
+  setupEmail: '',
   phonePosition: { x: 326.29156494140625, y: 143 },
   homeLayout: null,
   phoneAccount: {
-    avatar: '', 
-    name: 'Kim SYNO',
-    number: '5551234',
-    mail: 'syno@syphone.in',
+    avatar: './img/app_details/default.png',
+    name: 'SY User',
+    number: '',
+    mail: '',
   },
 };
 
@@ -104,6 +110,17 @@ function normalizeDarkMode(value: unknown, fallback: boolean) {
   return fallback;
 }
 
+function normalizeBoolean(value: unknown, fallback: boolean) {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'string') {
+    const lowered = value.toLowerCase();
+    if (lowered === 'true' || lowered === '1') return true;
+    if (lowered === 'false' || lowered === '0') return false;
+  }
+  return fallback;
+}
+
 function normalizeHomePassword(value: unknown, fallback: string) {
   if (typeof value !== 'string') return fallback;
   return value.replace(/\D/g, '').slice(0, PIN_LENGTH);
@@ -128,6 +145,12 @@ function normalizePhoneAccount(value: unknown, fallback: PhoneUiConfig['phoneAcc
   return { avatar, name, number, mail };
 }
 
+function normalizeSetupEmail(value: unknown, fallback: string) {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
 function normalizeConfig(
   value: unknown,
   fallback: PhoneUiConfig = DEFAULT_PHONE_UI_CONFIG
@@ -141,6 +164,9 @@ function normalizeConfig(
     brightness: normalizeBrightness(record.brightness, base.brightness),
     darkMode: normalizeDarkMode(record.darkMode, base.darkMode),
     homePassword: normalizeHomePassword(record.homePassword, base.homePassword),
+    setupFinished: normalizeBoolean(record.setupFinished, base.setupFinished),
+    setupHasCredentials: normalizeBoolean(record.setupHasCredentials, base.setupHasCredentials),
+    setupEmail: normalizeSetupEmail(record.setupEmail, base.setupEmail),
     phonePosition: normalizePhonePosition(record.phonePosition, base.phonePosition),
     homeLayout: normalizeHomeLayout(record.homeLayout),
     phoneAccount: normalizePhoneAccount(record.phoneAccount, base.phoneAccount),
@@ -198,6 +224,18 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
       patch.homePassword !== undefined
         ? normalizeHomePassword(patch.homePassword, phoneUiConfig.homePassword)
         : phoneUiConfig.homePassword,
+    setupFinished:
+      patch.setupFinished !== undefined
+        ? normalizeBoolean(patch.setupFinished, phoneUiConfig.setupFinished)
+        : phoneUiConfig.setupFinished,
+    setupHasCredentials:
+      patch.setupHasCredentials !== undefined
+        ? normalizeBoolean(patch.setupHasCredentials, phoneUiConfig.setupHasCredentials)
+        : phoneUiConfig.setupHasCredentials,
+    setupEmail:
+      patch.setupEmail !== undefined
+        ? normalizeSetupEmail(patch.setupEmail, phoneUiConfig.setupEmail)
+        : phoneUiConfig.setupEmail,
     homeLayout:
       patch.homeLayout !== undefined
         ? normalizeHomeLayout(patch.homeLayout)

@@ -10,7 +10,7 @@ const DeepRed: MantineColorsTuple = [
   '#e22732',
   '#c91a25',
   '#b41220',
-  '#9e0419'
+  '#9e0419',
 ];
 
 export const theme = createTheme({
@@ -25,6 +25,4 @@ export const theme = createTheme({
   headings: {
     fontFamily: `Roboto, ${DEFAULT_THEME.fontFamily}`,
   },
- 
-
 });

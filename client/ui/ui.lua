@@ -218,6 +218,36 @@ RegisterNUICallback('phoneUi:updateConfig', function(data, cb)
     cb({ ok = ok == true })
 end)
 
+RegisterNUICallback('phoneUi:setupCreateAccount', function(data, cb)
+    local response = lib.callback.await('sy_smartphone:setupCreateAccount', false, data)
+    if type(response) ~= 'table' then
+        cb({ ok = false, error = 'Invalid server response' })
+        return
+    end
+
+    cb(response)
+end)
+
+RegisterNUICallback('phoneUi:setupLogin', function(data, cb)
+    local response = lib.callback.await('sy_smartphone:setupLogin', false, data)
+    if type(response) ~= 'table' then
+        cb({ ok = false, error = 'Invalid server response' })
+        return
+    end
+
+    cb(response)
+end)
+
+RegisterNUICallback('phoneUi:setupComplete', function(data, cb)
+    local response = lib.callback.await('sy_smartphone:setupComplete', false, data)
+    if type(response) ~= 'table' then
+        cb({ ok = false, error = 'Invalid server response' })
+        return
+    end
+
+    cb(response)
+end)
+
 RegisterNUICallback('phoneNotification:save', function(data, cb)
     local ok = lib.callback.await('sy_smartphone:saveNotification', false, data)
     cb({ ok = ok == true })

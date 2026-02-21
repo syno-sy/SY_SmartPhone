@@ -25,6 +25,7 @@ import HomeLayout from './Home/HomeLayout';
 import Island from './Island/Island';
 import LockScreen from './LockScreen/LockScreen';
 import PhoneHeader from './PhoneHeader/PhoneHeader';
+import SetupFlow from '../Setup/SetupFlow';
 import classes from './PhoneLayout.module.css';
 
 type DragPosition = {
@@ -108,6 +109,8 @@ function DraggablePhone({
   isVisible,
   scale,
   onSavePosition,
+  needsSetup,
+  onSetupCompleted,
   isLocked,
   hasPassword,
   pinLength,
@@ -131,6 +134,8 @@ function DraggablePhone({
   isVisible: boolean;
   scale: number;
   onSavePosition: () => void;
+  needsSetup: boolean;
+  onSetupCompleted: () => void;
   isLocked: boolean;
   hasPassword: boolean;
   pinLength: number;
@@ -215,6 +220,8 @@ function DraggablePhone({
                       onToggleTorch={onToggleTorchFromLockScreen}
                     />
                   </>
+                ) : needsSetup ? (
+                  <SetupFlow onCompleted={onSetupCompleted} />
                 ) : (
                   <>
                     <PhoneHeader
@@ -249,7 +256,8 @@ function DraggablePhone({
 export default function PhoneLayout() {
   const { locale } = useLocales();
   const { visible, setVisible, displayVisible } = useVisibility();
-  const { phonePosition: persistedPhonePosition, homePassword } = usePhoneUiConfigStore();
+  const { phonePosition: persistedPhonePosition, homePassword, setupFinished } =
+    usePhoneUiConfigStore();
   const { width: viewportW, height: viewportH } = useViewportSize();
   const [phonePosition, setPhonePosition] = useState<DragPosition>(persistedPhonePosition);
   const [size, setSize] = useState({ w: 329, h: 680 });
@@ -267,7 +275,8 @@ export default function PhoneLayout() {
   const requiredPassword = homePassword.trim();
   const isPasswordEnabled = requiredPassword.length > 0;
   const pinLength = requiredPassword.length > 0 ? requiredPassword.length : 6;
-  const isLocked = !isUnlocked;
+  const needsSetup = !setupFinished;
+  const isLocked = !needsSetup && !isUnlocked;
 
   useEffect(() => {
     setPhonePosition(persistedPhonePosition);
@@ -497,6 +506,12 @@ export default function PhoneLayout() {
     setIsUnlocked(true);
   }, []);
 
+  const handleSetupCompleted = useCallback(() => {
+    setIsUnlocked(true);
+    setPendingQuickOpenAppId(null);
+    setPendingNotificationOpen(null);
+  }, []);
+
   const handleToggleTorchFromLockScreen = useCallback(async () => {
     const desired = !torchEnabledRef.current;
     try {
@@ -575,6 +590,8 @@ export default function PhoneLayout() {
           isVisible={displayVisible}
           scale={phoneScale}
           onSavePosition={savePosition}
+          needsSetup={needsSetup}
+          onSetupCompleted={handleSetupCompleted}
           isLocked={isLocked}
           hasPassword={isPasswordEnabled}
           pinLength={pinLength}
