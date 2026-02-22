@@ -93,8 +93,8 @@ lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
     if not identifier then return {} end
 
     local rows = MySQL.query.await(
-    'SELECT `id`, `src`, `type`, `source`, `created_at` FROM `' ..
-    MEDIA_TABLE .. '` WHERE `identifier` = ? ORDER BY `created_at` DESC', { identifier })
+        'SELECT `id`, `src`, `type`, `source`, `created_at` FROM `' ..
+        MEDIA_TABLE .. '` WHERE `identifier` = ? ORDER BY `created_at` DESC', { identifier })
     if type(rows) ~= 'table' then return {} end
 
     local media = {}
@@ -115,7 +115,8 @@ lib.callback.register('SY_SmartPhone:server:photos:GetAlbums', function(source)
     if not identifier then return {} end
 
     local rows = MySQL.query.await(
-    'SELECT `id`, `name`, `created_at` FROM `' .. ALBUMS_TABLE .. '` WHERE `identifier` = ? ORDER BY `created_at` DESC',
+        'SELECT `id`, `name`, `created_at` FROM `' ..
+        ALBUMS_TABLE .. '` WHERE `identifier` = ? ORDER BY `created_at` DESC',
         { identifier })
     if type(rows) ~= 'table' then return {} end
 
@@ -168,10 +169,11 @@ lib.callback.register('SY_SmartPhone:server:photos:AddPhotosToAlbum', function(s
         local mid = tonumber(pid)
         if mid and mid >= 1 then
             local mediaOwner = MySQL.single.await(
-            'SELECT `id` FROM `' .. MEDIA_TABLE .. '` WHERE `id` = ? AND `identifier` = ?', { mid, identifier })
+                'SELECT `id` FROM `' .. MEDIA_TABLE .. '` WHERE `id` = ? AND `identifier` = ?', { mid, identifier })
             if mediaOwner then
                 MySQL.insert.await(
-                'INSERT IGNORE INTO `' .. ALBUM_PHOTOS_TABLE .. '` (`album_id`, `media_id`) VALUES (?, ?)', { aid, mid })
+                    'INSERT IGNORE INTO `' .. ALBUM_PHOTOS_TABLE .. '` (`album_id`, `media_id`) VALUES (?, ?)',
+                    { aid, mid })
             end
         end
     end
@@ -203,6 +205,27 @@ lib.callback.register('SY_SmartPhone:server:photos:DeleteAlbum', function(source
 
     MySQL.update.await('DELETE FROM `' .. ALBUMS_TABLE .. '` WHERE `id` = ? AND `identifier` = ?', { aid, identifier })
     return true
+end)
+
+RegisterNetEvent('SY_SmartPhone:server:ShareMediaToPlayer', function(targetServerId, mediaUrl, mediaType)
+    local src = source
+    local target = tonumber(targetServerId)
+    if not target or target < 1 then return end
+
+    local url = toOptionalString(mediaUrl, 2048)
+    if not url then return end
+
+    local mType = normalizeMediaType(mediaType or 'image')
+    local targetIdentifier = getPlayerIdentifier(target)
+    if not targetIdentifier then return end
+
+    MySQL.insert('INSERT INTO `' .. MEDIA_TABLE .. '` (`identifier`, `src`, `type`, `source`) VALUES (?, ?, ?, ?)', {
+        targetIdentifier,
+        url,
+        mType,
+        'other',
+    })
+    TriggerClientEvent('SY_SmartPhone:client:photos:MediaAdded', target)
 end)
 
 lib.callback.register('SY_SmartPhone:server:photos:DeleteMedia', function(source, mediaId)

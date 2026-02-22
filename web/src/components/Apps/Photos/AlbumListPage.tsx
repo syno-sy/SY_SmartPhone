@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import {
   ActionIcon,
   Box,
+  Button,
   Center,
   Group,
   Image,
@@ -14,7 +16,7 @@ import {
 } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
-import { createAlbum, usePhotosStore, type Album } from '../../../stores/photosStore';
+import { createAlbum, deleteAlbum, usePhotosStore, type Album } from '../../../stores/photosStore';
 
 type AlbumListPageProps = {
   onOpenAlbum: (album: Album) => void;
@@ -24,6 +26,7 @@ export default function AlbumListPage({ onOpenAlbum }: AlbumListPageProps) {
   const { t } = useLocales();
   const { openFormModal } = usePhoneModal();
   const { media, albums } = usePhotosStore();
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const handleCreateAlbum = async () => {
     const result = await openFormModal({
@@ -45,13 +48,21 @@ export default function AlbumListPage({ onOpenAlbum }: AlbumListPageProps) {
 
   return (
     <Box h="100%" w="100%">
-      <Group justify="flex-end">
+      <Group justify="space-between" gap="xs" mt={'sm'}>
+        <Button
+          size="xs"
+          variant={isEditMode ? 'filled' : 'light'}
+          onClick={() => setIsEditMode((prev) => !prev)}
+          aria-label={t('contacts.edit')}
+        >
+          Edit
+        </Button>
         <ActionIcon variant="light" size="lg" onClick={handleCreateAlbum}>
           <Icon icon="solar:add-circle-bold" width={24} height={24} />
         </ActionIcon>
       </Group>
 
-      <ScrollArea h="calc(100% - 76px)" offsetScrollbars>
+      <ScrollArea h="calc(100% - 76px)" offsetScrollbars mt={5}>
         {albums.length === 0 ? (
           <Center py="xl">
             <Text size="sm" c="dimmed">
@@ -65,7 +76,10 @@ export default function AlbumListPage({ onOpenAlbum }: AlbumListPageProps) {
                 key={album.id}
                 album={album}
                 media={media}
+                isEditMode={isEditMode}
                 onSelect={() => onOpenAlbum(album)}
+                onRemove={() => void deleteAlbum(album.id)}
+                t={t}
               />
             ))}
           </Stack>
@@ -78,19 +92,25 @@ export default function AlbumListPage({ onOpenAlbum }: AlbumListPageProps) {
 function AlbumRow({
   album,
   media,
+  isEditMode,
   onSelect,
+  onRemove,
+  t,
 }: {
   album: Album;
   media: { id: string; src: string }[];
+  isEditMode: boolean;
   onSelect: () => void;
+  onRemove: () => void;
+  t: (key: string) => string;
 }) {
   const { colorScheme } = useMantineColorScheme();
   const firstPhoto = album.photoIds[0] ? media.find((m) => m.id === album.photoIds[0]) : null;
 
   return (
     <UnstyledButton onClick={onSelect} style={{ width: '100%' }}>
-      <Paper p="sm" withBorder radius="md">
-        <Group gap="sm" wrap="nowrap">
+      <Paper p="sm" withBorder>
+        <Group gap="sm" wrap="nowrap" justify="space-between">
           <Box
             w={56}
             h={56}
@@ -117,7 +137,21 @@ function AlbumRow({
               {album.photoIds.length} {album.photoIds.length === 1 ? 'photo' : 'photos'}
             </Text>
           </Stack>
-          <Icon icon="solar:alt-arrow-right-linear" width={18} height={18} />
+          <Group gap="xs" onClick={(e) => e.stopPropagation()}>
+            {isEditMode ? (
+              <ActionIcon
+                variant="subtle"
+                color="red"
+                size="sm"
+                onClick={onRemove}
+                aria-label={t('common.delete')}
+              >
+                <Icon icon="solar:trash-bin-trash-bold" width={18} height={18} />
+              </ActionIcon>
+            ) : (
+              <Icon icon="solar:alt-arrow-right-linear" width={18} height={18} />
+            )}
+          </Group>
         </Group>
       </Paper>
     </UnstyledButton>

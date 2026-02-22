@@ -121,3 +121,53 @@ export async function deleteMedia(mediaId: string): Promise<boolean> {
   );
   return result?.ok === true;
 }
+
+export async function addMediaByUrl(url: string, type: MediaType): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'photos:addMediaByUrl',
+    { url: url.trim(), type },
+    { ok: false }
+  );
+  return result?.ok === true;
+}
+
+export type NearbyPlayer = { serverId: number; name: string };
+
+export async function getNearbyPlayers(): Promise<NearbyPlayer[]> {
+  const result = await fetchNui<NearbyPlayer[]>(
+    'photos:getNearbyPlayers',
+    {},
+    []
+  );
+  return Array.isArray(result) ? result : [];
+}
+
+export async function shareMediaToNearby(
+  targetServerId: number,
+  mediaUrl: string,
+  mediaType: MediaType
+): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'photos:shareToNearby',
+    { targetServerId, mediaUrl: mediaUrl.trim(), mediaType },
+    { ok: false }
+  );
+  return result?.ok === true;
+}
+
+export async function sendMediaToContact(
+  targetPhone: string,
+  mediaUrl: string,
+  _mediaType: MediaType
+): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'message:send',
+    {
+      targetPhone: targetPhone.trim(),
+      content: mediaUrl.trim(),
+      type: 'media',
+    },
+    { ok: false }
+  );
+  return result?.ok === true;
+}

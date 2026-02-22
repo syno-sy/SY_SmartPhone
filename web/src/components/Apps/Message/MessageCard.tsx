@@ -4,6 +4,7 @@ import type { MessageChannel } from './types';
 
 type MessageCardProps = {
   channel: MessageChannel;
+  getDisplayName?: (phone: string | null) => string | null;
   onClick: (channel: MessageChannel) => void;
 };
 
@@ -24,12 +25,20 @@ function formatTimeLabel(value: string | null | undefined) {
   }).format(date);
 }
 
-function resolveChannelName(channel: MessageChannel, t: (k: string) => string) {
-  if (typeof channel.name === 'string' && channel.name.trim().length > 0) {
-    return channel.name.trim();
+function resolveChannelName(
+  channel: MessageChannel,
+  t: (k: string) => string,
+  getDisplayName?: (phone: string | null) => string | null
+) {
+  if (channel.type === 'group') {
+    if (typeof channel.name === 'string' && channel.name.trim().length > 0) {
+      return channel.name.trim();
+    }
+    return t('message.groupChat');
   }
-
-  return channel.type === 'group' ? t('message.groupChat') : t('common.unknown');
+  const phone = typeof channel.name === 'string' ? channel.name.trim() : null;
+  const contactName = getDisplayName ? getDisplayName(phone) : null;
+  return contactName ?? phone ?? t('common.unknown');
 }
 
 function resolveLastMessage(channel: MessageChannel, t: (k: string) => string) {
@@ -40,9 +49,9 @@ function resolveLastMessage(channel: MessageChannel, t: (k: string) => string) {
   return t('message.noMessagesYet');
 }
 
-export default function MessageCard({ channel, onClick }: MessageCardProps) {
+export default function MessageCard({ channel, getDisplayName, onClick }: MessageCardProps) {
   const { t } = useLocales();
-  const channelName = resolveChannelName(channel, t);
+  const channelName = resolveChannelName(channel, t, getDisplayName);
   const unread = Math.max(0, Number(channel.unread ?? 0));
 
   return (

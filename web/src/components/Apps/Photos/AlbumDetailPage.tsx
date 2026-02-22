@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import {
   ActionIcon,
@@ -13,6 +14,8 @@ import {
 } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { type MediaItem, usePhotosStore } from '../../../stores/photosStore';
+import MediaDetailPage from './MediaDetailPage';
+
 type AlbumDetailPageProps = {
   albumId: string;
   onBack: () => void;
@@ -23,13 +26,18 @@ export default function AlbumDetailPage({ albumId, onBack, onAddPhotos }: AlbumD
   const { colorScheme } = useMantineColorScheme();
   const { t } = useLocales();
   const { media, albums } = usePhotosStore();
-  const album = albums.find((a) => a.id === albumId);
+  const [selectedItem, setSelectedItem] = useState<MediaItem | null>(null);
 
+  const album = albums.find((a) => a.id === albumId);
   if (!album) return null;
 
   const albumMedia = album.photoIds
     .map((id) => media.find((m) => m.id === id))
     .filter((m): m is MediaItem => !!m);
+
+  if (selectedItem) {
+    return <MediaDetailPage item={selectedItem} onBack={() => setSelectedItem(null)} />;
+  }
 
   return (
     <Box h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'}>
@@ -62,8 +70,10 @@ export default function AlbumDetailPage({ albumId, onBack, onAddPhotos }: AlbumD
                 style={{
                   aspectRatio: '1',
                   overflow: 'hidden',
+                  cursor: 'pointer',
                   backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
                 }}
+                onClick={() => setSelectedItem(item)}
               >
                 {item.type === 'image' ? (
                   <Image src={item.src} alt="" w="100%" h="100%" fit="cover" />

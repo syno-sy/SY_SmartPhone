@@ -311,8 +311,8 @@ function DraggablePhone({
               onExpandCall={onExpandCall}
             />
             <PhoneNotification onNotificationOpen={onBannerNotificationOpen} />
-            <PhoneDrawerProvider className={classes.appLayer}>
-              <PhoneModalProvider>
+            <PhoneModalProvider>
+              <PhoneDrawerProvider className={classes.appLayer}>
                 {isLocked ? (
                   <>
                     <PhoneHeader />
@@ -347,8 +347,8 @@ function DraggablePhone({
                     )}
                   </div>
                 )}
-              </PhoneModalProvider>
-            </PhoneDrawerProvider>
+              </PhoneDrawerProvider>
+            </PhoneModalProvider>
             {liveCall.mode !== 'idle' && (liveCall.mode !== 'incoming' || callUiExpanded) ? (
               <PhoneCallingPage
                 call={liveCall}

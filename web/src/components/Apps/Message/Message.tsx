@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useLocales } from '../../../providers/LocaleProvider';
 import { Icon } from '@iconify/react';
 import {
   ActionIcon,
@@ -13,13 +12,16 @@ import {
   Stack,
   Text,
   TextInput,
+  UnstyledButton,
   useMantineColorScheme,
 } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
 import { setMessageUnreadFromChannels } from '../../../stores/messageUnread';
 import { setStatusBarOverride } from '../../../stores/statusBar';
 import { fetchNui } from '../../../utils/fetchNui';
+import type { PhoneContact } from '../Phone/phone.types';
 import MessageCard from './MessageCard';
 import { mockChannels, mockMessages } from './mock';
 import type {
@@ -42,9 +44,26 @@ type SendMessagePayload = {
 type CreateMessageDrawerContentProps = {
   initialTargetPhone?: string;
   initialMessage?: string;
+  contacts: PhoneContact[];
   onSubmit: (payload: { targetPhone: string; content: string }) => Promise<boolean>;
   onClose: () => void;
 };
+
+function normalizeContacts(value: unknown): PhoneContact[] {
+  if (!Array.isArray(value)) return [];
+  const normalized: PhoneContact[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Record<string, unknown>;
+    const number = typeof e.number === 'string' ? e.number.trim() : '';
+    if (!number) continue;
+    normalized.push({
+      name: typeof e.name === 'string' && e.name.trim() ? e.name.trim() : number,
+      number,
+    });
+  }
+  return normalized;
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object') return null;
@@ -60,8 +79,7 @@ function consumeComposeIntent() {
     const parsed = JSON.parse(raw) as { targetPhone?: unknown; message?: unknown } | null;
     if (!parsed || typeof parsed !== 'object') return null;
 
-    const targetPhone =
-      typeof parsed.targetPhone === 'string' ? parsed.targetPhone.trim() : '';
+    const targetPhone = typeof parsed.targetPhone === 'string' ? parsed.targetPhone.trim() : '';
     const message = typeof parsed.message === 'string' ? parsed.message.trim() : '';
 
     if (!targetPhone && !message) return null;
@@ -234,19 +252,34 @@ function formatMessageTime(value: string) {
 
 function resolveChannelTitle(
   channel: MessageChannel | null,
-  t: (k: string) => string
+  t: (k: string) => string,
+  getContactDisplayName: (phone: string | null) => string | null
 ) {
   if (!channel) return t('message.title');
-  if (typeof channel.name === 'string' && channel.name.trim().length > 0) {
-    return channel.name.trim();
+  if (channel.type === 'group') {
+    return typeof channel.name === 'string' && channel.name.trim().length > 0
+      ? channel.name.trim()
+      : t('message.groupChat');
   }
+  const phone = typeof channel.name === 'string' ? channel.name.trim() : null;
+  const contactName = phone ? getContactDisplayName(phone) : null;
+  return contactName ?? phone ?? t('common.unknown');
+}
 
-  return channel.type === 'group' ? t('message.groupChat') : t('common.unknown');
+function getContactDisplayNameFromList(
+  contacts: PhoneContact[],
+  phone: string | null
+): string | null {
+  if (!phone || contacts.length === 0) return null;
+  const key = normalizePhoneKey(phone);
+  const contact = contacts.find((c) => normalizePhoneKey(c.number) === key);
+  return contact ? contact.name : null;
 }
 
 function CreateMessageDrawerContent({
   initialTargetPhone,
   initialMessage,
+  contacts,
   onSubmit,
   onClose,
 }: CreateMessageDrawerContentProps) {
@@ -255,6 +288,7 @@ function CreateMessageDrawerContent({
   const [draft, setDraft] = useState(initialMessage ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showContactPicker, setShowContactPicker] = useState(false);
 
   const submit = async () => {
     const to = targetPhone.trim();
@@ -293,14 +327,62 @@ function CreateMessageDrawerContent({
 
   return (
     <Stack gap={8}>
-      <TextInput
-        placeholder={t('message.toPlaceholder')}
-        value={targetPhone}
-        onChange={(event) => {
-          setTargetPhone(event.currentTarget.value);
-          if (error) setError(null);
-        }}
-      />
+      <Group gap="xs" wrap="nowrap">
+        <TextInput
+          placeholder={t('message.toPlaceholder')}
+          value={targetPhone}
+          onChange={(event) => {
+            setTargetPhone(event.currentTarget.value);
+            if (error) setError(null);
+          }}
+          style={{ flex: 1 }}
+        />
+        <ActionIcon
+          variant="light"
+          size="lg"
+          onClick={() => setShowContactPicker((prev) => !prev)}
+          aria-label={t('phone.contacts')}
+          title={t('phone.contacts')}
+        >
+          <Icon icon="solar:users-group-rounded-bold" width={20} height={20} />
+        </ActionIcon>
+      </Group>
+
+      {showContactPicker && (
+        <ScrollArea h={120} offsetScrollbars>
+          <Stack gap={4}>
+            {contacts.length === 0 ? (
+              <Text size="xs" c="dimmed">
+                {t('contacts.noContactsFound')}
+              </Text>
+            ) : (
+              contacts.map((c) => (
+                <UnstyledButton
+                  key={c.number}
+                  onClick={() => {
+                    setTargetPhone(c.number);
+                    setShowContactPicker(false);
+                  }}
+                  style={{
+                    padding: 6,
+                    borderRadius: 6,
+                    background: 'var(--mantine-color-default-hover)',
+                  }}
+                >
+                  <Group gap="xs">
+                    <Text size="sm" fw={500}>
+                      {c.name}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {c.number}
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+              ))
+            )}
+          </Stack>
+        </ScrollArea>
+      )}
 
       <TextInput
         placeholder={t('message.writePlaceholder')}
@@ -336,12 +418,18 @@ export default function Message() {
   const { colorScheme } = useMantineColorScheme();
   const [channels, setChannels] = useState<MessageChannel[]>([]);
   const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [contacts, setContacts] = useState<PhoneContact[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [loadingChannels, setLoadingChannels] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [selfPhone, setSelfPhone] = useState(MOCK_SELF_PHONE);
   const [error, setError] = useState<string | null>(null);
+
+  const getContactDisplayName = useCallback(
+    (phone: string | null) => getContactDisplayNameFromList(contacts, phone),
+    [contacts]
+  );
 
   const [conversationDraft, setConversationDraft] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
@@ -653,6 +741,16 @@ export default function Message() {
   }, [loadChannels]);
 
   useEffect(() => {
+    let active = true;
+    fetchNui<PhoneContact[]>('phone:getContacts', {}, []).then((raw) => {
+      if (active) setContacts(normalizeContacts(raw));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!selectedChannelId || loadingMessages) return;
 
     const frame = window.requestAnimationFrame(() => {
@@ -729,23 +827,24 @@ export default function Message() {
     (options?: { targetPhone?: string; message?: string }) => {
       openDrawer({
         title: t('message.createMessage'),
-        height: '46%',
-      children: (
-        <CreateMessageDrawerContent
-          initialTargetPhone={options?.targetPhone}
-          initialMessage={options?.message}
-          onClose={closeDrawer}
-          onSubmit={(payload) =>
-            sendMessage({
-              targetPhone: payload.targetPhone,
-              content: payload.content,
-            })
-          }
-        />
-      ),
-    });
+        height: '55%',
+        children: (
+          <CreateMessageDrawerContent
+            initialTargetPhone={options?.targetPhone}
+            initialMessage={options?.message}
+            contacts={contacts}
+            onClose={closeDrawer}
+            onSubmit={(payload) =>
+              sendMessage({
+                targetPhone: payload.targetPhone,
+                content: payload.content,
+              })
+            }
+          />
+        ),
+      });
     },
-    [closeDrawer, openDrawer, sendMessage, t]
+    [closeDrawer, contacts, openDrawer, sendMessage, t]
   );
 
   useEffect(() => {
@@ -801,7 +900,12 @@ export default function Message() {
           </Center>
         ) : filteredChannels.length > 0 ? (
           filteredChannels.map((channel) => (
-            <MessageCard key={channel.id} channel={channel} onClick={openChannel} />
+            <MessageCard
+              key={channel.id}
+              channel={channel}
+              getDisplayName={getContactDisplayName}
+              onClick={openChannel}
+            />
           ))
         ) : (
           <Center py="xl">
@@ -817,34 +921,36 @@ export default function Message() {
   const renderConversation = () => (
     <>
       <Box h="100%" style={{ display: 'flex', flexDirection: 'column' }}>
-        <Group justify="space-between" wrap="nowrap" mt={5}>
+        <Box pos="relative" mt={5} style={{ display: 'flex', alignItems: 'center', minHeight: 90 }}>
           <ActionIcon
-            size={'lg'}
+            size="lg"
             variant="subtle"
-            // color="gray"
             onClick={closeConversation}
-            style={{
-              position: 'relative',
-              top: '-20px',
-            }}
+            style={{ position: 'absolute', left: 0, top: 10 }}
           >
             <Icon icon="solar:alt-arrow-left-outline" width="20" height="20" />
           </ActionIcon>
-          <div>
-            <Center>
-              <Avatar
-                size={62}
-                radius="xl"
-                name={resolveChannelTitle(selectedChannel, t)}
-                color="initials"
-              ></Avatar>
-            </Center>
-            <Text ta="center" fw={700} lineClamp={1}>
-              {resolveChannelTitle(selectedChannel, t)}
+          <Box
+            style={{
+              position: 'absolute',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+            }}
+          >
+            <Avatar
+              size={62}
+              radius="xl"
+              name={resolveChannelTitle(selectedChannel, t, getContactDisplayName)}
+              color="initials"
+            />
+            <Text ta="center" fw={700} lineClamp={1} mt={4}>
+              {resolveChannelTitle(selectedChannel, t, getContactDisplayName)}
             </Text>
-          </div>
-          <div></div>
-        </Group>
+          </Box>
+        </Box>
 
         <ScrollArea mt={10} h={450} w={280} offsetScrollbars scrollbarSize={4} scrollHideDelay={0}>
           {loadingMessages ? (
@@ -878,18 +984,25 @@ export default function Message() {
                         background: bubbleBg,
                         padding: '8px 10px',
                         borderRadius: 12,
+                        wordBreak: 'break-word',
+                        overflowWrap: 'break-word',
                       }}
                     >
                       {!isOwn && (
-                        <Text size="10px" c="dimmed" mb={3}>
-                          {message.sender_phone}
+                        <Text size="xs" c="dimmed" mb={3}>
+                          {getContactDisplayName(message.sender_phone) ?? message.sender_phone}
                         </Text>
                       )}
 
-                      <Text size="sm"> {message.content ?? `[${message.type}]`}</Text>
+                      <Text
+                        size="sm"
+                        style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                      >
+                        {message.content ?? `[${message.type}]`}
+                      </Text>
 
-                      <Text size="10px" c="dimmed" ta="right" mt={4}>
-                        {formatMessageTime(message.created_at)}
+                      <Text size="xs" c="dimmed" ta="right" mt={4}>
+                        {message.created_at ? formatMessageTime(message.created_at) : '--:--'}
                       </Text>
                     </Box>
                   </Box>

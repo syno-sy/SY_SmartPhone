@@ -9,6 +9,7 @@
   "common.notification": "Notification",
   "common.unknown": "Unknown",
   "common.optional": "Optional",
+  "common.loading": "Loading…",
 
   "phone.title": "Phone",
   "phone.anonymous": "Anonymous",
@@ -180,6 +181,14 @@
   "photos.noPhotos": "No photos",
   "photos.noAlbums": "No albums yet",
   "photos.noPhotosInAlbum": "No photos in this album",
+  "photos.share": "Share",
+  "photos.sendToContact": "Send to Contact",
+  "photos.message": "Message",
+  "photos.media": "Media",
+  "photos.noNearbyPlayers": "No nearby players",
+  "photos.existingAlbums": "Existing albums",
+  "photos.image": "Image",
+  "photos.video": "Video",
 
   "dev.hidePhone": "Hide Phone",
   "dev.showPhone": "Show Phone",

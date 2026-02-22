@@ -813,9 +813,3 @@ CreateThread(function()
     ensureTables()
 end)
 
-AddEventHandler('playerDropped', function()
-    local identifier = getPlayerIdentifier(source)
-    if identifier then
-        phoneCache[identifier] = nil
-    end
-end)
