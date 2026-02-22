@@ -11,6 +11,24 @@
     radial-gradient(circle at 50% 14%, rgba(255, 255, 255, 0.2), transparent 48%);
   backdrop-filter: blur(4px);
   color: #fff;
+  animation: lockScreenSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lockScreenSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    animation: none;
+  }
 }
 
 .topBlock {

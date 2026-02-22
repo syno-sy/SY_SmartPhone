@@ -1,5 +1,20 @@
 local notificationIdCounter = 0
 
+function ToCleanString(value)
+    if value == nil then return nil end
+    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
+    return text ~= '' and text or nil
+end
+
+function ToOptionalString(value, maxLen)
+    local text = ToCleanString(value)
+    if not text then return nil end
+    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
+        text = text:sub(1, maxLen)
+    end
+    return text
+end
+
 function EnsurePhoneData()
     PhoneData = PhoneData or {}
     PhoneData.isOpen = PhoneData.isOpen == true
@@ -53,14 +68,12 @@ function GenerateNotificationId(prefix)
 
     local safePrefix = type(prefix) == 'string' and prefix or 'notif'
     local serverId = GetPlayerServerId(PlayerId()) or 0
-    local unixTime = os.clock()
     local gameTime = GetGameTimer()
     local randomPart = math.random(1000, 9999)
 
-    return ('%s_%s_%s_%s_%s_%s'):format(
+    return ('%s_%s_%s_%s_%s'):format(
         safePrefix,
         tostring(serverId),
-        tostring(unixTime),
         tostring(gameTime),
         tostring(notificationIdCounter),
         tostring(randomPart)

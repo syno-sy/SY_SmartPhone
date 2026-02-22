@@ -1,4 +1,5 @@
 import { Avatar, Badge, Group, Paper, Text } from '@mantine/core';
+import { useLocales } from '../../../providers/LocaleProvider';
 import type { MessageChannel } from './types';
 
 type MessageCardProps = {
@@ -23,24 +24,25 @@ function formatTimeLabel(value: string | null | undefined) {
   }).format(date);
 }
 
-function resolveChannelName(channel: MessageChannel) {
+function resolveChannelName(channel: MessageChannel, t: (k: string) => string) {
   if (typeof channel.name === 'string' && channel.name.trim().length > 0) {
     return channel.name.trim();
   }
 
-  return channel.type === 'group' ? 'Group chat' : 'Unknown';
+  return channel.type === 'group' ? t('message.groupChat') : t('common.unknown');
 }
 
-function resolveLastMessage(channel: MessageChannel) {
+function resolveLastMessage(channel: MessageChannel, t: (k: string) => string) {
   if (typeof channel.last_message === 'string' && channel.last_message.trim().length > 0) {
     return channel.last_message.trim();
   }
 
-  return 'No messages yet';
+  return t('message.noMessagesYet');
 }
 
 export default function MessageCard({ channel, onClick }: MessageCardProps) {
-  const channelName = resolveChannelName(channel);
+  const { t } = useLocales();
+  const channelName = resolveChannelName(channel, t);
   const unread = Math.max(0, Number(channel.unread ?? 0));
 
   return (
@@ -80,7 +82,7 @@ export default function MessageCard({ channel, onClick }: MessageCardProps) {
             </Group>
 
             <Text size="xs" c="dimmed" lineClamp={1} mt={2}>
-              {resolveLastMessage(channel)}
+              {resolveLastMessage(channel, t)}
             </Text>
           </div>
         </Group>

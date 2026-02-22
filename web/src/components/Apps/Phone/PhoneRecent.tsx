@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { Icon } from '@iconify/react';
 import { ActionIcon, Avatar, Box, Group, Menu, ScrollArea, Stack, Text } from '@mantine/core';
 import type { RecentCall } from './phone.types';
@@ -23,6 +24,7 @@ function callTypeIcon(type: RecentCall['type']) {
 }
 
 function PhoneRecent({ recentCalls, onCallRecent }: PhoneRecentProps) {
+  const { t } = useLocales();
   const [filter, setFilter] = useState<RecentFilter>('all');
 
   const filteredCalls = useMemo(() => {
@@ -30,12 +32,12 @@ function PhoneRecent({ recentCalls, onCallRecent }: PhoneRecentProps) {
     return recentCalls;
   }, [filter, recentCalls]);
 
-  const filterLabel = filter === 'all' ? 'All Calls' : 'Missed';
+  const filterLabel = filter === 'all' ? t('phone.allCalls') : t('phone.missed');
 
   const header = (
     <Group justify="space-between" align="center" wrap="nowrap">
       <Text fw={600} size="sm">
-        Recent Calls
+        {t('phone.recentCalls')}
       </Text>
 
       <Menu
@@ -61,7 +63,7 @@ function PhoneRecent({ recentCalls, onCallRecent }: PhoneRecentProps) {
             }
             onClick={() => setFilter('all')}
           >
-            All Calls
+            {t('phone.allCalls')}
           </Menu.Item>
 
           <Menu.Item
@@ -70,7 +72,7 @@ function PhoneRecent({ recentCalls, onCallRecent }: PhoneRecentProps) {
             }
             onClick={() => setFilter('missed')}
           >
-            Missed
+            {t('phone.missed')}
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
@@ -82,7 +84,7 @@ function PhoneRecent({ recentCalls, onCallRecent }: PhoneRecentProps) {
       <Box pt="sm">
         {header}
         <Text size="sm" c="dimmed" ta="center" mt="lg">
-          {filter === 'missed' ? 'No missed calls' : 'No recent calls'}
+          {filter === 'missed' ? t('phone.noMissedCalls') : t('phone.noRecentCalls')}
         </Text>
       </Box>
     );
@@ -95,7 +97,7 @@ function PhoneRecent({ recentCalls, onCallRecent }: PhoneRecentProps) {
       <ScrollArea h="100%" type="never" mt={10}>
         <Stack gap={4} pb={4}>
           {filteredCalls.map((call, index) => {
-            const name = call.anonymous ? 'Anonymous' : call.name?.trim() || 'Unknown';
+            const name = call.anonymous ? t('phone.anonymous') : call.name?.trim() || t('common.unknown');
             const initial = call.anonymous ? '?' : (name?.[0] || '#').toUpperCase();
 
             return (

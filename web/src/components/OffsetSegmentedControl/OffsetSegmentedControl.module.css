@@ -1,0 +1,102 @@
+.root {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  width: auto;
+  border-radius: var(--mantine-radius-default);
+  overflow: hidden;
+  padding: 4px;
+  background-color: var(--mantine-color-gray-1);
+}
+
+.root.fullWidth {
+  display: flex;
+  width: 100%;
+}
+
+:where([data-mantine-color-scheme='dark']) .root {
+  background-color: var(--mantine-color-dark-8);
+}
+
+.control {
+  position: relative;
+  flex: 1;
+  z-index: 2;
+}
+
+.input {
+  height: 0;
+  width: 0;
+  position: absolute;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.label {
+  display: block;
+  width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
+  border-radius: var(--mantine-radius-default);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  padding: 3px 10px;
+  transition: color 200ms ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  border: none;
+  background: transparent;
+  color: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .label {
+  color: var(--mantine-color-dark-1);
+}
+
+.label:hover:not([data-disabled]) {
+  color: var(--mantine-color-black);
+}
+
+:where([data-mantine-color-scheme='dark']) .label:hover:not([data-disabled]) {
+  color: var(--mantine-color-white);
+}
+
+.label[data-disabled] {
+  cursor: not-allowed;
+  color: var(--mantine-color-dimmed);
+}
+
+.labelActive,
+.label[data-active] {
+  color: var(--sc-label-color, var(--mantine-color-black));
+}
+
+:where([data-mantine-color-scheme='dark']) .labelActive,
+:where([data-mantine-color-scheme='dark']) .label[data-active] {
+  color: var(--sc-label-color, var(--mantine-color-white));
+}
+
+.indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: var(--mantine-radius-default);
+  box-shadow: var(--mantine-shadow-xs);
+  background-color: var(--sc-color, var(--mantine-color-white));
+  transition:
+    transform 200ms ease,
+    width 200ms ease,
+    height 200ms ease;
+  will-change: transform, width, height;
+}
+
+:where([data-mantine-color-scheme='dark']) .indicator {
+  box-shadow: none;
+  background-color: var(--sc-color, var(--mantine-color-dark-5));
+}

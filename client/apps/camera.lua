@@ -38,7 +38,7 @@ RegisterNUICallback('takePhoto', function(_, cb)
                     local image = json.decode(data)
                     local imageUrl = image and image.attachments and image.attachments[1] and image.attachments[1].proxy_url
                     if imageUrl then
-                        TriggerServerEvent('qb-phone:server:addImageToGallery', imageUrl)
+                        TriggerServerEvent('SY_SmartPhone:server:AddMedia', imageUrl, 'image', 'camera')
                     end
                     Wait(400)
                     closeMobileCamera(json.encode(imageUrl), cb)

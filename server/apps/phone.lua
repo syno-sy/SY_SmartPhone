@@ -1,17 +1,23 @@
-local ESX = exports['es_extended']:getSharedObject()
-
 local callStates = {}
 local activeCalls = {}
-local phoneCache = {}
-local invalidPhoneColumns = {}
-local disableDbPhoneLookup = false
 local RECENT_CALLS_TABLE = 'sy_smartphone_recent_calls'
 local RECENT_CALLS_STORAGE = 'legacy'
 local RECENT_CALLS_COLUMNS = {}
 local CONTACTS_TABLE = 'sy_smartphone_contacts'
 local CONTACT_NAME_MAX_LENGTH = 50
 local CONTACT_PHONE_MAX_LENGTH = 50
-local getPlayerIdentifier
+
+local function getPlayerIdentifier(src)
+    return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
+end
+
+local function getPlayerNameBySource(src, fallback)
+    return SySmartPhone and SySmartPhone.GetPlayerName(src, fallback) or ('Player %s'):format(src)
+end
+
+local function getPhoneBySource(src)
+    return SySmartPhone and SySmartPhone.GetPhoneBySource(src) or tostring(src)
+end
 
 local function toCleanString(value)
     if value == nil then
@@ -615,161 +621,6 @@ local function deleteContactByOwnerPhone(ownerPhone, targetPhone)
     return (tonumber(deletedRows) or 0) > 0
 end
 
-getPlayerIdentifier = function(src)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if xPlayer then
-        if type(xPlayer.identifier) == 'string' and xPlayer.identifier ~= '' then
-            return xPlayer.identifier
-        end
-
-        if type(xPlayer.getIdentifier) == 'function' then
-            local ok, identifier = pcall(xPlayer.getIdentifier, xPlayer)
-            if ok and type(identifier) == 'string' and identifier ~= '' then
-                return identifier
-            end
-        end
-    end
-
-    for _, identifier in ipairs(GetPlayerIdentifiers(src)) do
-        if identifier:find('license:', 1, true) == 1 then
-            return identifier
-        end
-    end
-
-    return nil
-end
-
-local function getPlayerNameBySource(src, fallback)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if xPlayer then
-        if type(xPlayer.getName) == 'function' then
-            local ok, name = pcall(xPlayer.getName, xPlayer)
-            if ok and type(name) == 'string' and name ~= '' then
-                return name
-            end
-        end
-
-        if type(xPlayer.name) == 'string' and xPlayer.name ~= '' then
-            return xPlayer.name
-        end
-    end
-
-    return fallback or ('Player %s'):format(src)
-end
-
-local function getPhoneColumnCandidates()
-    local candidates = {}
-    local seen = {}
-
-    local function addCandidate(column)
-        local clean = toCleanString(column)
-        if not clean or seen[clean] then
-            return
-        end
-
-        seen[clean] = true
-        candidates[#candidates + 1] = clean
-    end
-
-    addCandidate(Config.PhoneNumberColumn)
-    addCandidate(Config.PhoneColumn)
-    addCandidate('phone_number')
-    addCandidate('phone')
-
-    return candidates
-end
-
-local function readPhoneFromDatabase(identifier)
-    if disableDbPhoneLookup then
-        return nil
-    end
-
-    for _, column in ipairs(getPhoneColumnCandidates()) do
-        if not invalidPhoneColumns[column] then
-            local sql = ('SELECT `%s` AS `phone` FROM `users` WHERE `identifier` = ? LIMIT 1'):format(column)
-            local ok, rowOrErr = pcall(function()
-                return MySQL.single.await(sql, { identifier })
-            end)
-
-            if not ok then
-                invalidPhoneColumns[column] = true
-                local errorText = tostring(rowOrErr)
-                if errorText:find('Table', 1, true) and errorText:find('users', 1, true) then
-                    disableDbPhoneLookup = true
-                    break
-                end
-            else
-                local row = rowOrErr
-                local phone = toCleanString(row and row.phone or nil)
-                if phone then
-                    return phone
-                end
-            end
-        end
-    end
-
-    return nil
-end
-
-local function readPhoneFromPlayer(src, xPlayer)
-    if not xPlayer then
-        return nil
-    end
-
-    local directCandidates = {
-        xPlayer.phone,
-        xPlayer.phoneNumber,
-        xPlayer.phone_number
-    }
-
-    for i = 1, #directCandidates do
-        local phone = toCleanString(directCandidates[i])
-        if phone then
-            return phone
-        end
-    end
-
-    if type(xPlayer.get) == 'function' then
-        local keys = { 'phone_number', 'phone', 'phoneNumber' }
-        for i = 1, #keys do
-            local ok, value = pcall(xPlayer.get, xPlayer, keys[i])
-            if ok then
-                local phone = toCleanString(value)
-                if phone then
-                    return phone
-                end
-            end
-        end
-    end
-
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then
-        return nil
-    end
-
-    return readPhoneFromDatabase(identifier)
-end
-
-local function getPhoneBySource(src)
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then
-        return nil
-    end
-
-    local cached = phoneCache[identifier]
-    if cached then
-        return cached
-    end
-
-    local xPlayer = ESX.GetPlayerFromId(src)
-    local phone = readPhoneFromPlayer(src, xPlayer)
-    if phone then
-        phoneCache[identifier] = phone
-    end
-
-    return phone
-end
-
 local function getSourceByPhoneNumber(phoneNumber)
     local targetKey = toPhoneKey(phoneNumber)
     if not targetKey then
@@ -1107,17 +958,7 @@ lib.callback.register('SY_SmartPhone:server:DeleteContact', function(source, dat
     return resultOrError
 end)
 
-if not _G.SYSmartPhoneSelfDataCallbackRegistered then
-    _G.SYSmartPhoneSelfDataCallbackRegistered = true
-
-    lib.callback.register('SY_SmartPhone:server:GetSelfPhoneData', function(source)
-        local number = getPhoneBySource(source) or tostring(source)
-        return {
-            number = number,
-            name = getPlayerNameBySource(source, number)
-        }
-    end)
-end
+-- GetSelfPhoneData registered in server/functions.lua
 
 CreateThread(function()
     RECENT_CALLS_TABLE = sanitizeTableName(Config.PhoneRecentCallsTableName, DEFAULT_RECENT_CALLS_TABLE)
@@ -1146,7 +987,6 @@ AddEventHandler('playerDropped', function()
     local identifier = getPlayerIdentifier(src)
     if identifier then
         callStates[identifier] = nil
-        phoneCache[identifier] = nil
     end
 
     clearActiveCallBySource(src)

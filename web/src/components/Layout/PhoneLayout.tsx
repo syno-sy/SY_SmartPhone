@@ -3,8 +3,6 @@ import { DndContext, DragEndEvent, useDraggable } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { Button, Paper, Slider, useComputedColorScheme } from '@mantine/core';
 import { useViewportSize } from '@mantine/hooks';
-import PhoneCallingPage from '../Apps/Phone/UI/PhoneCallingPage';
-import type { LiveCallState } from '../Apps/Phone/phone.types';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { useLocales } from '../../providers/LocaleProvider';
 import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
@@ -20,18 +18,23 @@ import { useWallpaperStore } from '../../stores/wallpaper';
 // import { debugData } from '../../utils/debugData';
 import { fetchNui } from '../../utils/fetchNui';
 import { isEnvBrowser } from '../../utils/misc';
+import type { LiveCallState } from '../Apps/Phone/phone.types';
+import PhoneCallingPage from '../Apps/Phone/UI/PhoneCallingPage';
 import PhoneNotification from '../Notifications/PhoneNotification';
+import SetupFlow from '../Setup/SetupFlow';
 import HomeLayout from './Home/HomeLayout';
 import Island from './Island/Island';
 import LockScreen from './LockScreen/LockScreen';
 import PhoneHeader from './PhoneHeader/PhoneHeader';
-import SetupFlow from '../Setup/SetupFlow';
 import classes from './PhoneLayout.module.css';
 
 type DragPosition = {
   x: number;
   y: number;
 };
+
+/** Normalized position 0–1 (0=left/top, 1=right/bottom) */
+type NormalizedPosition = { x: number; y: number };
 
 type NotificationOpenIntent = {
   notificationId: string;
@@ -103,10 +106,86 @@ function toLiveStateFromCallData(payload: CallDataPayload): LiveCallState {
 
 // debugData([{ action: 'setPhonePosition', data: { isDraggable: true } }]);
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
-const ViewPort_Padding = 2;
+const VIEWPORT_PADDING = 2;
+
+/**
+ * Convert normalized (0–1) to pixel position.
+ * 0 = left/top edge, 1 = right/bottom edge of available area.
+ */
+function normalizedToPixels(
+  norm: NormalizedPosition,
+  size: { w: number; h: number },
+  scale: number,
+  viewportW: number,
+  viewportH: number,
+  padding: number
+): DragPosition {
+  const scaledW = size.w * scale;
+  const scaledH = size.h * scale;
+  const rangeX = Math.max(0, viewportW - 2 * padding - scaledW);
+  const rangeY = Math.max(0, viewportH - 2 * padding - scaledH);
+  const visualLeft = padding + norm.x * rangeX;
+  const visualTop = padding + norm.y * rangeY;
+  return {
+    x: visualLeft - (size.w - scaledW) / 2,
+    y: visualTop - size.h + scaledH,
+  };
+}
+
+/**
+ * Convert pixel position to normalized (0–1).
+ */
+function pixelsToNormalized(
+  pos: DragPosition,
+  size: { w: number; h: number },
+  scale: number,
+  viewportW: number,
+  viewportH: number,
+  padding: number
+): NormalizedPosition {
+  const scaledW = size.w * scale;
+  const scaledH = size.h * scale;
+  const rangeX = Math.max(1, viewportW - 2 * padding - scaledW);
+  const rangeY = Math.max(1, viewportH - 2 * padding - scaledH);
+  const visualLeft = pos.x + (size.w - scaledW) / 2;
+  const visualTop = pos.y + size.h - scaledH;
+  return {
+    x: clamp((visualLeft - padding) / rangeX, 0, 1),
+    y: clamp((visualTop - padding) / rangeY, 0, 1),
+  };
+}
+
+/**
+ * With transform-origin 50% 100%, the phone scales from bottom-center.
+ * Visual top-left = (position.x + (size.w - scaledW)/2, position.y + size.h - scaledH)
+ * Visual size = (scaledW, scaledH)
+ */
+function clampPhonePosition(
+  position: DragPosition,
+  delta: { x: number; y: number },
+  size: { w: number; h: number },
+  scale: number,
+  viewportW: number,
+  viewportH: number,
+  padding: number
+): DragPosition {
+  const scaledW = size.w * scale;
+  const scaledH = size.h * scale;
+  const minX = padding - (size.w - scaledW) / 2;
+  const maxX = viewportW - padding - (size.w + scaledW) / 2;
+  const minY = padding - size.h + scaledH;
+  const maxY = viewportH - padding - size.h;
+
+  return {
+    x: clamp(position.x + delta.x, minX, maxX),
+    y: clamp(position.y + delta.y, minY, maxY),
+  };
+}
 function DraggablePhone({
   position,
   isVisible,
+  isPeekMode,
+  peekExiting,
   scale,
   onSavePosition,
   needsSetup,
@@ -125,6 +204,8 @@ function DraggablePhone({
   forcedOpenAppId,
   onForcedOpenHandled,
   liveCall,
+  callUiExpanded,
+  onExpandCall,
   onAnswerCall,
   onDeclineCall,
   onCancelOutgoingCall,
@@ -132,6 +213,8 @@ function DraggablePhone({
 }: {
   position: DragPosition;
   isVisible: boolean;
+  isPeekMode: boolean;
+  peekExiting: boolean;
   scale: number;
   onSavePosition: () => void;
   needsSetup: boolean;
@@ -150,19 +233,36 @@ function DraggablePhone({
   forcedOpenAppId: string | null;
   onForcedOpenHandled: (opened: boolean) => void;
   liveCall: LiveCallState;
+  callUiExpanded: boolean;
+  onExpandCall: () => void;
   onAnswerCall: () => void;
   onDeclineCall: () => void;
   onCancelOutgoingCall: () => void;
   onEndOngoingCall: () => void;
 }) {
+  const { t } = useLocales();
   const [canSetPhonePosition, setCanSetPhonePosition] = useState(false);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: 'phone-layout',
     disabled: !canSetPhonePosition,
   });
   useNuiEvent<boolean>('setPhonePosition', (payload) => setCanSetPhonePosition(payload));
-  const wrapperClassName =
-    `${classes.phoneWrapper} ${isVisible ? classes.phonePopIn : classes.phonePopOut}`.trim();
+  const { height: viewportH } = useViewportSize();
+  const phoneFrameHeight = 680;
+  const scaledHeight = phoneFrameHeight * scale;
+  const useBottomAnchor = position.y + scaledHeight / 2 > viewportH / 2;
+  const wrapperPositionStyle: React.CSSProperties = useBottomAnchor
+    ? { left: position.x, bottom: viewportH - position.y - scaledHeight }
+    : { left: position.x, top: position.y };
+  const wrapperClassName = `${classes.phoneWrapper} ${
+    isPeekMode && peekExiting
+      ? classes.phonePeekOut
+      : isPeekMode
+        ? classes.phonePeek
+        : isVisible
+          ? classes.phonePopIn
+          : classes.phonePopOut
+  }`.trim();
   const style: React.CSSProperties = {
     transform: `translate3d(${transform?.x ?? 0}px, ${transform?.y ?? 0}px, 0) scale(${scale})`,
     cursor: canSetPhonePosition ? (isDragging ? 'grabbing' : 'grab') : 'default',
@@ -175,6 +275,8 @@ function DraggablePhone({
     <>
       {canSetPhonePosition && (
         <Button
+          type="button"
+          variant="filled"
           m={10}
           style={{ position: 'fixed', top: 0, right: 0, zIndex: 999999 }}
           onClick={() => {
@@ -182,11 +284,11 @@ function DraggablePhone({
             setCanSetPhonePosition(false);
           }}
         >
-          Set Position
+          {t('settings.setPosition')}
         </Button>
       )}
 
-      <div className={wrapperClassName} style={{ left: position.x, top: position.y }}>
+      <div className={wrapperClassName} style={wrapperPositionStyle}>
         <div
           ref={setNodeRef}
           className={classes.container}
@@ -202,7 +304,12 @@ function DraggablePhone({
               filter: `brightness(${brightness / 100})`,
             }}
           >
-            <Island />
+            <Island
+              hideCallAlert={
+                callUiExpanded || liveCall.mode === 'ongoing' || liveCall.mode === 'outgoing'
+              }
+              onExpandCall={onExpandCall}
+            />
             <PhoneNotification onNotificationOpen={onBannerNotificationOpen} />
             <PhoneDrawerProvider className={classes.appLayer}>
               <PhoneModalProvider>
@@ -220,25 +327,29 @@ function DraggablePhone({
                       onToggleTorch={onToggleTorchFromLockScreen}
                     />
                   </>
-                ) : needsSetup ? (
-                  <SetupFlow onCompleted={onSetupCompleted} />
                 ) : (
-                  <>
-                    <PhoneHeader
-                      isHomeEditMode={isHomeEditMode}
-                      onDoneHomeEdit={() => onHomeEditModeChange(false)}
-                    />
-                    <HomeLayout
-                      isEditMode={isHomeEditMode}
-                      onEditModeChange={onHomeEditModeChange}
-                      forcedOpenAppId={forcedOpenAppId}
-                      onForcedOpenHandled={onForcedOpenHandled}
-                    />
-                  </>
+                  <div className={classes.unlockedWrap}>
+                    {needsSetup ? (
+                      <SetupFlow onCompleted={onSetupCompleted} />
+                    ) : (
+                      <>
+                        <PhoneHeader
+                          isHomeEditMode={isHomeEditMode}
+                          onDoneHomeEdit={() => onHomeEditModeChange(false)}
+                        />
+                        <HomeLayout
+                          isEditMode={isHomeEditMode}
+                          onEditModeChange={onHomeEditModeChange}
+                          forcedOpenAppId={forcedOpenAppId}
+                          onForcedOpenHandled={onForcedOpenHandled}
+                        />
+                      </>
+                    )}
+                  </div>
                 )}
               </PhoneModalProvider>
             </PhoneDrawerProvider>
-            {liveCall.mode !== 'idle' ? (
+            {liveCall.mode !== 'idle' && (liveCall.mode !== 'incoming' || callUiExpanded) ? (
               <PhoneCallingPage
                 call={liveCall}
                 onAnswer={onAnswerCall}
@@ -254,17 +365,20 @@ function DraggablePhone({
   );
 }
 export default function PhoneLayout() {
-  const { locale } = useLocales();
-  const { visible, setVisible, displayVisible } = useVisibility();
-  const { phonePosition: persistedPhonePosition, homePassword, setupFinished } =
-    usePhoneUiConfigStore();
+  const { visible, displayVisible, isPeekMode, peekExiting } = useVisibility();
+  const {
+    phonePosition: persistedPhonePosition,
+    phoneScale,
+    homePassword,
+    setupFinished,
+  } = usePhoneUiConfigStore();
   const { width: viewportW, height: viewportH } = useViewportSize();
-  const [phonePosition, setPhonePosition] = useState<DragPosition>(persistedPhonePosition);
+  const [phonePosition, setPhonePosition] = useState<DragPosition>({ x: 0, y: 0 });
   const [size, setSize] = useState({ w: 329, h: 680 });
-  const [phoneScale, setPhoneScale] = useState(1.1);
   const [isHomeEditMode, setIsHomeEditMode] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [liveCall, setLiveCall] = useState<LiveCallState>(IDLE_CALL_STATE);
+  const [callUiExpanded, setCallUiExpanded] = useState(false);
   const [pendingQuickOpenAppId, setPendingQuickOpenAppId] = useState<string | null>(null);
   const [pendingNotificationOpen, setPendingNotificationOpen] = useState<{
     notificationId: string;
@@ -278,9 +392,27 @@ export default function PhoneLayout() {
   const needsSetup = !setupFinished;
   const isLocked = !needsSetup && !isUnlocked;
 
+  // Convert normalized (0–1) to pixels when persisted config or viewport/size/scale changes
   useEffect(() => {
-    setPhonePosition(persistedPhonePosition);
-  }, [persistedPhonePosition.x, persistedPhonePosition.y]);
+    if (size.w <= 0 || size.h <= 0) return;
+    const pixels = normalizedToPixels(
+      persistedPhonePosition,
+      size,
+      phoneScale,
+      viewportW,
+      viewportH,
+      VIEWPORT_PADDING
+    );
+    setPhonePosition(pixels);
+  }, [
+    persistedPhonePosition.x,
+    persistedPhonePosition.y,
+    viewportW,
+    viewportH,
+    size.w,
+    size.h,
+    phoneScale,
+  ]);
 
   useLayoutEffect(() => {
     const el = measureRef.current;
@@ -300,12 +432,9 @@ export default function PhoneLayout() {
   }, []);
   const handleDragEnd = ({ active, delta }: DragEndEvent) => {
     if (active.id !== 'phone-layout') return;
-    const scaledW = size.w * phoneScale;
-    const scaledH = size.h * phoneScale;
-    setPhonePosition((prev) => ({
-      x: clamp(prev.x + delta.x, ViewPort_Padding, viewportW - scaledW - ViewPort_Padding),
-      y: clamp(prev.y + delta.y, ViewPort_Padding, viewportH - scaledH - ViewPort_Padding),
-    }));
+    setPhonePosition((prev) =>
+      clampPhonePosition(prev, delta, size, phoneScale, viewportW, viewportH, VIEWPORT_PADDING)
+    );
   };
   useEffect(() => {
     if (!visible) {
@@ -313,6 +442,7 @@ export default function PhoneLayout() {
       setIsUnlocked(false);
       setPendingQuickOpenAppId(null);
       setPendingNotificationOpen(null);
+      setCallUiExpanded(false);
     }
   }, [visible]);
 
@@ -387,6 +517,7 @@ export default function PhoneLayout() {
 
         return current;
       });
+      setCallUiExpanded(false);
       return;
     }
 
@@ -410,10 +541,12 @@ export default function PhoneLayout() {
 
   useNuiEvent('CancelOutgoingCall', () => {
     setLiveCall(IDLE_CALL_STATE);
+    setCallUiExpanded(false);
   });
 
   useNuiEvent('CancelOngoingCall', () => {
     setLiveCall(IDLE_CALL_STATE);
+    setCallUiExpanded(false);
   });
 
   useNuiEvent<MessageUnreadPayload>('message:unreadUpdate', (payload) => {
@@ -430,12 +563,15 @@ export default function PhoneLayout() {
   });
 
   const savePosition = () => {
-    updatePhoneUiConfig({
-      phonePosition: {
-        x: phonePosition.x,
-        y: phonePosition.y,
-      },
-    });
+    const normalized = pixelsToNormalized(
+      phonePosition,
+      size,
+      phoneScale,
+      viewportW,
+      viewportH,
+      VIEWPORT_PADDING
+    );
+    updatePhoneUiConfig({ phonePosition: normalized });
   };
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
   useEffect(() => {
@@ -531,48 +667,46 @@ export default function PhoneLayout() {
   const answerIncomingCall = useCallback(async () => {
     await fetchNui('AnswerCall', {}, 'ok').catch(() => null);
     setLiveCall((current) => (current.mode === 'idle' ? current : { ...current, mode: 'ongoing' }));
+    setCallUiExpanded(true);
   }, []);
 
   const declineIncomingCall = useCallback(async () => {
     await fetchNui('DenyIncomingCall', {}, 'ok').catch(() => null);
     setLiveCall(IDLE_CALL_STATE);
+    setCallUiExpanded(false);
   }, []);
 
   const cancelOutgoingCall = useCallback(async () => {
     await fetchNui('CancelOutgoingCall', {}, 'ok').catch(() => null);
     setLiveCall(IDLE_CALL_STATE);
+    setCallUiExpanded(false);
   }, []);
 
   const endOngoingCall = useCallback(async () => {
     await fetchNui('CancelOngoingCall', {}, 'ok').catch(() => null);
     setLiveCall(IDLE_CALL_STATE);
+    setCallUiExpanded(false);
+  }, []);
+
+  const expandCallUi = useCallback(() => {
+    setCallUiExpanded(true);
   }, []);
 
   return (
-    <div className={classes.overflowWrapper} data-locale={locale}>
+    <div className={classes.overflowWrapper} data-locale="en">
       {isEnvBrowser() && (
-        <>
-          <Button
-            size="xs"
-            style={{ position: 'fixed', top: 10, left: 10, zIndex: 999999 }}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? 'Hide Phone' : 'Show Phone'}
-          </Button>
-
-          <div style={{ position: 'absolute', top: 50, left: 10, zIndex: 999999, width: 220 }}>
-            <Paper withBorder p="md" shadow="lg">
-              <Slider
-                value={Math.round(phoneScale * 100)}
-                onChange={(v) => setPhoneScale(v / 100)}
-                min={80}
-                max={110}
-                label={(v) => `${v}%`}
-                marks={[{ value: 80 }, { value: 90 }, { value: 100 }, { value: 110 }]}
-              />
-            </Paper>
-          </div>
-        </>
+        <div style={{ position: 'absolute', top: 140, left: 10, zIndex: 999999, width: 220 }}>
+          <Paper withBorder p="md" shadow="lg">
+            <Slider
+              value={Math.round(phoneScale * 100)}
+              onChange={(v) => updatePhoneUiConfig({ phoneScale: v / 100 })}
+              min={80}
+              max={110}
+              label={(val) => `${val}%`}
+              marks={[{ value: 80 }, { value: 90 }, { value: 100 }, { value: 110 }]}
+            />
+          </Paper>
+        </div>
       )}
 
       <DndContext modifiers={[restrictToWindowEdges]} onDragEnd={handleDragEnd}>
@@ -588,6 +722,8 @@ export default function PhoneLayout() {
         <DraggablePhone
           position={phonePosition}
           isVisible={displayVisible}
+          isPeekMode={isPeekMode}
+          peekExiting={peekExiting}
           scale={phoneScale}
           onSavePosition={savePosition}
           needsSetup={needsSetup}
@@ -606,6 +742,8 @@ export default function PhoneLayout() {
           forcedOpenAppId={pendingQuickOpenAppId ?? pendingNotificationOpen?.appId ?? null}
           onForcedOpenHandled={handleForcedOpenHandled}
           liveCall={liveCall}
+          callUiExpanded={callUiExpanded}
+          onExpandCall={expandCallUi}
           onAnswerCall={() => void answerIncomingCall()}
           onDeclineCall={() => void declineIncomingCall()}
           onCancelOutgoingCall={() => void cancelOutgoingCall()}

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Box, Text } from '@mantine/core';
+import { useLocales } from '../../../../providers/LocaleProvider';
 import { useMessageUnread } from '../../../../stores/messageUnread';
 import type { RegistryItem } from '../engine/homeTypes';
 import classes from '../HomeLayout.module.css';
@@ -26,6 +27,7 @@ export function SortableTile({
   onDelete?: (id: string) => void;
   onHoldToEdit?: () => void;
 }) {
+  const { t } = useLocales();
   const isWidget = item.kind === 'widget';
   const holdTimerRef = useRef<number | null>(null);
   const holdStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -124,7 +126,7 @@ export function SortableTile({
             event.stopPropagation();
             onDelete?.(item.id);
           }}
-          aria-label={`Delete ${item.title}`}
+          aria-label={t('common.deleteItem', { name: item.title })}
         >
           -
         </button>

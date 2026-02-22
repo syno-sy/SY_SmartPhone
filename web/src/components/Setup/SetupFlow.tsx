@@ -17,6 +17,7 @@ import {
   usePhoneUiConfigStore,
   type PhoneUiConfig,
 } from '../../stores/phoneUiConfig';
+import { useLocales } from '../../providers/LocaleProvider';
 import { fetchNui } from '../../utils/fetchNui';
 import PhoneIcon from './PhoneIcon';
 import classes from './SetupFlow.module.css';
@@ -77,6 +78,7 @@ function applySetupConfig(
 }
 
 export default function SetupFlow({ onCompleted }: SetupFlowProps) {
+  const { t } = useLocales();
   const { setColorScheme } = useMantineColorScheme();
   const { darkMode, setupEmail, phoneAccount, homePassword } = usePhoneUiConfigStore();
 
@@ -129,7 +131,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
     const password = createPassword.trim();
 
     if (!name || !email || !password) {
-      setError('Name, email, and password are required.');
+      setError(t('setup.nameRequired'));
       return;
     }
 
@@ -155,7 +157,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       );
 
       if (response?.ok !== true || !response.config) {
-        setError(response?.error || 'Failed to create account.');
+        setError(response?.error || t('setup.failedCreateAccount'));
         return;
       }
 
@@ -165,7 +167,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       setLoginPassword('');
       setStep('theme');
     } catch {
-      setError('Failed to create account.');
+      setError(t('setup.failedCreateAccount'));
     } finally {
       setBusy(false);
     }
@@ -176,7 +178,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
     const password = loginPassword.trim();
 
     if (!email || !password) {
-      setError('Email and password are required.');
+      setError(t('setup.emailPasswordRequired'));
       return;
     }
 
@@ -200,7 +202,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       );
 
       if (response?.ok !== true || !response.config) {
-        setError(response?.error || 'Invalid email or password.');
+        setError(response?.error || t('setup.invalidCredentials'));
         return;
       }
 
@@ -208,7 +210,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       setLoginEmail(normalizeEmailLocalPart(email));
       setStep('theme');
     } catch {
-      setError('Login failed.');
+      setError(t('setup.loginFailed'));
     } finally {
       setBusy(false);
     }
@@ -244,14 +246,14 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       );
 
       if (response?.ok !== true || !response.config) {
-        setError(response?.error || 'Failed to complete setup.');
+        setError(response?.error || t('setup.failedCompleteSetup'));
         return;
       }
 
       applySetupConfig(response.config, setColorScheme);
       onCompleted();
     } catch {
-      setError('Failed to complete setup.');
+      setError(t('setup.failedCompleteSetup'));
     } finally {
       setBusy(false);
     }
@@ -264,10 +266,10 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
           {step === 'welcome' && (
             <>
               <Title order={3} className={classes.title}>
-                Welcome to SY_Phone
+                {t('setup.welcome')}
               </Title>
               <Text c="dimmed" className={classes.subtitle}>
-                Press setup to start your phone profile.
+                {t('setup.welcomeSubtitle')}
               </Text>
               <Button
                 className={classes.btnPrimary}
@@ -278,7 +280,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   setStep('login');
                 }}
               >
-                Setup
+                {t('setup.setup')}
               </Button>
             </>
           )}
@@ -287,14 +289,14 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
             <>
               <PhoneIcon></PhoneIcon>
               <Title order={4} className={classes.title}>
-                Login
+                {t('setup.login')}
               </Title>
               <TextInput
                 classNames={{
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Email"
+                label={t('setup.email')}
                 value={loginEmail}
                 onChange={(event) =>
                   setLoginEmail(normalizeEmailLocalPart(event.currentTarget.value))
@@ -312,7 +314,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Password"
+                label={t('setup.password')}
                 value={loginPassword}
                 onChange={(event) => setLoginPassword(event.currentTarget.value)}
                 autoComplete="off"
@@ -324,7 +326,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   setStep('create');
                 }}
               >
-                Don't have an account?
+                {t('setup.noAccount')}
               </Text>
               <Group grow>
                 <Button
@@ -335,14 +337,14 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   }}
                   disabled={busy}
                 >
-                  Back
+                  {t('setup.back')}
                 </Button>
                 <Button
                   className={classes.btnPrimary}
                   onClick={() => void submitLogin()}
                   loading={busy}
                 >
-                  Login
+                  {t('setup.login')}
                 </Button>
               </Group>
             </>
@@ -351,7 +353,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
           {step === 'create' && (
             <>
               <Title order={4} className={classes.title}>
-                Create Account
+                {t('setup.createAccount')}
               </Title>
               <Group justify="center">
                 <Avatar src={effectiveCreateAvatar} size={56} radius="xl" />
@@ -361,7 +363,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Name"
+                label={t('setup.name')}
                 value={createName}
                 onChange={(event) => setCreateName(event.currentTarget.value)}
                 autoComplete="off"
@@ -372,7 +374,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Avatar URL"
+                label={t('setup.avatarUrl')}
                 value={createAvatar}
                 onChange={(event) => setCreateAvatar(event.currentTarget.value)}
                 autoComplete="off"
@@ -382,7 +384,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Email"
+                label={t('setup.email')}
                 value={createEmail}
                 onChange={(event) =>
                   setCreateEmail(normalizeEmailLocalPart(event.currentTarget.value))
@@ -400,7 +402,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Password"
+                label={t('setup.password')}
                 value={createPassword}
                 onChange={(event) => setCreatePassword(event.currentTarget.value)}
                 autoComplete="off"
@@ -415,14 +417,14 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   }}
                   disabled={busy}
                 >
-                  Back
+                  {t('setup.back')}
                 </Button>
                 <Button
                   className={classes.btnPrimary}
                   onClick={() => void submitCreateAccount()}
                   loading={busy}
                 >
-                  Create
+                  {t('setup.create')}
                 </Button>
               </Group>
             </>
@@ -431,7 +433,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
           {step === 'theme' && (
             <>
               <Title order={4} className={classes.title}>
-                Choose Theme
+                {t('setup.chooseTheme')}
               </Title>
 
               <div className={classes.segmentWrap}>
@@ -441,14 +443,14 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                     className={`${classes.segmentBtn} ${theme === 'light' ? classes.segmentBtnActive : ''}`}
                     onClick={() => setTheme('light')}
                   >
-                    Light
+                    {t('settings.light')}
                   </button>
                   <button
                     type="button"
                     className={`${classes.segmentBtn} ${theme === 'dark' ? classes.segmentBtnActive : ''}`}
                     onClick={() => setTheme('dark')}
                   >
-                    Dark
+                    {t('settings.dark')}
                   </button>
                 </div>
               </div>
@@ -458,8 +460,8 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                   label: classes.iosInputLabel,
                   input: classes.iosField,
                 }}
-                label="Phone PIN (Optional)"
-                description="Use 4 digits to lock your phone home screen."
+                label={t('setup.phonePin')}
+                description={t('setup.phonePinDescription')}
                 value={setupPin}
                 onChange={(event) =>
                   setSetupPin(event.currentTarget.value.replace(/\D/g, '').slice(0, 4))
@@ -475,7 +477,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                 onClick={() => void completeSetup()}
                 loading={busy}
               >
-                Continue
+                {t('setup.continue')}
               </Button>
             </>
           )}

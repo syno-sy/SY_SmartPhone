@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { Icon } from '@iconify/react';
 import {
   ActionIcon,
@@ -231,13 +232,16 @@ function formatMessageTime(value: string) {
   }).format(date);
 }
 
-function resolveChannelTitle(channel: MessageChannel | null) {
-  if (!channel) return 'Messages';
+function resolveChannelTitle(
+  channel: MessageChannel | null,
+  t: (k: string) => string
+) {
+  if (!channel) return t('message.title');
   if (typeof channel.name === 'string' && channel.name.trim().length > 0) {
     return channel.name.trim();
   }
 
-  return channel.type === 'group' ? 'Group chat' : 'Unknown';
+  return channel.type === 'group' ? t('message.groupChat') : t('common.unknown');
 }
 
 function CreateMessageDrawerContent({
@@ -246,6 +250,7 @@ function CreateMessageDrawerContent({
   onSubmit,
   onClose,
 }: CreateMessageDrawerContentProps) {
+  const { t } = useLocales();
   const [targetPhone, setTargetPhone] = useState(initialTargetPhone ?? '');
   const [draft, setDraft] = useState(initialMessage ?? '');
   const [submitting, setSubmitting] = useState(false);
@@ -256,12 +261,12 @@ function CreateMessageDrawerContent({
     const content = draft.trim();
 
     if (to.length === 0) {
-      setError('Enter a phone number.');
+      setError(t('message.enterPhoneNumber'));
       return;
     }
 
     if (content.length === 0) {
-      setError('Message cannot be empty.');
+      setError(t('message.cannotBeEmpty'));
       return;
     }
 
@@ -270,7 +275,7 @@ function CreateMessageDrawerContent({
     setSubmitting(false);
 
     if (!ok) {
-      setError('Failed to send message.');
+      setError(t('message.failedToSend'));
       return;
     }
 
@@ -289,7 +294,7 @@ function CreateMessageDrawerContent({
   return (
     <Stack gap={8}>
       <TextInput
-        placeholder="To (phone number)"
+        placeholder={t('message.toPlaceholder')}
         value={targetPhone}
         onChange={(event) => {
           setTargetPhone(event.currentTarget.value);
@@ -298,7 +303,7 @@ function CreateMessageDrawerContent({
       />
 
       <TextInput
-        placeholder="Write a message"
+        placeholder={t('message.writePlaceholder')}
         value={draft}
         onChange={(event) => {
           setDraft(event.currentTarget.value);
@@ -315,10 +320,10 @@ function CreateMessageDrawerContent({
 
       <Group justify="flex-end" gap={8}>
         <Button size="xs" variant="default" onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button size="xs" onClick={() => void submit()} loading={submitting}>
-          Create & Send
+          {t('message.createAndSend')}
         </Button>
       </Group>
     </Stack>
@@ -326,6 +331,7 @@ function CreateMessageDrawerContent({
 }
 
 export default function Message() {
+  const { t } = useLocales();
   const { openDrawer, closeDrawer } = usePhoneDrawer();
   const { colorScheme } = useMantineColorScheme();
   const [channels, setChannels] = useState<MessageChannel[]>([]);
@@ -560,7 +566,7 @@ export default function Message() {
     async (payload: SendMessagePayload) => {
       const content = payload.content.trim();
       if (content.length === 0) {
-        setError('Message cannot be empty.');
+        setError(t('message.cannotBeEmpty'));
         return false;
       }
 
@@ -568,7 +574,7 @@ export default function Message() {
       const targetPhone = asTrimmedString(payload.targetPhone);
 
       if (channelId < 1 && targetPhone.length === 0) {
-        setError('Enter a phone number to create a message.');
+        setError(t('message.enterPhoneToCreate'));
         return false;
       }
 
@@ -592,12 +598,12 @@ export default function Message() {
       ).catch(
         (): MessageSendResponse => ({
           ok: false,
-          error: 'Failed to send message.',
+          error: t('message.failedToSend'),
         })
       );
 
       if (response.ok !== true) {
-        setError(response.error ?? 'Failed to send message.');
+        setError(response.error ?? t('message.failedToSend'));
         setSendingMessage(false);
         return false;
       }
@@ -634,7 +640,7 @@ export default function Message() {
       setSendingMessage(false);
       return true;
     },
-    [applyChannels, buildBrowserSendFallback, loadChannelMessages]
+    [applyChannels, buildBrowserSendFallback, loadChannelMessages, t]
   );
 
   useEffect(() => {
@@ -722,7 +728,7 @@ export default function Message() {
   const openCreateMessageDrawer = useCallback(
     (options?: { targetPhone?: string; message?: string }) => {
       openDrawer({
-        title: 'Create Message',
+        title: t('message.createMessage'),
         height: '46%',
       children: (
         <CreateMessageDrawerContent
@@ -739,7 +745,7 @@ export default function Message() {
       ),
     });
     },
-    [closeDrawer, openDrawer, sendMessage]
+    [closeDrawer, openDrawer, sendMessage, t]
   );
 
   useEffect(() => {
@@ -754,7 +760,7 @@ export default function Message() {
 
   const openMessageOptionsDrawer = useCallback(() => {
     openDrawer({
-      title: 'Message',
+      title: t('message.title'),
       height: '32%',
       children: (
         <Stack gap={8}>
@@ -763,17 +769,17 @@ export default function Message() {
             leftSection={<Icon icon="solar:document-add-linear" width="24" height="24" />}
             onClick={() => openCreateMessageDrawer()}
           >
-            Create Message
+            {t('message.createMessage')}
           </Button>
         </Stack>
       ),
     });
-  }, [openCreateMessageDrawer, openDrawer]);
+  }, [openCreateMessageDrawer, openDrawer, t]);
 
   const renderList = () => (
     <Box mt={5} h="100%" style={{ display: 'flex', flexDirection: 'column' }}>
       <Group justify="space-between" align="center" wrap="nowrap">
-        <Text fw={700}>Messages</Text>
+        <Text fw={700}>{t('message.title')}</Text>
 
         <ActionIcon variant="light" onClick={openMessageOptionsDrawer}>
           <Icon icon="solar:document-add-linear" width="18" height="18" />
@@ -782,7 +788,7 @@ export default function Message() {
 
       <TextInput
         mt={8}
-        placeholder="Search"
+        placeholder={t('common.search')}
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
         leftSection={<Icon icon="heroicons:magnifying-glass-16-solid" width="16" height="16" />}
@@ -800,7 +806,7 @@ export default function Message() {
         ) : (
           <Center py="xl">
             <Text size="sm" c="dimmed">
-              No conversations found.
+              {t('message.noConversationsFound')}
             </Text>
           </Center>
         )}
@@ -829,12 +835,12 @@ export default function Message() {
               <Avatar
                 size={62}
                 radius="xl"
-                name={resolveChannelTitle(selectedChannel)}
+                name={resolveChannelTitle(selectedChannel, t)}
                 color="initials"
               ></Avatar>
             </Center>
             <Text ta="center" fw={700} lineClamp={1}>
-              {resolveChannelTitle(selectedChannel)}
+              {resolveChannelTitle(selectedChannel, t)}
             </Text>
           </div>
           <div></div>
@@ -894,7 +900,7 @@ export default function Message() {
           ) : (
             <Center py="xl">
               <Text size="sm" c="dimmed">
-                No messages in this conversation.
+                {t('message.noMessagesInConversation')}
               </Text>
             </Center>
           )}
@@ -910,7 +916,7 @@ export default function Message() {
           </ActionIcon>
           <TextInput
             style={{ flex: 1 }}
-            placeholder="Write a message"
+            placeholder={t('message.writePlaceholder')}
             value={conversationDraft}
             onChange={(event) => setConversationDraft(event.currentTarget.value)}
             onKeyDown={onConversationMessageEnter}

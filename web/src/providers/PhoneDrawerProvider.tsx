@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Icon } from '@iconify/react';
 import { ActionIcon, Text } from '@mantine/core';
+import { useLocales } from '../providers/LocaleProvider';
 import classes from './PhoneDrawerProvider.module.css';
 
 type DrawerState = {
@@ -54,6 +55,7 @@ export function PhoneDrawerProvider({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useLocales();
   const [drawerState, setDrawerState] = useState<DrawerState | null>(null);
 
   const closeDrawer = useCallback(() => {
@@ -62,13 +64,13 @@ export function PhoneDrawerProvider({
 
   const openDrawer = useCallback((options: PhoneDrawerOptions) => {
     setDrawerState({
-      title: options.title ?? 'Drawer',
+      title: options.title ?? t('modal.drawer'),
       content: options.children,
       height: normalizeHeight(options.height),
       closeOnOverlayClick: options.closeOnOverlayClick ?? true,
       withCloseButton: options.withCloseButton ?? true,
     });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!drawerState) return;
@@ -116,7 +118,7 @@ export function PhoneDrawerProvider({
               <div className={classes.header}>
                 <Text fw={600}>{drawerState.title}</Text>
                 {drawerState.withCloseButton ? (
-                  <ActionIcon variant="light" onClick={closeDrawer} aria-label="Close drawer">
+                  <ActionIcon variant="light" onClick={closeDrawer} aria-label={t('modal.closeDrawer')}>
                     <Icon icon="lucide:x" width={16} height={16} />
                   </ActionIcon>
                 ) : null}

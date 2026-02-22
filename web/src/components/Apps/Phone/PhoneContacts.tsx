@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { Icon } from '@iconify/react';
 import {
   ActionIcon,
@@ -71,6 +72,7 @@ function PhoneContacts({
   onUpdateContact,
   onDeleteContact,
 }: PhoneContactsProps) {
+  const { t } = useLocales();
   const { openFormModal, openTextModal } = usePhoneModal();
   const [search, setSearch] = useState('');
   const [selectedContactKey, setSelectedContactKey] = useState<string | null>(null);
@@ -99,21 +101,21 @@ function PhoneContacts({
 
   const createContact = useCallback(async () => {
     const result = await openFormModal({
-      title: 'New Contact',
-      description: 'Set the contact details.',
-      confirmLabel: 'Save',
-      cancelLabel: 'Cancel',
+      title: t('contacts.newContact'),
+      description: t('contacts.setDetails'),
+      confirmLabel: t('common.save'),
+      cancelLabel: t('common.cancel'),
       fields: [
         {
           key: 'name',
-          label: 'Name',
-          placeholder: 'Contact name',
+          label: t('setup.name'),
+          placeholder: t('contacts.contactName'),
           initialValue: '',
         },
         {
           key: 'number',
-          label: 'Number',
-          placeholder: 'Phone number',
+          label: t('contacts.phoneNumber'),
+          placeholder: t('contacts.phoneNumber'),
           initialValue: '',
           required: true,
         },
@@ -122,26 +124,26 @@ function PhoneContacts({
 
     if (result === null) return;
     await onCreateContact(result.name ?? '', result.number ?? '');
-  }, [onCreateContact, openFormModal]);
+  }, [onCreateContact, openFormModal, t]);
 
   const editContact = useCallback(async () => {
     if (!selectedContact) return;
     const result = await openFormModal({
-      title: 'Edit Contact',
-      description: 'Update this contact.',
-      confirmLabel: 'Save',
-      cancelLabel: 'Cancel',
+      title: t('contacts.editContact'),
+      description: t('contacts.updateDetails'),
+      confirmLabel: t('common.save'),
+      cancelLabel: t('common.cancel'),
       fields: [
         {
           key: 'name',
-          label: 'Name',
-          placeholder: 'Contact name',
+          label: t('setup.name'),
+          placeholder: t('contacts.contactName'),
           initialValue: selectedContact.name,
         },
         {
           key: 'number',
-          label: 'Number',
-          placeholder: 'Phone number',
+          label: t('contacts.phoneNumber'),
+          placeholder: t('contacts.phoneNumber'),
           initialValue: selectedContact.number,
           required: true,
         },
@@ -160,7 +162,7 @@ function PhoneContacts({
     if (updated) {
       setSelectedContactKey(toContactKey(nextNumber));
     }
-  }, [onUpdateContact, openFormModal, selectedContact]);
+  }, [onUpdateContact, openFormModal, selectedContact, t]);
 
   const toggleFavorite = useCallback(async () => {
     if (!selectedContact) return;
@@ -182,11 +184,11 @@ function PhoneContacts({
     if (!selectedContact) return;
 
     const confirmation = await openTextModal({
-      title: 'Delete Contact',
-      description: `Type DELETE to remove ${selectedContact.name}.`,
+      title: t('contacts.deleteContact'),
+      description: t('contacts.typeDeleteToRemove', { name: selectedContact.name }),
       placeholder: 'DELETE',
-      confirmLabel: 'Delete',
-      cancelLabel: 'Cancel',
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('common.cancel'),
     });
 
     if (confirmation === null) return;
@@ -196,7 +198,7 @@ function PhoneContacts({
     if (deleted) {
       setSelectedContactKey(null);
     }
-  }, [onDeleteContact, openTextModal, selectedContact]);
+  }, [onDeleteContact, openTextModal, selectedContact, t]);
 
   if (selectedContact) {
     return (
@@ -216,7 +218,7 @@ function PhoneContacts({
     <Stack gap="xs">
       <Group justify="space-between" align="center" wrap="nowrap">
         <Text fw={600} size="sm">
-          Contacts
+          {t('phone.contacts')}
         </Text>
         <ActionIcon variant="subtle" onClick={() => void createContact()} aria-label="add-contact">
           <Icon icon="solar:user-plus-bold" width={18} height={18} />
@@ -226,14 +228,14 @@ function PhoneContacts({
         size="xs"
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
-        placeholder="Search"
+        placeholder={t('common.search')}
         leftSection={<Icon icon="heroicons:magnifying-glass-16-solid" width="16" height="16" />}
       />
 
       <ScrollArea h="100%" type="never">
         {filteredContacts.length === 0 ? (
           <Text c="dimmed" size="sm" ta="center" mt="md">
-            No contacts found
+            {t('contacts.noContactsFound')}
           </Text>
         ) : (
           filteredContacts.map((contact, index) => (

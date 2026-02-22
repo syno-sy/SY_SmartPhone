@@ -1,5 +1,3 @@
-local ESX = exports['es_extended']:getSharedObject()
-
 local DEFAULT_CHANNELS_TABLE = 'sy_smartphone_message_channels'
 local DEFAULT_MEMBERS_TABLE = 'sy_smartphone_message_members'
 local DEFAULT_MESSAGES_TABLE = 'sy_smartphone_messages'
@@ -7,10 +5,6 @@ local DEFAULT_MESSAGES_TABLE = 'sy_smartphone_messages'
 local CHANNELS_TABLE = DEFAULT_CHANNELS_TABLE
 local MEMBERS_TABLE = DEFAULT_MEMBERS_TABLE
 local MESSAGES_TABLE = DEFAULT_MESSAGES_TABLE
-
-local invalidPhoneColumns = {}
-local disableDbPhoneLookup = false
-local phoneCache = {}
 
 local ALLOWED_CHANNEL_TYPES = {
     private = true,
@@ -162,141 +156,11 @@ local function normalizeTimestamp(value)
 end
 
 local function getPlayerIdentifier(src)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if xPlayer then
-        if type(xPlayer.identifier) == 'string' and xPlayer.identifier ~= '' then
-            return xPlayer.identifier
-        end
-
-        if type(xPlayer.getIdentifier) == 'function' then
-            local ok, identifier = pcall(xPlayer.getIdentifier, xPlayer)
-            if ok and type(identifier) == 'string' and identifier ~= '' then
-                return identifier
-            end
-        end
-    end
-
-    for _, identifier in ipairs(GetPlayerIdentifiers(src)) do
-        if identifier:find('license:', 1, true) == 1 then
-            return identifier
-        end
-    end
-
-    return nil
-end
-
-local function getPhoneColumnCandidates()
-    local seen = {}
-    local columns = {}
-
-    local function addCandidate(column)
-        local clean = toCleanString(column)
-        if not clean or seen[clean] then
-            return
-        end
-
-        seen[clean] = true
-        columns[#columns + 1] = clean
-    end
-
-    addCandidate(Config.PhoneNumberColumn)
-    addCandidate(Config.PhoneColumn)
-    addCandidate('phone_number')
-    addCandidate('phone')
-
-    return columns
-end
-
-local function readPhoneFromDatabase(identifier)
-    if disableDbPhoneLookup then
-        return nil
-    end
-
-    for _, column in ipairs(getPhoneColumnCandidates()) do
-        if not invalidPhoneColumns[column] then
-            local sql = ('SELECT `%s` AS `phone` FROM `users` WHERE `identifier` = ? LIMIT 1'):format(column)
-            local ok, rowOrErr = pcall(function()
-                return MySQL.single.await(sql, { identifier })
-            end)
-
-            if not ok then
-                invalidPhoneColumns[column] = true
-                local errorText = tostring(rowOrErr)
-                if errorText:find('Table', 1, true) and errorText:find('users', 1, true) then
-                    disableDbPhoneLookup = true
-                    break
-                end
-            else
-                local row = rowOrErr
-                local phone = toCleanString(row and row.phone or nil)
-                if phone then
-                    return phone
-                end
-            end
-        end
-    end
-
-    return nil
-end
-
-local function readPhoneFromPlayer(src, xPlayer)
-    if not xPlayer then
-        return nil
-    end
-
-    local directCandidates = {
-        xPlayer.phone,
-        xPlayer.phoneNumber,
-        xPlayer.phone_number
-    }
-
-    for i = 1, #directCandidates do
-        local phone = toCleanString(directCandidates[i])
-        if phone then
-            return phone
-        end
-    end
-
-    if type(xPlayer.get) == 'function' then
-        local keys = { 'phone_number', 'phone', 'phoneNumber' }
-        for i = 1, #keys do
-            local ok, value = pcall(xPlayer.get, xPlayer, keys[i])
-            if ok then
-                local phone = toCleanString(value)
-                if phone then
-                    return phone
-                end
-            end
-        end
-    end
-
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then
-        return nil
-    end
-
-    return readPhoneFromDatabase(identifier)
+    return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
 end
 
 local function getPhoneBySource(src)
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then
-        return nil
-    end
-
-    local cached = phoneCache[identifier]
-    if cached then
-        return cached
-    end
-
-    local xPlayer = ESX.GetPlayerFromId(src)
-    local phone = readPhoneFromPlayer(src, xPlayer)
-    if phone then
-        phoneCache[identifier] = phone
-        return phone
-    end
-
-    return nil
+    return SySmartPhone and SySmartPhone.GetPhoneBySource(src) or tostring(src)
 end
 
 local function getSourceByPhoneNumber(phoneNumber)

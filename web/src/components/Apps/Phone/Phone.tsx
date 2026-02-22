@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { Alert, Stack, Text } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { fetchNui } from '../../../utils/fetchNui';
@@ -111,6 +112,7 @@ function normalizeContacts(value: unknown): PhoneContact[] {
 }
 
 export default function Phone() {
+  const { t } = useLocales();
   const [recentCalls, setRecentCalls] = useState<RecentCall[]>([]);
   const [contacts, setContacts] = useState<PhoneContact[]>([]);
   const [dialNumber, setDialNumber] = useState('');
@@ -190,17 +192,17 @@ export default function Phone() {
     ).catch(() => ({ CanCall: false, IsOnline: false, InCall: false }));
 
     if (status.InCall) {
-      setErrorMessage('You are already in a call.');
+      setErrorMessage(t('phone.alreadyInCall'));
       return;
     }
 
     if (!status.IsOnline) {
-      setErrorMessage('That number is offline.');
+      setErrorMessage(t('phone.numberOffline'));
       return;
     }
 
     if (!status.CanCall) {
-      setErrorMessage('Unable to start this call.');
+      setErrorMessage(t('phone.unableToCall'));
       return;
     }
   }, []);
@@ -230,7 +232,7 @@ export default function Phone() {
   const createContact = useCallback(async (name: string, rawNumber: string) => {
     const number = digitsOnly(rawNumber);
     if (!number) {
-      setErrorMessage('Enter a phone number first.');
+      setErrorMessage(t('errors.enterPhoneFirst'));
       return false;
     }
 
@@ -253,12 +255,12 @@ export default function Phone() {
     ).catch(
       (): AddContactResponse => ({
         ok: false,
-        error: 'Failed to save contact.',
+        error: t('errors.failedSaveContact'),
       })
     );
 
     if (response.ok !== true) {
-      setErrorMessage(response.error ?? 'Failed to save contact.');
+      setErrorMessage(response.error ?? t('errors.failedSaveContact'));
       return false;
     }
 
@@ -299,13 +301,13 @@ export default function Phone() {
   const updateContact = useCallback(async (payload: UpdateContactPayload) => {
     const currentNumber = digitsOnly(payload.currentNumber);
     if (!currentNumber) {
-      setErrorMessage('Invalid contact number.');
+      setErrorMessage(t('errors.invalidContactNumber'));
       return false;
     }
 
     const nextNumber = payload.number ? digitsOnly(payload.number) : undefined;
     if (payload.number && !nextNumber) {
-      setErrorMessage('Invalid phone number.');
+      setErrorMessage(t('errors.invalidPhoneNumber'));
       return false;
     }
 
@@ -328,12 +330,12 @@ export default function Phone() {
     ).catch(
       (): AddContactResponse => ({
         ok: false,
-        error: 'Failed to update contact.',
+        error: t('errors.failedUpdateContact'),
       })
     );
 
     if (response.ok !== true) {
-      setErrorMessage(response.error ?? 'Failed to update contact.');
+      setErrorMessage(response.error ?? t('errors.failedUpdateContact'));
       return false;
     }
 
@@ -373,7 +375,7 @@ export default function Phone() {
   const deleteContact = useCallback(async (payload: DeleteContactPayload) => {
     const number = digitsOnly(payload.number);
     if (!number) {
-      setErrorMessage('Invalid contact number.');
+      setErrorMessage(t('errors.invalidContactNumber'));
       return false;
     }
 
@@ -390,12 +392,12 @@ export default function Phone() {
     ).catch(
       (): AddContactResponse => ({
         ok: false,
-        error: 'Failed to delete contact.',
+        error: t('errors.failedDeleteContact'),
       })
     );
 
     if (response.ok !== true) {
-      setErrorMessage(response.error ?? 'Failed to delete contact.');
+      setErrorMessage(response.error ?? t('errors.failedDeleteContact'));
       return false;
     }
 
@@ -440,12 +442,12 @@ export default function Phone() {
   const tabs = useMemo(() => {
     const tabItems = [
       {
-        label: 'Recent',
+        label: t('phone.recent'),
         icon: 'solar:clock-circle-broken',
         panel: <PhoneRecent recentCalls={recentCalls} onCallRecent={callFromRecent} />,
       },
       {
-        label: 'Contacts',
+        label: t('phone.contacts'),
         icon: 'solar:user-bold',
         panel: (
           <PhoneContacts
@@ -458,7 +460,7 @@ export default function Phone() {
         ),
       },
       {
-        label: 'KeyPad',
+        label: t('phone.keypad'),
         icon: 'eva:keypad-fill',
         panel: (
           <PhoneKeyPad
@@ -479,7 +481,7 @@ export default function Phone() {
 
     if (showDebugTab) {
       tabItems.push({
-        label: 'Debug',
+        label: t('phone.debug'),
         icon: 'solar:bug-bold',
         panel: <PhoneDebug />,
       });
@@ -501,6 +503,7 @@ export default function Phone() {
     quickDialContacts,
     recentCalls,
     showDebugTab,
+    t,
     updateContact,
   ]);
 

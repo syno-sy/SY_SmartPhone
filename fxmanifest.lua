@@ -17,12 +17,32 @@ shared_scripts {
 }
 
 client_scripts {
-  "client/**/*"
+  'modules/Frameworks/esx/client.lua',
+  'modules/Frameworks/qbcore/client.lua',
+  'modules/Frameworks/qbox/client.lua',
+  'client/functions.lua',
+  'client/client.lua',
+  'client/init.lua',
+  'client/gameTime.lua',
+  'client/animation.lua',
+  'client/ui/ui.lua',
+  'client/apps/camera.lua',
+  'client/apps/message.lua',
+  'client/apps/phone.lua',
+  'client/apps/photos.lua',
 }
 
 server_scripts {
   '@oxmysql/lib/MySQL.lua',
-  "server/**/*"
+  'modules/Frameworks/esx/server.lua',
+  'modules/Frameworks/qbcore/server.lua',
+  'modules/Frameworks/qbox/server.lua',
+  'server/functions.lua',
+  'server/server.lua',
+  'server/apps/camera.lua',
+  'server/apps/message.lua',
+  'server/apps/phone.lua',
+  'server/apps/photos.lua',
 }
 
 files {

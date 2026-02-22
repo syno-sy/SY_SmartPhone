@@ -9,6 +9,17 @@ interface VisibilityProviderValue {
   setVisible: (visible: boolean) => void;
   visible: boolean;
   displayVisible: boolean;
+  /** Phone container is visible (full or peek) */
+  phoneVisible: boolean;
+  isPeekMode: boolean;
+  /** True when peek is animating out (keeps peek dimensions during hide) */
+  peekExiting: boolean;
+  /** Dev only: trigger peek for durationMs (or default 5000) */
+  triggerPeek: (durationMs?: number) => void;
+  /** Dev only: dismiss peek */
+  clearPeek: () => void;
+  /** Styles for the phone content wrapper (visibility, pointerEvents) */
+  contentStyle: React.CSSProperties;
 }
 
 export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -16,9 +27,11 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [peekVisible, setPeekVisible] = useState(false);
   const [shouldShow, setShouldShow] = useState(false);
   const peekTimerRef = useRef<number | null>(null);
+  const peekExitTimerRef = useRef<number | null>(null);
   const hideDelayMs = 280;
   const defaultPeekMs = 5000;
-  const defaultCallPeekMs = 3000;
+  const peekExitMs = 220;
+  const [peekExiting, setPeekExiting] = useState(false);
 
   const clearPeekTimer = useCallback(() => {
     if (peekTimerRef.current !== null) {
@@ -26,6 +39,24 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       peekTimerRef.current = null;
     }
   }, []);
+
+  const schedulePeekHide = useCallback(() => {
+    if (peekExitTimerRef.current !== null) {
+      window.clearTimeout(peekExitTimerRef.current);
+    }
+    setPeekExiting(true);
+    peekExitTimerRef.current = window.setTimeout(() => {
+      setPeekVisible(false);
+      setPeekExiting(false);
+      peekExitTimerRef.current = null;
+    }, peekExitMs);
+  }, []);
+
+  const clearPeek = useCallback(() => {
+    clearPeekTimer();
+    if (!peekVisible) return;
+    schedulePeekHide();
+  }, [clearPeekTimer, peekVisible, schedulePeekHide]);
 
   const triggerPeek = useCallback(
     (durationMs?: number) => {
@@ -40,11 +71,11 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setPeekVisible(true);
       clearPeekTimer();
       peekTimerRef.current = window.setTimeout(() => {
-        setPeekVisible(false);
         peekTimerRef.current = null;
+        schedulePeekHide();
       }, safeDuration);
     },
-    [clearPeekTimer, visible]
+    [clearPeekTimer, visible, schedulePeekHide]
   );
 
   useNuiEvent<boolean>('setVisible', (value) => setVisible(Boolean(value)));
@@ -72,11 +103,11 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     if (payload.Canceled === true) {
       clearPeekTimer();
-      setPeekVisible(false);
+      schedulePeekHide();
       return;
     }
-
-    triggerPeek(defaultCallPeekMs);
+    setPeekVisible(true);
+    clearPeekTimer();
   });
 
   useEffect(() => {
@@ -112,10 +143,21 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     return () => {
       clearPeekTimer();
+      if (peekExitTimerRef.current !== null) {
+        window.clearTimeout(peekExitTimerRef.current);
+      }
     };
   }, [clearPeekTimer]);
 
   const displayVisible = visible || peekVisible;
+  const phoneVisible = displayVisible;
+  const isPeekMode = peekVisible && !visible;
+
+  const contentStyle: React.CSSProperties = {
+    visibility: shouldShow ? 'visible' : 'hidden',
+    height: '100%',
+    pointerEvents: visible ? 'auto' : 'none',
+  };
 
   return (
     <VisibilityCtx.Provider
@@ -123,17 +165,15 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         visible,
         setVisible,
         displayVisible,
+        phoneVisible,
+        isPeekMode,
+        peekExiting,
+        triggerPeek,
+        clearPeek,
+        contentStyle,
       }}
     >
-      <div
-        style={{
-          visibility: shouldShow ? 'visible' : 'hidden',
-          height: '100%',
-          pointerEvents: visible ? 'auto' : 'none',
-        }}
-      >
-        {children}
-      </div>
+      {children}
     </VisibilityCtx.Provider>
   );
 };

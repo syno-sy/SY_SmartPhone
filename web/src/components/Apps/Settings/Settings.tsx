@@ -7,6 +7,7 @@ import classes from './Settings.module.css';
 import About from './modules/About/About';
 import Account from './modules/Account/Account';
 import Display from './modules/Display/Display';
+import IslandZoo from './modules/IslandZoo/IslandZoo';
 import LockScreen from './modules/LockScreen/LockScreen';
 import Wallpaper from './modules/Wallpaper/Wallpaper';
 
@@ -22,6 +23,7 @@ const SETTINGS_PAGES: Record<SettingsRouteName, (props: PageProps) => ReactNode>
     <HomeSettings
       onOpenDisplay={() => push('display')}
       onOpenLockScreen={() => push('lockScreen')}
+      onOpenIslandZoo={() => push('islandZoo')}
       onOpenAbout={() => push('about')}
       onOpenWallpaper={() => push('wallpaper')}
       onOpenAccount={() => push('account')}
@@ -29,7 +31,7 @@ const SETTINGS_PAGES: Record<SettingsRouteName, (props: PageProps) => ReactNode>
   ),
 
   display: ({ back }) => <Display onBack={back} />,
-
+  islandZoo: ({ back }) => <IslandZoo onBack={back} />,
   lockScreen: ({ back }) => <LockScreen onBack={back} />,
 
   wallpaper: ({ back }) => <Wallpaper onBack={back} />,

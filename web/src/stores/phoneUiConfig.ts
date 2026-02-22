@@ -12,6 +12,11 @@ export type PhoneAccount = {
 export type PhoneUiConfig = {
   wallpaperSrc: string;
   brightness: number;
+  phoneScale: number;
+  phoneLang: string;
+  timeDisplay: 'local' | 'game';
+  islandZoo: boolean;
+  islandZooAnimal: string;
   darkMode: boolean;
   homePassword: string;
   setupFinished: boolean;
@@ -29,21 +34,29 @@ export type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount'>> & 
   phoneAccount?: Partial<PhoneAccount>;
 };
 
+const MIN_SCALE = 0.8;
+const MAX_SCALE = 1.1;
+
 export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   wallpaperSrc: './img/backgrounds/b7.png',
   brightness: 100,
+  phoneScale: 1.0,
+  phoneLang: 'en',
+  timeDisplay: 'local',
+  islandZoo: true,
+  islandZooAnimal: 'cat',
   darkMode: true,
   homePassword: '',
-  setupFinished: false,
-  setupHasCredentials: false,
+  setupFinished: true,
+  setupHasCredentials: true,
   setupEmail: '',
-  phonePosition: { x: 326.29156494140625, y: 143 },
+  phonePosition: { x: 1, y: 1 },
   homeLayout: null,
   phoneAccount: {
     avatar: './img/app_details/default.png',
-    name: 'SY User',
-    number: '',
-    mail: '',
+    name: 'Player',
+    number: '1234567890',
+    mail: 'player@example.com',
   },
 };
 
@@ -84,8 +97,8 @@ function normalizePhonePosition(
   const x = Number(record.x);
   const y = Number(record.y);
   return {
-    x: Number.isFinite(x) ? x : fallback.x,
-    y: Number.isFinite(y) ? y : fallback.y,
+    x: Number.isFinite(x) ? clamp(x, 0, 1) : fallback.x,
+    y: Number.isFinite(y) ? clamp(y, 0, 1) : fallback.y,
   };
 }
 
@@ -93,6 +106,26 @@ function normalizeBrightness(value: unknown, fallback: number) {
   const num = Number(value);
   if (!Number.isFinite(num)) return fallback;
   return clamp(Math.round(num), MIN_BRIGHTNESS, MAX_BRIGHTNESS);
+}
+
+function normalizePhoneScale(value: unknown, fallback: number) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return clamp(Math.round(num * 100) / 100, MIN_SCALE, MAX_SCALE);
+}
+
+function normalizePhoneLang(value: unknown, fallback: string) {
+  return typeof value === 'string' && value.length > 0 ? value : fallback;
+}
+
+function normalizeTimeDisplay(value: unknown, fallback: 'local' | 'game'): 'local' | 'game' {
+  if (value === 'local' || value === 'game') return value;
+  return fallback;
+}
+
+function normalizeIslandZooAnimal(value: unknown, fallback: string): string {
+  if (typeof value !== 'string' || value.trim() === '') return fallback;
+  return value.trim().slice(0, 32);
 }
 
 function normalizeWallpaper(value: unknown, fallback: string) {
@@ -162,6 +195,11 @@ function normalizeConfig(
   return {
     wallpaperSrc: normalizeWallpaper(record.wallpaperSrc, base.wallpaperSrc),
     brightness: normalizeBrightness(record.brightness, base.brightness),
+    phoneScale: normalizePhoneScale(record.phoneScale, base.phoneScale),
+    phoneLang: normalizePhoneLang(record.phoneLang, base.phoneLang),
+    timeDisplay: normalizeTimeDisplay(record.timeDisplay, base.timeDisplay),
+    islandZoo: normalizeBoolean(record.islandZoo, base.islandZoo),
+    islandZooAnimal: normalizeIslandZooAnimal(record.islandZooAnimal, base.islandZooAnimal),
     darkMode: normalizeDarkMode(record.darkMode, base.darkMode),
     homePassword: normalizeHomePassword(record.homePassword, base.homePassword),
     setupFinished: normalizeBoolean(record.setupFinished, base.setupFinished),
@@ -212,6 +250,26 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
       patch.brightness !== undefined
         ? normalizeBrightness(patch.brightness, phoneUiConfig.brightness)
         : phoneUiConfig.brightness,
+    phoneScale:
+      patch.phoneScale !== undefined
+        ? normalizePhoneScale(patch.phoneScale, phoneUiConfig.phoneScale)
+        : phoneUiConfig.phoneScale,
+    phoneLang:
+      patch.phoneLang !== undefined
+        ? normalizePhoneLang(patch.phoneLang, phoneUiConfig.phoneLang)
+        : phoneUiConfig.phoneLang,
+    timeDisplay:
+      patch.timeDisplay !== undefined
+        ? normalizeTimeDisplay(patch.timeDisplay, phoneUiConfig.timeDisplay)
+        : phoneUiConfig.timeDisplay,
+    islandZoo:
+      patch.islandZoo !== undefined
+        ? normalizeBoolean(patch.islandZoo, phoneUiConfig.islandZoo)
+        : phoneUiConfig.islandZoo,
+    islandZooAnimal:
+      patch.islandZooAnimal !== undefined
+        ? normalizeIslandZooAnimal(patch.islandZooAnimal, phoneUiConfig.islandZooAnimal)
+        : phoneUiConfig.islandZooAnimal,
     wallpaperSrc:
       patch.wallpaperSrc !== undefined
         ? normalizeWallpaper(patch.wallpaperSrc, phoneUiConfig.wallpaperSrc)

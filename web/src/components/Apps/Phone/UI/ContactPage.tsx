@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocales } from '../../../../providers/LocaleProvider';
 import { Icon } from '@iconify/react';
 import { ActionIcon, Avatar, Button, Group, Stack, Switch, Text } from '@mantine/core';
 import type { PhoneContact } from '../phone.types';
@@ -22,6 +23,7 @@ function ContactPage({
   onEdit,
   onDelete,
 }: ContactPageProps) {
+  const { t } = useLocales();
   const [anonymous, setAnonymous] = useState(false);
 
   return (
@@ -31,7 +33,7 @@ function ContactPage({
           <Icon icon="solar:alt-arrow-left-linear" width={18} height={18} />
         </ActionIcon>
         <Text ta={'center'} fw={600} size="sm">
-          Contact
+          {t('contacts.contact')}
         </Text>
         <div></div>
       </Group>
@@ -49,7 +51,7 @@ function ContactPage({
         </Text>
         {contact.blocked ? (
           <Text size="xs" c="red">
-            Blocked
+            {t('contacts.blocked')}
           </Text>
         ) : null}
       </Stack>
@@ -57,7 +59,7 @@ function ContactPage({
       <Switch
         checked={anonymous}
         onChange={(event) => setAnonymous(event.currentTarget.checked)}
-        label="Call as anonymous"
+        label={t('contacts.callAnonymous')}
       />
 
       <Group grow>
@@ -68,7 +70,7 @@ function ContactPage({
           }}
           disabled={contact.blocked === true}
         >
-          Call
+          {t('contacts.call')}
         </Button>
       </Group>
 
@@ -79,7 +81,7 @@ function ContactPage({
           leftSection={<Icon icon="solar:star-bold" width={16} height={16} />}
           onClick={onToggleFavorite}
         >
-          {contact.favorite ? 'Unfavourite' : 'Favourite'}
+          {contact.favorite ? t('contacts.unfavourite') : t('contacts.favourite')}
         </Button>
         <Button
           variant={contact.blocked ? 'filled' : 'default'}
@@ -87,7 +89,7 @@ function ContactPage({
           leftSection={<Icon icon="solar:slash-circle-bold" width={16} height={16} />}
           onClick={onToggleBlocked}
         >
-          {contact.blocked ? 'Unblock' : 'Block'}
+          {contact.blocked ? t('contacts.unblock') : t('contacts.block')}
         </Button>
       </Group>
 
@@ -97,7 +99,7 @@ function ContactPage({
           leftSection={<Icon icon="solar:pen-2-bold" width={16} height={16} />}
           onClick={onEdit}
         >
-          Edit
+          {t('contacts.edit')}
         </Button>
         <Button
           color="red"
@@ -105,7 +107,7 @@ function ContactPage({
           leftSection={<Icon icon="solar:trash-bin-trash-bold" width={16} height={16} />}
           onClick={onDelete}
         >
-          Delete
+          {t('common.delete')}
         </Button>
       </Group>
     </Stack>

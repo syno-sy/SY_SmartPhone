@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Flex, Group, Text } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
+import { usePhoneTime } from '../../../hooks/usePhoneTime';
 import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
 import { debugData } from '../../../utils/debugData';
 import classes from './PhoneHeader.module.css';
@@ -62,6 +63,7 @@ export default function PhoneHeader({
   const statusBarStyle = useStatusBarStyle();
   const [batteryPercentage, setBatteryPercentage] = useState(100);
   const [batteryCharging, setBatteryCharging] = useState(false);
+  const { timeLabel } = usePhoneTime();
   useNuiEvent<number>('batteryUpdate', (p) => setBatteryPercentage(clamp(Number(p) || 0, 0, 100)));
   useNuiEvent<number>('batteryCharging', (c) => setBatteryCharging(!!c));
   return (
@@ -70,7 +72,7 @@ export default function PhoneHeader({
     >
       <Group justify="space-between" px={20} h="100%" style={{ height: '40px', width: '100%' }}>
         <Text className={classes.headerText} size={'15px'} ml={25} fw={700}>
-          3:16
+          {timeLabel}
         </Text>
 
         {isHomeEditMode ? (

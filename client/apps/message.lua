@@ -1,27 +1,9 @@
 local function toCleanString(value)
-    if value == nil then
-        return nil
-    end
-
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    if text == '' then
-        return nil
-    end
-
-    return text
+    return ToCleanString(value)
 end
 
 local function toOptionalString(value, maxLen)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-
-    return text
+    return ToOptionalString(value, maxLen)
 end
 
 local function normalizeLimit(value, minValue, maxValue, fallback)

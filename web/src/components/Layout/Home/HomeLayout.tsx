@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/core';
 import { snapCenterToCursor } from '@dnd-kit/modifiers';
 import { Box } from '@mantine/core';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
 import { APP_LIST } from '../../Apps/registry';
 import { Dock } from './components/Dock';
@@ -50,28 +51,35 @@ type OpenAppIntentDetail = {
 
 const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
 
-const REGISTRY: RegistryItem[] = [
-  {
-    id: 'widget:weather',
-    title: 'Weather',
-    kind: 'widget',
-    icon: (
-      <img
-        src="./img/app_details/widget1.png"
-        alt="Weather"
-        style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-      />
-    ),
-    defaultSize: { w: 4, h: 2 },
-  },
-  ...APP_LIST.map((app) => ({
-    id: app.id,
-    title: app.name,
-    icon: <img src={app.icon} alt={app.name} style={{ width: 46, height: 46, borderRadius: 12 }} />,
-    kind: 'app' as const,
-    defaultSize: { w: 1 as const, h: 1 as const },
-  })),
-];
+function buildRegistry(t: (key: string) => string): RegistryItem[] {
+  return [
+    {
+      id: 'widget:weather',
+      title: t('settings.weather'),
+      kind: 'widget',
+      icon: (
+        <img
+          src="./img/app_details/widget1.png"
+          alt={t('settings.weather')}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+        />
+      ),
+      defaultSize: { w: 4, h: 2 },
+    },
+    ...APP_LIST.map((app) => {
+      const name = t('apps.' + app.id);
+      return {
+        id: app.id,
+        title: name,
+        icon: (
+          <img src={app.icon} alt={name} style={{ width: 46, height: 46, borderRadius: 12 }} />
+        ),
+        kind: 'app' as const,
+        defaultSize: { w: 1 as const, h: 1 as const },
+      };
+    }),
+  ];
+}
 
 function withDefaultDockApps(state: HomeLayoutState): HomeLayoutState {
   const hasDockApps = state.placements.some((p) => p.container === 'dock');
@@ -116,6 +124,10 @@ export default function HomeLayout({
   forcedOpenAppId?: string | null;
   onForcedOpenHandled?: (opened: boolean) => void;
 }) {
+  const { t } = useLocales();
+  const REGISTRY = useMemo(() => buildRegistry(t), [t]);
+  const registryMap = useMemo(() => new Map(REGISTRY.map((r) => [r.id, r])), [REGISTRY]);
+
   const sensors = useSensors(
     useSensor(TouchSensor, {
       activationConstraint: isEditMode
@@ -129,7 +141,6 @@ export default function HomeLayout({
     })
   );
 
-  const registryMap = useMemo(() => new Map(REGISTRY.map((r) => [r.id, r])), []);
   const appMap = useMemo(() => new Map(APP_LIST.map((app) => [app.id, app])), []);
 
   const [state, setState] = useState(defaultState);
@@ -160,7 +171,7 @@ export default function HomeLayout({
       setState(normalized);
       setPage(0);
     })();
-  }, []);
+  }, [REGISTRY]);
 
   useEffect(() => {
     saveLayoutDebounced(state);

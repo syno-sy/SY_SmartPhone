@@ -165,8 +165,8 @@ function islandNotification()
     SendNUIMessage({
         action = 'islandNotification',
         data = {
-            title = 'Call',
-            message = 'Incoming call',
+            title = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Call',
+            message = Locale and type(Locale.t) == 'function' and Locale.t('phone.incomingCall') or 'Incoming call',
             iconUrl = './img/app_details/default.png'
         }
     })
@@ -174,7 +174,7 @@ end
 
 function phoneNotification(title, message, app)
     local notificationId = generateNotificationId('notif')
-    local safeTitle = type(title) == 'string' and title or 'Notification'
+    local safeTitle = type(title) == 'string' and title or (Locale and type(Locale.t) == 'function' and Locale.t('common.notification') or 'Notification')
     local safeMessage = type(message) == 'string' and message or ''
     local safeApp = type(app) == 'string' and app or nil
 

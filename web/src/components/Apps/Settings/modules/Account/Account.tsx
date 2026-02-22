@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocales } from '../../../../../providers/LocaleProvider';
 import {
   Avatar,
   Box,
@@ -28,6 +29,7 @@ function normalizeAccountForm(account: PhoneAccount): PhoneAccount {
 }
 
 function Account({ onBack }: { onBack: () => void }) {
+  const { t } = useLocales();
   const { colorScheme } = useMantineColorScheme();
   const { phoneAccount } = usePhoneUiConfigStore();
   const [form, setForm] = useState<PhoneAccount>(phoneAccount);
@@ -69,33 +71,33 @@ function Account({ onBack }: { onBack: () => void }) {
 
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsModuleHeader title="Account" onBack={onBack} />
+      <SettingsModuleHeader title={t('settings.account')} onBack={onBack} />
 
-      <SettingsModulePaper title="Profile">
+      <SettingsModulePaper title={t('settings.profile')}>
         <Stack w="100%" gap="xs">
           <Group justify="center" mt={2} mb={6}>
             <Avatar src={nextPhoneAccount.avatar} size="xl" />
           </Group>
           <TextInput
-            label="Avatar URL"
+            label={t('contacts.avatarUrl')}
             placeholder="https://example.com/avatar.png"
             value={form.avatar}
             onChange={(event) => updateField('avatar', event.currentTarget.value)}
           />
           <TextInput
-            label="Name"
-            placeholder="Your display name"
+            label={t('setup.name')}
+            placeholder={t('contacts.yourDisplayName')}
             value={form.name}
             onChange={(event) => updateField('name', event.currentTarget.value)}
           />
           <TextInput
-            label="Phone Number"
+            label={t('contacts.phoneNumber')}
             placeholder="5551234"
             value={form.number}
             onChange={(event) => updateField('number', event.currentTarget.value)}
           />
           <TextInput
-            label="Email"
+            label={t('setup.email')}
             placeholder="name@syphone.in"
             value={form.mail}
             onChange={(event) => updateField('mail', event.currentTarget.value)}
@@ -105,15 +107,15 @@ function Account({ onBack }: { onBack: () => void }) {
 
       <Group mt="sm" grow>
         <Button onClick={saveAccount} disabled={!hasChanges}>
-          Save
+          {t('common.save')}
         </Button>
         <Button variant="light" onClick={resetForm} disabled={!hasChanges}>
-          Reset
+          {t('settings.reset')}
         </Button>
       </Group>
 
       <Text size="xs" c="dimmed" mt="xs">
-        Account info is stored in your phone profile configuration.
+        {t('settings.accountInfoStored')}
       </Text>
     </Box>
   );

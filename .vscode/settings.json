@@ -2,6 +2,7 @@
   "cSpell.words": [
     "handleclose",
     "ianvs",
+    "lib",
     "Roboto"
   ],
   "sqltools.connections": [
@@ -20,5 +21,11 @@
       "username": "root",
       "askForPassword": true
     }
+  ],
+  "Lua.diagnostics.globals": [
+    "lib"
+  ],
+  "Lua.diagnostics.disable": [
+    "undefined-global"
   ]
 }

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { useLocales } from '../providers/LocaleProvider';
 import classes from './PhoneModalProvider.module.css';
 
 export type PhoneTextModalOptions = {
@@ -70,15 +71,6 @@ const PhoneModalContext = createContext<PhoneModalContextValue | null>(null);
 
 const SINGLE_TEXT_FIELD_KEY = 'value';
 
-const DEFAULT_MODAL_OPTIONS = {
-  title: 'Permission Request',
-  description: 'Type your request to continue.',
-  placeholder: 'Enter text',
-  confirmLabel: 'Confirm',
-  cancelLabel: 'Cancel',
-  closeOnOverlayClick: true,
-};
-
 function normalizeFields(fields: PhoneModalField[]) {
   const seenKeys = new Set<string>();
   const normalizedFields: ResolvedModalField[] = [];
@@ -116,6 +108,7 @@ export function PhoneModalProvider({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useLocales();
   const [modalState, setModalState] = useState<PhoneModalState | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const resolverRef = useRef<((value: unknown) => void) | null>(null);
@@ -141,15 +134,15 @@ export function PhoneModalProvider({
     const allowEmpty = options.allowEmpty ?? false;
     const mergedState: PhoneModalState = {
       mode: 'text',
-      title: options.title ?? DEFAULT_MODAL_OPTIONS.title,
-      description: options.description ?? DEFAULT_MODAL_OPTIONS.description,
-      confirmLabel: options.confirmLabel ?? DEFAULT_MODAL_OPTIONS.confirmLabel,
-      cancelLabel: options.cancelLabel ?? DEFAULT_MODAL_OPTIONS.cancelLabel,
-      closeOnOverlayClick: options.closeOnOverlayClick ?? DEFAULT_MODAL_OPTIONS.closeOnOverlayClick,
+      title: options.title ?? t('modal.permissionRequest'),
+      description: options.description ?? t('modal.typeRequestToContinue'),
+      confirmLabel: options.confirmLabel ?? t('common.confirm'),
+      cancelLabel: options.cancelLabel ?? t('common.cancel'),
+      closeOnOverlayClick: options.closeOnOverlayClick ?? true,
       fields: [
         {
           key: SINGLE_TEXT_FIELD_KEY,
-          placeholder: options.placeholder ?? DEFAULT_MODAL_OPTIONS.placeholder,
+          placeholder: options.placeholder ?? t('modal.enterText'),
           required: !allowEmpty,
           type: 'text',
         },
@@ -164,7 +157,7 @@ export function PhoneModalProvider({
     return new Promise<string | null>((resolve) => {
       resolverRef.current = resolve as (value: unknown) => void;
     });
-  }, []);
+  }, [t]);
 
   const openFormModal = useCallback((options: PhoneFormModalOptions) => {
     if (resolverRef.current) {
@@ -175,7 +168,7 @@ export function PhoneModalProvider({
     const normalized = normalizeFields(options.fields);
     const fallbackField: ResolvedModalField = {
       key: SINGLE_TEXT_FIELD_KEY,
-      placeholder: DEFAULT_MODAL_OPTIONS.placeholder,
+      placeholder: t('modal.enterText'),
       required: false,
       type: 'text',
     };
@@ -188,11 +181,11 @@ export function PhoneModalProvider({
 
     setModalState({
       mode: 'form',
-      title: options.title ?? DEFAULT_MODAL_OPTIONS.title,
-      description: options.description ?? DEFAULT_MODAL_OPTIONS.description,
-      confirmLabel: options.confirmLabel ?? DEFAULT_MODAL_OPTIONS.confirmLabel,
-      cancelLabel: options.cancelLabel ?? DEFAULT_MODAL_OPTIONS.cancelLabel,
-      closeOnOverlayClick: options.closeOnOverlayClick ?? DEFAULT_MODAL_OPTIONS.closeOnOverlayClick,
+      title: options.title ?? t('modal.permissionRequest'),
+      description: options.description ?? t('modal.typeRequestToContinue'),
+      confirmLabel: options.confirmLabel ?? t('common.confirm'),
+      cancelLabel: options.cancelLabel ?? t('common.cancel'),
+      closeOnOverlayClick: options.closeOnOverlayClick ?? true,
       fields,
     });
     setFormValues(initialValues);
@@ -200,7 +193,7 @@ export function PhoneModalProvider({
     return new Promise<Record<string, string> | null>((resolve) => {
       resolverRef.current = resolve as (value: unknown) => void;
     });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     return () => {

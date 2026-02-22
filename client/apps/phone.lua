@@ -2,16 +2,7 @@ local DEFAULT_CALL_REPEATS = 10
 local DEFAULT_REPEAT_TIMEOUT = 2500
 
 local function toCleanString(value)
-    if value == nil then
-        return nil
-    end
-
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    if text == '' then
-        return nil
-    end
-
-    return text
+    return ToCleanString(value)
 end
 
 local function normalizeContactNumber(value)
@@ -292,15 +283,17 @@ local function safeAddToVoiceCall(callId)
 end
 
 local function sendCallEndedNotification()
+    local phoneTitle = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone'
+    local callEndedMsg = Locale and type(Locale.t) == 'function' and Locale.t('phone.callEnded') or 'The call has been ended'
     if type(phoneNotification) == 'function' then
-        phoneNotification('Phone', 'The call has been ended', 'phone')
+        phoneNotification(phoneTitle, callEndedMsg, 'phone')
     else
         SendNUIMessage({
             action = 'phoneNotification',
             data = {
                 visible = true,
-                title = 'Phone',
-                message = 'The call has been ended',
+                title = phoneTitle,
+                message = callEndedMsg,
                 appId = 'phone',
                 durationMs = 4000
             }
@@ -310,8 +303,8 @@ local function sendCallEndedNotification()
     SendNUIMessage({
         action = 'PhoneNotification',
         PhoneNotify = {
-            title = 'Phone',
-            text = 'The call has been ended',
+            title = phoneTitle,
+            text = callEndedMsg,
             icon = 'fas fa-phone',
             color = '#e84118',
         },
@@ -918,15 +911,17 @@ function AnswerCall(skipServerSync)
 
     resetCallData(phoneData)
 
+    local phoneTitle = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone'
+    local noIncomingMsg = Locale and type(Locale.t) == 'function' and Locale.t('phone.noIncomingCall') or "You don't have an incoming call..."
     if type(phoneNotification) == 'function' then
-        phoneNotification('Phone', "You don't have an incoming call...", 'phone')
+        phoneNotification(phoneTitle, noIncomingMsg, 'phone')
     else
         SendNUIMessage({
             action = 'phoneNotification',
             data = {
                 visible = true,
-                title = 'Phone',
-                message = "You don't have an incoming call...",
+                title = phoneTitle,
+                message = noIncomingMsg,
                 appId = 'phone',
                 durationMs = 3500
             }
@@ -936,8 +931,8 @@ function AnswerCall(skipServerSync)
     SendNUIMessage({
         action = 'PhoneNotification',
         PhoneNotify = {
-            title = 'Phone',
-            text = "You don't have an incoming call...",
+            title = phoneTitle,
+            text = noIncomingMsg,
             icon = 'fas fa-phone',
             color = '#e84118',
         },

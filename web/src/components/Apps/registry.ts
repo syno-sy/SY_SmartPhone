@@ -9,7 +9,7 @@ const AppStore = lazy(() => import('./AppStore/AppStore'));
 const Valet = lazy(() => import('./Valet/Valet'));
 const Banking = lazy(() => import('./Banking/Banking'));
 const Socials = lazy(() => import('./Socials/Socials'))
-
+const Photos = lazy(() => import('./Photos/Photos'))
 export type AppId = string;
 type AppComponent = LazyExoticComponent<ComponentType<any>>;
 
@@ -74,5 +74,11 @@ export const APP_LIST: AppMeta[] = [
     name: 'Socials',
     icon: './img/apps/socials.png',
     component: Socials, 
+  },
+  {
+    id:'photos',
+    name: 'Photos',
+    icon: './img/apps/gallery.png',
+    component: Photos,
   }
 ];

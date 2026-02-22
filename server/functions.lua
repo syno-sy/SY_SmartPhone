@@ -1,21 +1,44 @@
-local ESX = exports['es_extended']:getSharedObject()
 math.randomseed(GetGameTimer())
+local MIN_SCALE = 0.8
+local MAX_SCALE = 1.1
+
+local function getPlayerIdentifier(src)
+    if Framework and Framework.GetPlayerIdentifier then
+        return Framework.GetPlayerIdentifier(src)
+    end
+    for _, id in ipairs(GetPlayerIdentifiers(src)) do
+        if id:find('license:', 1, true) == 1 then return id end
+    end
+    return nil
+end
+
+local function getPlayerName(src, fallback)
+    if Framework and Framework.GetPlayerName then
+        return Framework.GetPlayerName(src, fallback)
+    end
+    return fallback or ('Player %s'):format(src)
+end
+
+local function getPhoneBySource(src)
+    if Framework and Framework.GetPhoneBySource then
+        return Framework.GetPhoneBySource(src)
+    end
+    return tostring(src)
+end
 local TABLE_NAME = 'sy_smartphone_data'
-local LEGACY_TABLE_NAME = 'sy_smartphone_config'
 local DEFAULT_NOTIFICATION_TABLE_NAME = 'sy_smartphone_notifications'
 local NOTIFICATION_TABLE_NAME = DEFAULT_NOTIFICATION_TABLE_NAME
 local PIN_LENGTH = 4
 
-local invalidPhoneColumns = {}
-local disableDbPhoneLookup = false
-local legacyTableChecked = false
-local legacyTableAvailable = false
-local ensurePhoneInUsers
-
 local BASE_DEFAULT_CONFIG = {
     wallpaperSrc = './img/backgrounds/b7.png',
     brightness = 100,
+    phoneScale = 1.0,
+    phoneLang = 'en',
+    timeDisplay = 'local',
     phonePosition = { x = 1, y = 1 },
+    islandZoo = true,
+    islandZooAnimal = 'cat',
     darkMode = Config.DarkMode == true,
     homePassword = type(Config.HomePassword) == 'string'
         and (Config.HomePassword:gsub('%D', '')):sub(1, PIN_LENGTH)
@@ -126,162 +149,48 @@ local function toBoolean(value, fallback)
     return fallback == true
 end
 
-local function getPlayerIdentifier(src)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if xPlayer then
-        if type(xPlayer.identifier) == 'string' and xPlayer.identifier ~= '' then
-            return xPlayer.identifier
-        end
 
-        if type(xPlayer.getIdentifier) == 'function' then
-            local ok, identifier = pcall(xPlayer.getIdentifier, xPlayer)
-            if ok and type(identifier) == 'string' and identifier ~= '' then
-                return identifier
-            end
-        end
+
+local function normalizePhoneScale(value, fallback)
+    local num = tonumber(value)
+    if not num or num ~= num then
+        return fallback or BASE_DEFAULT_CONFIG.phoneScale
     end
-
-    for _, identifier in ipairs(GetPlayerIdentifiers(src)) do
-        if identifier:find('license:', 1, true) == 1 then
-            return identifier
-        end
-    end
-
-    return nil
+    return clamp(math.floor(num * 100) / 100, MIN_SCALE, MAX_SCALE)
 end
 
-local function getPlayerName(src, fallback)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if xPlayer then
-        if type(xPlayer.getName) == 'function' then
-            local ok, name = pcall(xPlayer.getName, xPlayer)
-            if ok and type(name) == 'string' and name ~= '' then
-                return name
-            end
-        end
-
-        if type(xPlayer.name) == 'string' and xPlayer.name ~= '' then
-            return xPlayer.name
-        end
+local function normalizeTimeDisplay(value, fallback)
+    if value == 'local' or value == 'game' then
+        return value
     end
-
-    return fallback or ('Player %s'):format(src)
+    return fallback == 'game' and 'game' or 'local'
 end
 
-local function getPhoneColumnCandidates()
-    local seen = {}
-    local columns = {}
-
-    local function add(column)
-        local clean = toOptionalString(column)
-        if not clean or seen[clean] then
-            return
-        end
-
-        seen[clean] = true
-        columns[#columns + 1] = clean
+local function normalizePhoneLang(value, fallback)
+    local str = toOptionalString(value, 20)
+    if str then
+        return str
     end
-
-    add(Config.PhoneNumberColumn)
-    add(Config.PhoneColumn)
-    add('phone_number')
-    add('phone')
-
-    return columns
-end
-
-local function readPhoneFromDatabase(identifier)
-    if disableDbPhoneLookup then
-        return nil
-    end
-
-    for _, column in ipairs(getPhoneColumnCandidates()) do
-        if not invalidPhoneColumns[column] then
-            local sql = ('SELECT `%s` AS `phone` FROM `users` WHERE `identifier` = ? LIMIT 1'):format(column)
-            local ok, rowOrErr = pcall(function()
-                return MySQL.single.await(sql, { identifier })
-            end)
-
-            if not ok then
-                invalidPhoneColumns[column] = true
-                local errorText = tostring(rowOrErr)
-                if errorText:find('Table', 1, true) and errorText:find('users', 1, true) then
-                    disableDbPhoneLookup = true
-                    break
-                end
-            else
-                local row = rowOrErr
-                local phone = toOptionalString(row and row.phone or nil, 20)
-                if phone then
-                    return phone
-                end
-            end
-        end
-    end
-
-    return nil
-end
-
-local function readPhoneFromPlayer(src)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer then
-        return nil
-    end
-
-    local directCandidates = {
-        xPlayer.phone,
-        xPlayer.phoneNumber,
-        xPlayer.phone_number
-    }
-
-    for i = 1, #directCandidates do
-        local phone = toOptionalString(directCandidates[i], 20)
-        if phone then
-            return phone
-        end
-    end
-
-    if type(xPlayer.get) == 'function' then
-        local keys = { 'phone_number', 'phone', 'phoneNumber' }
-        for i = 1, #keys do
-            local ok, value = pcall(xPlayer.get, xPlayer, keys[i])
-            if ok then
-                local phone = toOptionalString(value, 20)
-                if phone then
-                    return phone
-                end
-            end
-        end
-    end
-
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then
-        return nil
-    end
-
-    local phone = readPhoneFromDatabase(identifier)
-    if phone then
-        return phone
-    end
-
-    -- if missing, generate + persist in users
-    return ensurePhoneInUsers(identifier)
-end
-
-local function getPhoneBySource(src)
-    return readPhoneFromPlayer(src)
+    return type(fallback) == 'string' and fallback ~= '' and fallback or BASE_DEFAULT_CONFIG.phoneLang
 end
 
 local function normalizePhonePosition(value, fallback)
     local fallbackPos = type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG.phonePosition
 
     if type(value) ~= 'table' then
-        return { x = fallbackPos.x, y = fallbackPos.y }
+        local fx = tonumber(fallbackPos.x)
+        local fy = tonumber(fallbackPos.y)
+        return {
+            x = clamp((fx ~= nil) and fx or 0, 0, 1),
+            y = clamp((fy ~= nil) and fy or 0, 0, 1)
+        }
     end
 
-    local x = tonumber(value.x) or fallbackPos.x
-    local y = tonumber(value.y) or fallbackPos.y
-    return { x = x, y = y }
+    local x = tonumber(value.x)
+    local y = tonumber(value.y)
+    local xVal = (x ~= nil) and x or fallbackPos.x
+    local yVal = (y ~= nil) and y or fallbackPos.y
+    return { x = clamp(xVal, 0, 1), y = clamp(yVal, 0, 1) }
 end
 
 local function normalizeDarkMode(value, fallback)
@@ -342,8 +251,13 @@ local function normalizeConfig(value, fallback)
     local base = deepCopy(type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG)
     if type(value) ~= 'table' then
         base.brightness = clamp(math.floor(tonumber(base.brightness) or 100), 10, 100)
+        base.phoneScale = normalizePhoneScale(base.phoneScale, BASE_DEFAULT_CONFIG.phoneScale)
+        base.phoneLang = normalizePhoneLang(base.phoneLang, BASE_DEFAULT_CONFIG.phoneLang)
+        base.timeDisplay = normalizeTimeDisplay(base.timeDisplay, BASE_DEFAULT_CONFIG.timeDisplay)
         base.phonePosition = normalizePhonePosition(base.phonePosition, BASE_DEFAULT_CONFIG.phonePosition)
         base.darkMode = normalizeDarkMode(base.darkMode, BASE_DEFAULT_CONFIG.darkMode)
+        base.islandZoo = toBoolean(base.islandZoo, true)
+        base.islandZooAnimal = toRequiredString(base.islandZooAnimal, 'cat', 32)
         base.homePassword = normalizeHomePassword(base.homePassword, BASE_DEFAULT_CONFIG.homePassword)
         base.homeLayout = type(base.homeLayout) == 'table' and base.homeLayout or nil
         base.phoneAccount = normalizePhoneAccount(base.phoneAccount, BASE_DEFAULT_CONFIG.phoneAccount)
@@ -364,8 +278,13 @@ local function normalizeConfig(value, fallback)
     end
 
     base.brightness = clamp(math.floor(tonumber(value.brightness) or base.brightness), 10, 100)
+    base.phoneScale = normalizePhoneScale(value.phoneScale, base.phoneScale)
+    base.phoneLang = normalizePhoneLang(value.phoneLang, base.phoneLang)
+    base.timeDisplay = normalizeTimeDisplay(value.timeDisplay, base.timeDisplay)
     base.phonePosition = normalizePhonePosition(value.phonePosition, base.phonePosition)
     base.darkMode = normalizeDarkMode(value.darkMode, base.darkMode)
+    base.islandZoo = toBoolean(value.islandZoo, base.islandZoo)
+    base.islandZooAnimal = toRequiredString(value.islandZooAnimal, base.islandZooAnimal, 32)
     base.homePassword = normalizeHomePassword(value.homePassword, base.homePassword)
     base.homeLayout = type(value.homeLayout) == 'table' and value.homeLayout or nil
     base.phoneAccount = normalizePhoneAccount(value.phoneAccount, base.phoneAccount)
@@ -512,19 +431,6 @@ local function ensureNotificationTable()
     ]=]):format(NOTIFICATION_TABLE_NAME))
 end
 
-local function isLegacyTableAvailable()
-    if legacyTableChecked then
-        return legacyTableAvailable
-    end
-
-    legacyTableChecked = true
-    local ok = pcall(function()
-        MySQL.single.await(('SELECT `identifier` FROM `%s` LIMIT 1'):format(LEGACY_TABLE_NAME))
-    end)
-    legacyTableAvailable = ok
-    return legacyTableAvailable
-end
-
 local function selectRowById(id)
     local numericId = tonumber(id)
     if not numericId or numericId <= 0 then
@@ -573,27 +479,6 @@ local function selectRowByEmail(email)
     )
 end
 
-local function readLegacyConfigByOwner(owner)
-    if not isLegacyTableAvailable() then
-        return nil
-    end
-
-    local normalizedOwner = toOptionalString(owner, 100)
-    if not normalizedOwner then
-        return nil
-    end
-
-    local row = MySQL.single.await(
-        ('SELECT `data` FROM `%s` WHERE `identifier` = ? LIMIT 1'):format(LEGACY_TABLE_NAME),
-        { normalizedOwner }
-    )
-
-    if not row then
-        return nil
-    end
-
-    return decodeJsonTable(row.data)
-end
 local function buildConfigFromRow(row, fallbackConfig)
     local decoded = decodeJsonTable(row and row.settings or nil)
     local config = normalizeConfig(decoded, fallbackConfig)
@@ -831,26 +716,12 @@ local function getOrCreatePhoneData(source)
     end
 
     if not row then
-        local legacyConfig = readLegacyConfigByOwner(owner)
-        local setupFinished = false
-        local seedConfig = fallbackConfig
-        local email = nil
-
-        if type(legacyConfig) == 'table' then
-            seedConfig = normalizeConfig(legacyConfig, fallbackConfig)
-            setupFinished = true
-            seedConfig.setupFinished = true
-            seedConfig.setupHasCredentials = false
-            seedConfig.setupEmail = toRequiredString(seedConfig.phoneAccount.mail, '', 50)
-            email = toOptionalString(seedConfig.phoneAccount.mail, 50)
-        end
-
         row = insertRow({
             owner = owner,
             phoneNumber = phoneNumber,
-            config = seedConfig,
-            setupFinished = setupFinished,
-            email = email
+            config = fallbackConfig,
+            setupFinished = false,
+            email = nil
         })
     end
 
@@ -874,7 +745,6 @@ local function getOrCreatePhoneData(source)
 end
 
 local function saveConfigForSource(source, row, owner, nextConfig, options)
-    print(json.encode({ source = source, row = row, owner = owner, nextConfig = nextConfig, options = options }), options)
     if not row or not owner then
         return false, nil
     end
@@ -1195,59 +1065,24 @@ lib.callback.register('sy_smartphone:saveNotification', function(source, payload
     return ok == true
 end)
 
-
-local function generateFromPattern(pattern)
-    pattern = type(pattern) == 'string' and pattern or '05XXXXXXXX'
-    return (pattern:gsub('X', function()
-        return tostring(math.random(0, 9))
-    end))
+if not _G.SYSmartPhoneSelfDataCallbackRegistered then
+    _G.SYSmartPhoneSelfDataCallbackRegistered = true
+    lib.callback.register('SY_SmartPhone:server:GetSelfPhoneData', function(source)
+        local number = getPhoneBySource(source)
+        return {
+            number = number,
+            name = getPlayerName(source, number)
+        }
+    end)
 end
 
-local function phoneExistsInUsers(phone)
-    local col = toOptionalString(Config.PhoneNumberColumn) or 'phone_number'
-    local sql = ('SELECT 1 FROM `users` WHERE `%s` = ? LIMIT 1'):format(col)
-    return MySQL.single.await(sql, { phone }) ~= nil
+SySmartPhone = SySmartPhone or {}
+SySmartPhone.GetPlayerIdentifier = getPlayerIdentifier
+SySmartPhone.GetPlayerName = getPlayerName
+SySmartPhone.GetPhoneBySource = getPhoneBySource
+SySmartPhone.ToCleanString = function(v)
+    if v == nil then return nil end
+    local t = tostring(v):gsub('^%s+', ''):gsub('%s+$', '')
+    return t ~= '' and t or nil
 end
-
-local function phoneExistsInSmartphoneData(phone)
-    local sql = ('SELECT 1 FROM `%s` WHERE `phone_number` = ? LIMIT 1'):format(TABLE_NAME)
-    return MySQL.single.await(sql, { phone }) ~= nil
-end
-
-local function generateUniquePhone()
-    local pattern = Config.PhoneNumberFormat or '05XXXXXXXX'
-    local tries = tonumber(Config.PhoneNumberMaxTries) or 50
-
-    for _ = 1, tries do
-        local phone = generateFromPattern(pattern)
-        if not phoneExistsInUsers(phone) and not phoneExistsInSmartphoneData(phone) then
-            return phone
-        end
-    end
-
-    return nil
-end
-
-ensurePhoneInUsers = function(identifier)
-    local col = toOptionalString(Config.PhoneNumberColumn) or 'phone_number'
-
-    -- read current from users
-    local readSql = ('SELECT `%s` AS `phone` FROM `users` WHERE `identifier` = ? LIMIT 1'):format(col)
-    local row = MySQL.single.await(readSql, { identifier })
-    local existing = toOptionalString(row and row.phone or nil, 20)
-    if existing then
-        return existing
-    end
-
-    -- generate and store into users
-    local newPhone = generateUniquePhone()
-    if not newPhone then
-        print('[SY_SmartPhone] Failed to generate unique phone number')
-        return nil
-    end
-
-    local updateSql = ('UPDATE `users` SET `%s` = ? WHERE `identifier` = ?'):format(col)
-    MySQL.update.await(updateSql, { newPhone, identifier })
-
-    return newPhone
-end
+SySmartPhone.ToOptionalString = toOptionalString

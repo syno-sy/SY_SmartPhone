@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Flex, Group, Paper, Stack, Text, Transition } from '@mantine/core';
+import { useLocales } from '../../providers/LocaleProvider';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { upsertPhoneNotification } from '../../stores/notifications';
 // import { debugData } from '../../utils/debugData';
@@ -160,6 +161,7 @@ function resolvePayloadAppId(payload: NotifPayload): string | null {
 // );
 
 export default function PhoneNotification({ onNotificationOpen }: PhoneNotificationProps) {
+  const { t } = useLocales();
   const [visible, setVisible] = useState(false);
   const [items, setItems] = useState<NotifItem[]>([]);
   const timeoutsRef = useRef<Map<string, number>>(new Map());
@@ -257,7 +259,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
     setItems((prev) => prev.filter((n) => n.id !== id));
   };
 
-  const add = (payload: NotifPayload) => {
+  const add = useCallback((payload: NotifPayload) => {
     const id = makeId(payload);
     const durationMs = payload.durationMs ?? DEFAULT_DURATION;
     const appId = resolvePayloadAppId(payload);
@@ -267,7 +269,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
       const next: NotifItem[] = [
         {
           id,
-          title: payload.title ?? 'Notification',
+          title: payload.title ?? t('common.notification'),
           message: payload.message ?? '',
           iconUrl: payload.iconUrl,
           appId,
@@ -281,7 +283,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
 
     upsertPhoneNotification({
       id,
-      title: payload.title ?? 'Notification',
+      title: payload.title ?? t('common.notification'),
       message: payload.message ?? '',
       iconUrl: payload.iconUrl,
       appId,
@@ -292,7 +294,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
       'phoneNotification:save',
       {
         id,
-        title: payload.title ?? 'Notification',
+        title: payload.title ?? t('common.notification'),
         message: payload.message ?? '',
         iconUrl: payload.iconUrl,
         appId,
@@ -305,7 +307,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
     timeoutsRef.current.set(id, timeoutId);
 
     playSound();
-  };
+  }, [t]);
 
   useNuiEvent<any>('phoneNotification', (data) => {
     if (!data) return;
@@ -318,7 +320,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
 
     add({
       id: data.id,
-      title: data.title ?? 'Notification',
+      title: data.title ?? t('common.notification'),
       message: data.message ?? '',
       iconUrl: `./img/apps/${data.iconUrl}.png`,
       durationMs: data.durationMs,

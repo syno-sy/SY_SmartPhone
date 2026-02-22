@@ -1,0 +1,123 @@
+import { useSyncExternalStore } from 'react';
+import { fetchNui } from '../utils/fetchNui';
+import { useNuiEvent } from '../hooks/useNuiEvent';
+
+export type MediaType = 'image' | 'video';
+export type MediaSource = 'camera' | 'messages' | 'instagram' | 'other';
+
+export type MediaItem = {
+  id: string;
+  src: string;
+  type: MediaType;
+  createdAt: string;
+  source?: MediaSource;
+};
+
+export type Album = {
+  id: string;
+  name: string;
+  photoIds: string[];
+  createdAt: string;
+};
+
+type PhotosState = {
+  media: MediaItem[];
+  albums: Album[];
+};
+
+const DEFAULT_STATE: PhotosState = { media: [], albums: [] };
+
+let state: PhotosState = { ...DEFAULT_STATE };
+const listeners = new Set<() => void>();
+
+function emit() {
+  listeners.forEach((cb) => cb());
+}
+
+function setStateFromBackend(payload: { media?: MediaItem[]; albums?: Album[] }) {
+  const media = Array.isArray(payload.media) ? payload.media : state.media;
+  const albums = Array.isArray(payload.albums) ? payload.albums : state.albums;
+  state = { media, albums };
+  emit();
+}
+
+export async function fetchPhotosLibrary(): Promise<PhotosState> {
+  const result = await fetchNui<{ media?: MediaItem[]; albums?: Album[] }>(
+    'photos:getLibrary',
+    {},
+    { media: [], albums: [] }
+  );
+  setStateFromBackend(result);
+  return state;
+}
+
+export function usePhotosStore() {
+  useNuiEvent<{ media?: MediaItem[]; albums?: Album[] }>(
+    'photos:libraryUpdate',
+    (data) => {
+      if (data && typeof data === 'object') {
+        setStateFromBackend(data);
+      }
+    }
+  );
+
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => state,
+    () => state
+  );
+}
+
+export async function createAlbum(name: string): Promise<string | null> {
+  const result = await fetchNui<{ ok?: boolean; albumId?: string }>(
+    'photos:createAlbum',
+    { name },
+    { ok: false }
+  );
+  return result?.ok ? (result.albumId ?? null) : null;
+}
+
+export async function addPhotosToAlbum(
+  albumId: string,
+  photoIds: string[]
+): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'photos:addPhotosToAlbum',
+    { albumId, photoIds },
+    { ok: false }
+  );
+  return result?.ok === true;
+}
+
+export async function removePhotoFromAlbum(
+  albumId: string,
+  photoId: string
+): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'photos:removePhotoFromAlbum',
+    { albumId, photoId },
+    { ok: false }
+  );
+  return result?.ok === true;
+}
+
+export async function deleteAlbum(albumId: string): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'photos:deleteAlbum',
+    { albumId },
+    { ok: false }
+  );
+  return result?.ok === true;
+}
+
+export async function deleteMedia(mediaId: string): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>(
+    'photos:deleteMedia',
+    { mediaId },
+    { ok: false }
+  );
+  return result?.ok === true;
+}

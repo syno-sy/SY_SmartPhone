@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
 import PhoneLayout from './components/Layout/PhoneLayout';
+import DevVisibilityPanel from './components/Dev/DevVisibilityPanel';
 import { useNuiEvent } from './hooks/useNuiEvent';
+import { useVisibility } from './providers/VisibilityProvider';
 import {
   applyPhoneUiConfigFromLua,
   getPhoneUiConfigSnapshot,
   hydratePhoneUiConfigFromLua,
 } from './stores/phoneUiConfig';
+import { isEnvBrowser } from './utils/misc';
 
 const App: React.FC = () => {
   const { setColorScheme } = useMantineColorScheme();
+  const { contentStyle } = useVisibility();
   const [ready, setReady] = useState(false);
 
   useNuiEvent('phoneUi:setConfig', (data) => {
@@ -43,7 +47,14 @@ const App: React.FC = () => {
   }, [setColorScheme]);
 
   if (!ready) return null;
-  return <PhoneLayout></PhoneLayout>;
+  return (
+    <>
+      {isEnvBrowser() && <DevVisibilityPanel />}
+      <div style={{ ...contentStyle, height: '100%' }}>
+        <PhoneLayout />
+      </div>
+    </>
+  );
 };
 
 export default App;

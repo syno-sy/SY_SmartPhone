@@ -28,12 +28,13 @@ local function disableDisplayControlActions()
 end
 
 local function notifyUnavailable(message)
-  local text = type(message) == 'string' and message or 'Action not available'
+  local text = type(message) == 'string' and message or
+  (Locale and type(Locale.t) == 'function' and Locale.t('phone.actionUnavailable') or 'Action not available')
 
   if lib and lib.notify then
     lib.notify({
       type = 'error',
-      title = 'Phone',
+      title = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone',
       description = text,
       duration = 3000
     })
@@ -67,9 +68,28 @@ local function syncSelfPhoneData()
   end
 end
 
+local phoneSystemInitialized = false
+
 local function refreshSelfPhoneAndUiConfig()
   syncSelfPhoneData()
   pushPhoneUiConfigToWeb()
+end
+
+local function initPhoneSystem()
+  if phoneSystemInitialized then
+    return
+  end
+  phoneSystemInitialized = true
+  refreshSelfPhoneAndUiConfig()
+  if lib and lib.notify then
+    lib.notify({
+      type = 'success',
+      title = NotificationTitle or (Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone'),
+      description = Locale and type(Locale.t) == 'function' and Locale.t('phone.systemLoaded') or
+      'Phone system loaded successfully',
+      duration = 4000
+    })
+  end
 end
 
 local function hasAnsweredCallInProgress()
@@ -181,15 +201,28 @@ CreateThread(function()
 end)
 
 CreateThread(function()
-  Wait(1000)
-  refreshSelfPhoneAndUiConfig()
-end)
-
-RegisterNetEvent('esx:playerLoaded', function()
-  CreateThread(function()
+  -- Wait for player to be loaded before initializing phone system
+  local playerLoaded = false
+  local function onPlayerLoaded()
+    if playerLoaded then return end
+    playerLoaded = true
     Wait(500)
-    refreshSelfPhoneAndUiConfig()
-  end)
+    initPhoneSystem()
+  end
+
+  RegisterNetEvent('esx:playerLoaded', onPlayerLoaded)
+
+  -- Fallback: if resource starts after player is already in game (e.g. resource restart)
+  Wait(5000)
+  if not playerLoaded then
+    local ESX = exports['es_extended']:getSharedObject()
+    if ESX and type(ESX.GetPlayerData) == 'function' then
+      local pd = ESX.GetPlayerData()
+      if pd and (pd.identifier or pd.source) then
+        onPlayerLoaded()
+      end
+    end
+  end
 end)
 
 RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhone or 'f1')
@@ -231,4 +264,9 @@ RegisterNUICallback('getConfig', function(_, cb)
     primaryColor = Config.PrimaryColor,
     primaryShade = Config.PrimaryShade
   })
+end)
+
+
+RegisterCommand('notify', function()
+  phoneNotification('Photos', 'This is a test notification', 'gallery')
 end)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { Icon } from '@iconify/react';
 import { ActionIcon, Box, Center, Group, SimpleGrid, Text } from '@mantine/core';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
@@ -30,6 +31,7 @@ function PhoneKeyPad({
   onAnonymousCallChange,
   onCreateContact,
 }: PhoneKeyPadProps) {
+  const { t } = useLocales();
   const { openFormModal } = usePhoneModal();
 
   useEffect(() => {
@@ -78,21 +80,21 @@ function PhoneKeyPad({
   const createContacts = useCallback(async () => {
     const number = dialNumber.replace(/\D/g, '');
     const result = await openFormModal({
-      title: 'New Contact',
-      description: 'Set the contact details.',
-      confirmLabel: 'Save',
-      cancelLabel: 'Cancel',
+      title: t('contacts.newContact'),
+      description: t('contacts.setDetails'),
+      confirmLabel: t('common.save'),
+      cancelLabel: t('common.cancel'),
       fields: [
         {
           key: 'name',
-          label: 'Name',
-          placeholder: 'Contact name',
+          label: t('setup.name'),
+          placeholder: t('contacts.contactName'),
           initialValue: '',
         },
         {
           key: 'number',
-          label: 'Number',
-          placeholder: 'Phone number',
+          label: t('contacts.phoneNumber'),
+          placeholder: t('contacts.phoneNumber'),
           initialValue: number,
           required: true,
         },
@@ -107,7 +109,7 @@ function PhoneKeyPad({
     if (created) {
       onClear();
     }
-  }, [dialNumber, onClear, onCreateContact, openFormModal]);
+  }, [dialNumber, onClear, onCreateContact, openFormModal, t]);
 
   return (
     <Box mt={34} className={classes.keyPadPanel}>

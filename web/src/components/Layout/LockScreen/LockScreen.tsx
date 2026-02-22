@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { ActionIcon, SimpleGrid, Text } from '@mantine/core';
+import { usePhoneTime } from '../../../hooks/usePhoneTime';
+import { useLocales } from '../../../providers/LocaleProvider';
 import {
   clearPhoneNotifications,
   removePhoneNotification,
@@ -42,34 +44,10 @@ export default function LockScreen({
   const [error, setError] = useState('');
   const [pendingNotificationIntent, setPendingNotificationIntent] =
     useState<NotificationOpenIntent | null>(null);
+  const { t } = useLocales();
   const [torchEnabled, setTorchEnabled] = useState(false);
-  const [now, setNow] = useState(() => new Date());
   const notifications = usePhoneNotifications();
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const timeLabel = useMemo(
-    () =>
-      new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(now),
-    [now]
-  );
-
-  const dateLabel = useMemo(
-    () =>
-      new Intl.DateTimeFormat(undefined, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      }).format(now),
-    [now]
-  );
+  const { timeLabel, dateLabel } = usePhoneTime();
 
   const effectivePinLength = useMemo(() => {
     const parsed = Number(pinLength);
@@ -130,7 +108,7 @@ export default function LockScreen({
   function tryUnlockPin(attempt: string) {
     const ok = onUnlockWithPassword(attempt);
     if (!ok) {
-      setError('Incorrect PIN');
+      setError(t('lockScreen.incorrectPin'));
       setInput('');
       return false;
     }
@@ -242,7 +220,7 @@ export default function LockScreen({
       <div className={classes.bottomBlock}>
         {showPasscodeView ? (
           <div className={classes.passcodePanel}>
-            <Text mt={35}>Enter Passcode</Text>
+            <Text mt={35}>{t('lockScreen.enterPasscode')}</Text>
 
             <div className={classes.passcodeDots}>
               {Array.from({ length: effectivePinLength }).map((_, index) => (
@@ -296,9 +274,11 @@ export default function LockScreen({
             {notifications.length > 0 && (
               <div className={classes.notificationsWrap}>
                 <div className={classes.notificationsHeader}>
-                  <Text className={classes.notificationsLabel}>Notifications</Text>
+                  <Text className={classes.notificationsLabel}>
+                    {t('lockScreen.notifications')}
+                  </Text>
                   <button type="button" className={classes.clearAllButton} onClick={clearAll}>
-                    Clear all
+                    {t('lockScreen.clearAll')}
                   </button>
                 </div>
 
@@ -344,7 +324,7 @@ export default function LockScreen({
                             event.stopPropagation();
                             clearNotification(notification.id);
                           }}
-                          aria-label="Clear notification"
+                          aria-label={t('lockScreen.clearNotification')}
                         >
                           <Icon icon="lucide:x" width="14" height="14" />
                         </button>
@@ -370,7 +350,7 @@ export default function LockScreen({
                 type="button"
                 className={`${classes.quickActionButton} ${torchEnabled ? classes.quickActionButtonActive : ''}`}
                 onClick={handleToggleTorch}
-                aria-label="Toggle torch"
+                aria-label={t('lockScreen.toggleTorch')}
               >
                 <Icon icon="solar:flashlight-bold" width="20" height="20" />
               </button>
@@ -379,7 +359,7 @@ export default function LockScreen({
                 type="button"
                 className={classes.quickActionButton}
                 onClick={handleOpenCamera}
-                aria-label="Open camera"
+                aria-label={t('lockScreen.openCamera')}
               >
                 <Icon icon="solar:camera-bold" width="20" height="20" />
               </button>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Icon } from '@iconify/react';
 import { ActionIcon, Box, Group, Stack, Text } from '@mantine/core';
+import { useLocales } from '../../../../providers/LocaleProvider';
 import type { LiveCallState } from '../phone.types';
 import classes from './PhonePageUI.module.css';
 
@@ -22,14 +23,16 @@ function formatCallDuration(seconds: number) {
 }
 
 export default function PhoneCallingPage({ call, onAnswer, onDecline, onEnd, onCancel }: Props) {
+  const { t } = useLocales();
+
   const statusText = useMemo(() => {
-    if (call.mode === 'incoming') return 'Incoming call';
-    if (call.mode === 'outgoing') return 'calling…';
+    if (call.mode === 'incoming') return t('phone.incomingCall');
+    if (call.mode === 'outgoing') return t('phone.calling');
     if (call.mode === 'ongoing') return formatCallDuration(call.time);
     return '';
-  }, [call.mode, call.time]);
+  }, [call.mode, call.time, t]);
 
-  const title = call.anonymous ? 'Anonymous' : call.name;
+  const title = call.anonymous ? t('phone.anonymous') : call.name;
   const subtitle = call.number;
 
   return (
@@ -63,11 +66,11 @@ export default function PhoneCallingPage({ call, onAnswer, onDecline, onEnd, onC
                 color="red"
                 className={classes.btnDecline}
                 onClick={onDecline}
-                aria-label="Decline"
+                aria-label={t('phone.decline')}
               >
                 <Icon icon="solar:end-call-bold" width="35" height="35" />
               </ActionIcon>
-              <Text className={classes.bottomLabel}>Decline</Text>
+              <Text className={classes.bottomLabel}>{t('phone.decline')}</Text>
             </Stack>
             <Stack align="center" gap={6}>
               <ActionIcon
@@ -76,11 +79,11 @@ export default function PhoneCallingPage({ call, onAnswer, onDecline, onEnd, onC
                 color="green"
                 className={classes.btnAnswer}
                 onClick={onAnswer}
-                aria-label="Answer"
+                aria-label={t('phone.answer')}
               >
                 <Icon icon="solar:phone-bold" width="35" height="35" />
               </ActionIcon>
-              <Text className={classes.bottomLabel}>Answer</Text>
+              <Text className={classes.bottomLabel}>{t('phone.answer')}</Text>
             </Stack>
           </Group>
         ) : call.mode === 'outgoing' ? (
@@ -91,11 +94,11 @@ export default function PhoneCallingPage({ call, onAnswer, onDecline, onEnd, onC
               color="red"
               className={classes.btnEnd}
               onClick={onCancel}
-              aria-label="Cancel"
+              aria-label={t('phone.cancel')}
             >
               <Icon icon="solar:end-call-bold" width="35" height="35" />
             </ActionIcon>
-            <Text className={classes.bottomLabel}>Cancel</Text>
+            <Text className={classes.bottomLabel}>{t('phone.cancel')}</Text>
           </Stack>
         ) : call.mode === 'ongoing' ? (
           <Stack align="center" gap={8}>
@@ -105,11 +108,11 @@ export default function PhoneCallingPage({ call, onAnswer, onDecline, onEnd, onC
               size={78}
               className={classes.btnEnd}
               onClick={onEnd}
-              aria-label="End"
+              aria-label={t('phone.end')}
             >
               <Icon icon="solar:end-call-bold" width="35" height="35" />
             </ActionIcon>
-            <Text className={classes.bottomLabel}>End</Text>
+            <Text className={classes.bottomLabel}>{t('phone.end')}</Text>
           </Stack>
         ) : null}
       </Box>

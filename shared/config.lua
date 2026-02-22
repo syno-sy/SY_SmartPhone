@@ -1,5 +1,8 @@
 Config = {}
 
+-- Framework: 'esx' | 'qbcore' | 'qbox'
+Config.Framework = 'esx'
+
 Config.PrimaryColor = 'blue'
 Config.PrimaryShade = 8
 Config.DarkMode = false                   -- Default phone theme (false = light, true = dark).
