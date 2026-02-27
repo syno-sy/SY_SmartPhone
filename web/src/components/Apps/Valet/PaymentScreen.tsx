@@ -1,4 +1,5 @@
-import { IconX, IconBuildingBank } from '@tabler/icons-react';
+// import { IconX, IconBuildingBank } from '@tabler/icons-react';
+import { Icon } from '@iconify/react';
 import { Box, Text } from '@mantine/core';
 
 const DELIVERY_FEE = 120;
@@ -30,7 +31,12 @@ const slideUpKeyframes = `
   }
 `;
 
-export default function PaymentScreen({ playerName, onClose, onConfirm, loading }: PaymentScreenProps) {
+export default function PaymentScreen({
+  playerName,
+  onClose,
+  onConfirm,
+  loading,
+}: PaymentScreenProps) {
   return (
     <>
       {/* Inject keyframes */}
@@ -88,7 +94,8 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
               cursor: 'pointer',
             }}
           >
-            <IconX size={14} color="#888" />
+            <Icon icon={'material-symbols:close-rounded'} width={16} height={16}></Icon>
+            {/* <IconX size={14} color="#888" /> */}
           </Box>
         </Box>
 
@@ -120,18 +127,15 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
               gap: 2,
             }}
           >
-            <IconBuildingBank size={16} color="white" />
-            <Text size="6px" fw={900} c="white" style={{ letterSpacing: 1 }}>SY-BANK</Text>
+            <Icon icon="material-symbols:bank-rounded" width={16} height={16}></Icon>
+            {/* <IconBuildingBank size={16} color="white" /> */}
+            <Text size="6px" fw={900} c="white" style={{ letterSpacing: 1 }}>
+              SY-BANK
+            </Text>
           </Box>
 
           <Box>
-            <Text
-              size="10px"
-              c="#555"
-              fw={600}
-              tt="uppercase"
-              style={{ letterSpacing: 1 }}
-            >
+            <Text size="10px" c="#555" fw={600} tt="uppercase" style={{ letterSpacing: 1 }}>
               From Your Bank Account
             </Text>
             <Text size="14px" c="#f0f0f0" fw={700}>
