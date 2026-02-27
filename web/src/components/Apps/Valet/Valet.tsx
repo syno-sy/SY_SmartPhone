@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Box, Text, useMantineColorScheme } from '@mantine/core';
 import { setStatusBarOverride } from '../../../stores/statusBar';
+import { IosSwitch } from '../../ui/IosSwitch';
 
 function Valet() {
   const { colorScheme } = useMantineColorScheme();
@@ -12,6 +13,7 @@ function Valet() {
     <>
       <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
         <Text ta={'center'}>Valet</Text>
+        <IosSwitch />
       </Box>
     </>
   );

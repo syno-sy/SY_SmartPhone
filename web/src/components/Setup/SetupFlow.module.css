@@ -7,11 +7,11 @@
   padding: 18px;
   color: white;
   /* iOS-style soft background */
-  background:
+  /* background:
     radial-gradient(circle at 20% 10%, rgba(120, 170, 255, 0.35), transparent 55%),
     radial-gradient(circle at 85% 30%, rgba(255, 120, 190, 0.22), transparent 60%),
     radial-gradient(circle at 50% 95%, rgba(140, 255, 220, 0.18), transparent 60%),
-    linear-gradient(180deg, #0b1220, #05070d);
+    linear-gradient(180deg, #0b1220, #05070d); */
 }
 
 .panel {
@@ -165,4 +165,147 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: white;
   font-weight: 700;
+}
+
+/* Language selection */
+.languageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px;
+  border-radius: 10px;
+  color: white;
+}
+
+.languageRow:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Welcome step - black bg, centered */
+.welcomeSection {
+  min-height: 280px;
+  padding: 24px;
+}
+
+.welcomeTitle {
+  color: white;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.clickToOpen {
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.clickToOpen:hover {
+  text-decoration: underline;
+}
+
+/* Back button row */
+.backRow {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  padding: 4px 0;
+}
+
+/* Passcode dots */
+.passcodeDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  transition: background 0.15s ease;
+}
+
+/* Keypad */
+.keypad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.keypadBtn {
+  width: 56px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: white;
+  font-weight: 600;
+}
+
+.keypadBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.keypadBtnSkip {
+  width: 56px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #0a84ff;
+  font-weight: 600;
+}
+
+.keypadBtnSkip:hover {
+  background: rgba(10, 132, 255, 0.15);
+}
+
+/* Theme cards */
+.themeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.themeCard:hover,
+.themeCardActive {
+  border-color: rgba(10, 132, 255, 0.5);
+  background: rgba(10, 132, 255, 0.08);
+}
+
+.themePreview {
+  width: 80px;
+  height: 100px;
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.radioOuter {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radioInner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #0a84ff;
 }
