@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Box, useMantineColorScheme } from '@mantine/core';
 import { setStatusBarOverride } from '../../../stores/statusBar';
-import { fetchNui } from '../../../utils/fetchNui';
 import ValetHome from './ValetHome';
 import VehicleDetail from './Vehicle';
+import { fetchNui } from '../../../utils/fetchNui';
 
 interface Vehicle {
   id: number;
@@ -32,9 +32,7 @@ function Valet() {
   useEffect(() => {
     fetchNui('getVehicles', {}, []).catch(() => null);
     fetchNui<{ name: string }>('getPlayerName', {}, { name: 'Bank Account' })
-      .then((res) => {
-        if (res?.name) setPlayerName(res.name);
-      })
+      .then((res) => { if (res?.name) setPlayerName(res.name); })
       .catch(() => null);
   }, []);
 
@@ -70,7 +68,10 @@ function Valet() {
           playerName={playerName}
         />
       ) : (
-        <ValetHome vehicles={vehicles} onSelectVehicle={setSelectedVehicle} />
+        <ValetHome
+          vehicles={vehicles}
+          onSelectVehicle={setSelectedVehicle}
+        />
       )}
     </Box>
   );
