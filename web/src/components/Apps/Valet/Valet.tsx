@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Box, useMantineColorScheme } from '@mantine/core';
+import { useNuiEvent } from '../../../hooks/useNuiEvent';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { setStatusBarOverride } from '../../../stores/statusBar';
+import { debugData } from '../../../utils/debugData';
+import { fetchNui } from '../../../utils/fetchNui';
 import ValetHome from './ValetHome';
 import VehicleDetail from './Vehicle';
-import { fetchNui } from '../../../utils/fetchNui';
 
 interface Vehicle {
   id: number;
@@ -18,36 +21,85 @@ interface Vehicle {
   fuel?: number;
 }
 
+debugData([
+  {
+    action: 'setVehicles',
+    data: [
+      {
+        id: 2,
+        make: 'Pfister',
+        model: 'Comet S2',
+        plate: 'VALET 1',
+        state: 'LS',
+        city: 'Los Santos',
+        inGarage: false,
+        bodyHealth: 72,
+        engineHealth: 88,
+        fuel: 42,
+      },
+      {
+        id: 3,
+        make: 'Annis',
+        model: 'ZR350',
+        plate: 'SPEED 99',
+        state: 'LS',
+        city: 'Vinewood',
+        inGarage: true,
+        bodyHealth: 100,
+        engineHealth: 95,
+        fuel: 100,
+      },
+      {
+        id: 4,
+        make: 'Lampadati',
+        model: 'Komoda',
+        plate: 'PARK 456',
+        state: 'LS',
+        city: 'Rockford Hills',
+        inGarage: false,
+        bodyHealth: 55,
+        engineHealth: 60,
+        fuel: 12,
+      },
+      {
+        id: 5,
+        make: 'Obey',
+        model: 'Tailgater S',
+        plate: 'BANK 789',
+        state: 'LS',
+        city: 'Downtown',
+        inGarage: true,
+        bodyHealth: 90,
+        engineHealth: 92,
+        fuel: 67,
+      },
+    ],
+  },
+]);
+
 function Valet() {
   const { colorScheme } = useMantineColorScheme();
+  const { t } = useLocales();
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [playerName, setPlayerName] = useState<string>('Bank Account');
+  const [playerName, setPlayerName] = useState<string>(t('valet.bankAccountFallback'));
 
   useEffect(() => {
     setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
     return () => setStatusBarOverride(null);
   }, [colorScheme]);
 
-  useEffect(() => {
-    fetchNui('getVehicles', {}, []).catch(() => null);
-    fetchNui<{ name: string }>('getPlayerName', {}, { name: 'Bank Account' })
-      .then((res) => { if (res?.name) setPlayerName(res.name); })
-      .catch(() => null);
-  }, []);
+  useNuiEvent<Vehicle[]>('setVehicles', (data) => setVehicles(data ?? []));
+  useNuiEvent('closeUI', () => setSelectedVehicle(null));
 
   useEffect(() => {
-    const handler = (event: MessageEvent) => {
-      if (event.data?.action === 'setVehicles') {
-        setVehicles(event.data.vehicles ?? []);
-      }
-      if (event.data?.action === 'closeUI') {
-        setSelectedVehicle(null);
-      }
-    };
-    window.addEventListener('message', handler);
-    return () => window.removeEventListener('message', handler);
-  }, []);
+    fetchNui('getVehicles', {}, []).catch(() => null);
+    fetchNui<{ name: string }>('getPlayerName', {}, { name: t('valet.bankAccountFallback') })
+      .then((res) => {
+        if (res?.name) setPlayerName(res.name);
+      })
+      .catch(() => null);
+  }, [t]);
 
   return (
     <Box
@@ -68,10 +120,7 @@ function Valet() {
           playerName={playerName}
         />
       ) : (
-        <ValetHome
-          vehicles={vehicles}
-          onSelectVehicle={setSelectedVehicle}
-        />
+        <ValetHome vehicles={vehicles} onSelectVehicle={setSelectedVehicle} />
       )}
     </Box>
   );

@@ -1,5 +1,6 @@
-import { IconX, IconBuildingBank } from '@tabler/icons-react';
+import { Icon } from '@iconify/react';
 import { Box, Text } from '@mantine/core';
+import { useLocales } from '../../../providers/LocaleProvider';
 
 const DELIVERY_FEE = 120;
 const VAT = 2;
@@ -30,13 +31,17 @@ const slideUpKeyframes = `
   }
 `;
 
-export default function PaymentScreen({ playerName, onClose, onConfirm, loading }: PaymentScreenProps) {
+export default function PaymentScreen({
+  playerName,
+  onClose,
+  onConfirm,
+  loading,
+}: PaymentScreenProps) {
+  const { t } = useLocales();
   return (
     <>
-      {/* Inject keyframes */}
       <style>{slideUpKeyframes}</style>
 
-      {/* Backdrop — fades in */}
       <Box
         onClick={onClose}
         style={{
@@ -48,7 +53,6 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
         }}
       />
 
-      {/* Drawer — slides up */}
       <Box
         style={{
           position: 'absolute',
@@ -63,7 +67,6 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
           animation: 'slideUp 0.35s cubic-bezier(0.32, 0.72, 0, 1) forwards',
         }}
       >
-        {/* Header */}
         <Box
           style={{
             display: 'flex',
@@ -73,7 +76,7 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
           }}
         >
           <Text size="18px" fw={800} c="#f0f0f0">
-            💳 Pay
+            {t('valet.pay')}
           </Text>
           <Box
             onClick={onClose}
@@ -88,11 +91,10 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
               cursor: 'pointer',
             }}
           >
-            <IconX size={14} color="#888" />
+            <Icon icon="solar:close-circle-bold" width="14" height="14" />
           </Box>
         </Box>
 
-        {/* Bank Account Row */}
         <Box
           style={{
             display: 'flex',
@@ -105,7 +107,6 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
             border: '1px solid #2e2e2e',
           }}
         >
-          {/* SY-Bank Logo Box */}
           <Box
             style={{
               width: 42,
@@ -120,30 +121,25 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
               gap: 2,
             }}
           >
-            <IconBuildingBank size={16} color="white" />
-            <Text size="6px" fw={900} c="white" style={{ letterSpacing: 1 }}>SY-BANK</Text>
+            <Icon icon="solar:building-bank-bold" width="24" height="24" />
+            <Text size="6px" fw={900} c="white" style={{ letterSpacing: 1 }}>
+              {t('valet.syBank')}
+            </Text>
           </Box>
 
           <Box>
-            <Text
-              size="10px"
-              c="#555"
-              fw={600}
-              tt="uppercase"
-              style={{ letterSpacing: 1 }}
-            >
-              From Your Bank Account
+            <Text size="10px" c="#555" fw={600} tt="uppercase" style={{ letterSpacing: 1 }}>
+              {t('valet.fromBankAccount')}
             </Text>
             <Text size="14px" c="#f0f0f0" fw={700}>
               {playerName}
             </Text>
             <Text size="10px" c="#2563eb" fw={600}>
-              SY-Bank
+              {t('valet.syBank')}
             </Text>
           </Box>
         </Box>
 
-        {/* Fee Breakdown */}
         <Box style={{ marginBottom: 16 }}>
           <Box
             style={{
@@ -153,7 +149,7 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
             }}
           >
             <Text size="13px" c="#888">
-              Delivery Fee
+              {t('valet.deliveryFee')}
             </Text>
             <Text size="13px" c="#f0f0f0">
               ${DELIVERY_FEE}.00
@@ -167,19 +163,18 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
             }}
           >
             <Text size="13px" c="#888">
-              VAT
+              {t('valet.vat')}
             </Text>
             <Text size="13px" c="#f0f0f0">
               ${VAT}.00
             </Text>
           </Box>
 
-          {/* Divider */}
           <Box style={{ height: 1, background: '#2a2a2a', marginBottom: 14 }} />
 
           <Box style={{ display: 'flex', justifyContent: 'space-between' }}>
             <Text size="15px" fw={800} c="#f0f0f0">
-              Total
+              {t('valet.total')}
             </Text>
             <Text size="15px" fw={800} c="#f0f0f0">
               ${TOTAL}.00
@@ -187,7 +182,6 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
           </Box>
         </Box>
 
-        {/* Confirm & Pay Button */}
         <Box
           onClick={loading ? undefined : onConfirm}
           style={{
@@ -201,7 +195,7 @@ export default function PaymentScreen({ playerName, onClose, onConfirm, loading 
           }}
         >
           <Text size="15px" fw={700} c="white">
-            {loading ? 'Processing...' : 'Confirm & Pay'}
+            {loading ? t('valet.processing') : t('valet.confirmAndPay')}
           </Text>
         </Box>
       </Box>

@@ -1,4 +1,4 @@
-import { createTheme, DEFAULT_THEME, MantineColorsTuple } from '@mantine/core';
+import { createTheme, DEFAULT_THEME, MantineColorsTuple, Switch } from '@mantine/core';
 
 const DeepRed: MantineColorsTuple = [
   '#ffeaec',
@@ -13,16 +13,52 @@ const DeepRed: MantineColorsTuple = [
   '#9e0419',
 ];
 
+const DeepBlue: MantineColorsTuple = [
+  '#e7f2ff',
+  '#d1e0ff',
+  '#a2bef9',
+  '#709af3',
+  '#467bee',
+  '#2563eb',
+  '#1a5eec',
+  '#084ed2',
+  '#0045bd',
+  '#003ba7'
+];
+
+
 export const theme = createTheme({
   colors: {
     deepRed: DeepRed,
+    deepBlue: DeepBlue,
   },
   focusRing: 'never',
-  primaryColor: 'blue',
+  primaryColor: 'deepBlue',
   defaultRadius: 'xl',
   fontFamily: 'Roboto, sans-serif',
   fontFamilyMonospace: 'Roboto Mono, monospace    ',
   headings: {
     fontFamily: `Roboto, ${DEFAULT_THEME.fontFamily}`,
+  },
+  components: {
+    Switch: Switch.extend({
+      defaultProps: {
+        withThumbIndicator: false,
+        size: 'sm',
+      },
+     
+      styles: () => ({
+        root: {
+         
+        },
+        track: {
+          
+        },
+        thumb: {
+         
+        },
+       
+      }),
+    }),
   },
 });

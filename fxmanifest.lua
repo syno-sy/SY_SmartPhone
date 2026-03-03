@@ -30,6 +30,7 @@ client_scripts {
   'client/apps/message.lua',
   'client/apps/phone.lua',
   'client/apps/photos.lua',
+  'client/apps/valet.lua',
 }
 
 server_scripts {
@@ -43,6 +44,7 @@ server_scripts {
   'server/apps/message.lua',
   'server/apps/phone.lua',
   'server/apps/photos.lua',
+  'server/apps/valet.lua',
 }
 
 files {

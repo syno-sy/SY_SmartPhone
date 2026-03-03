@@ -1,6 +1,6 @@
-import { Button, Paper, Stack } from '@mantine/core';
-import { useVisibility } from '../../providers/VisibilityProvider';
+import { Button, Paper, Stack, Switch } from '@mantine/core';
 import { useLocales } from '../../providers/LocaleProvider';
+import { useVisibility } from '../../providers/VisibilityProvider';
 
 interface DevVisibilityPanelProps {
   style?: React.CSSProperties;
@@ -8,14 +8,7 @@ interface DevVisibilityPanelProps {
 
 export default function DevVisibilityPanel({ style }: DevVisibilityPanelProps) {
   const { t } = useLocales();
-  const {
-    visible,
-    setVisible,
-    phoneVisible,
-    isPeekMode,
-    triggerPeek,
-    clearPeek,
-  } = useVisibility();
+  const { visible, setVisible, phoneVisible, isPeekMode, triggerPeek, clearPeek } = useVisibility();
 
   return (
     <Paper
@@ -33,7 +26,9 @@ export default function DevVisibilityPanel({ style }: DevVisibilityPanelProps) {
     >
       <Stack gap="xs">
         <Stack gap={4}>
-          <small style={{ color: 'var(--mantine-color-dimmed)', fontWeight: 600 }}>Visibility</small>
+          <small style={{ color: 'var(--mantine-color-dimmed)', fontWeight: 600 }}>
+            Visibility
+          </small>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             <StatusBadge label="visible" active={visible} />
             <StatusBadge label="phoneVisible" active={phoneVisible} />
@@ -41,26 +36,25 @@ export default function DevVisibilityPanel({ style }: DevVisibilityPanelProps) {
           </div>
         </Stack>
         <Stack gap={4}>
+          <Switch
+            size="lg"
+            checked={visible}
+            onChange={(e) => setVisible(e.currentTarget.checked)}
+          />
           <Button size="xs" variant={visible ? 'filled' : 'light'} onClick={() => setVisible(true)}>
             {t('dev.showPhone')}
           </Button>
-          <Button size="xs" variant={!visible ? 'filled' : 'light'} onClick={() => setVisible(false)}>
+          <Button
+            size="xs"
+            variant={!visible ? 'filled' : 'light'}
+            onClick={() => setVisible(false)}
+          >
             {t('dev.hidePhone')}
           </Button>
-          <Button
-            size="xs"
-            variant="light"
-            color="teal"
-            onClick={() => triggerPeek(5000)}
-          >
+          <Button size="xs" variant="light" color="teal" onClick={() => triggerPeek(5000)}>
             Peek (5s)
           </Button>
-          <Button
-            size="xs"
-            variant="light"
-            color="red"
-            onClick={clearPeek}
-          >
+          <Button size="xs" variant="light" color="red" onClick={clearPeek}>
             Clear peek
           </Button>
         </Stack>
