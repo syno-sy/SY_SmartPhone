@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 // import '../font/QuicksandFonts/Quicksand.css';
 import '../font/RobotoFonts/Roboto.css';
 import '@mantine/core/styles.css';
+import '@mantine/carousel/styles.css';
 import './index.css';
 
 import { MantineProvider } from '@mantine/core';

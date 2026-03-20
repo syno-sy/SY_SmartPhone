@@ -329,7 +329,7 @@
   bottom: 5px;
   transform: translateX(-50%);
   z-index: 999999999;
-  transition: all 0.4s;
+  transition: opacity 0.2s ease;
 }
 
 .pagesInnerDragging {

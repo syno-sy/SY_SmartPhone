@@ -4,8 +4,9 @@
 *:focus {
   outline: none;
 }
+
 html {
-  color-scheme: normal !important;
+  /* color-scheme: normal !important; */
 }
 
 body {

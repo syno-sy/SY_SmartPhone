@@ -17,11 +17,15 @@
 
 .panel {
   width: 100%;
-  border-radius: 18px 18px 0 0;
+  border-radius: 30px 30px 0 0;
   background: var(--mantine-color-body);
   border-top: 1px solid var(--mantine-color-default-border);
   box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.28);
-  animation: drawerIn 180ms ease-out;
+  animation: drawerIn 180ms ease-in-out both;
+}
+
+.panelExiting {
+  animation: drawerOut 180ms ease-in-out both;
 }
 
 .header {
@@ -44,5 +48,15 @@
 
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes drawerOut {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(100%);
   }
 }

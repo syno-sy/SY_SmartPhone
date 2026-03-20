@@ -14,11 +14,7 @@ import {
 } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
-import {
-  addMediaByUrl,
-  usePhotosStore,
-  type MediaItem,
-} from '../../../stores/photosStore';
+import { addMediaByUrl, usePhotosStore, type MediaItem } from '../../../stores/photosStore';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import MediaDetailPage from './MediaDetailPage';
 
@@ -87,12 +83,7 @@ export default function LibraryPage() {
             color={colorScheme === 'dark' ? 'gray' : 'blue'}
           />
         </Box>
-        <ActionIcon
-          variant="light"
-          size="lg"
-          onClick={handleAddByUrl}
-          aria-label={t('photos.add')}
-        >
+        <ActionIcon variant="light" size="lg" onClick={handleAddByUrl} aria-label={t('photos.add')}>
           <Icon icon="solar:add-circle-bold" width={24} height={24} />
         </ActionIcon>
       </Group>

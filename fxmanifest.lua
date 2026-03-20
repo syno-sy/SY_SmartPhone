@@ -55,5 +55,6 @@ files {
 
 dependencies {
   'ox_lib',
-  'oxmysql'
+  'oxmysql',
+  'fivecdn-sdk'
 }

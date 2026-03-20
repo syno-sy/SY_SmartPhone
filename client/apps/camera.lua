@@ -21,6 +21,7 @@ RegisterNUICallback('takePhoto', function(_, cb)
     CreateMobilePhone(1)
     CellCamActivate(true, true)
     local takePhoto = true
+    local uploading = false
 
     while takePhoto do
         if IsControlJustPressed(1, 27) then
@@ -29,22 +30,20 @@ RegisterNUICallback('takePhoto', function(_, cb)
         elseif IsControlJustPressed(1, 177) then
             closeMobileCamera(json.encode({ url = nil }), cb)
             break
-        elseif IsControlJustPressed(1, 176) then
-            local hook = lib.callback.await('SY_SmartPhone:server:GetCameraWebhook', false)
-            if not hook then
-                ShowNotification('No webhook found!', 'error', false, false, 3000)
-            else
-                exports['screenshot-basic']:requestScreenshotUpload(tostring(hook), 'files[]', function(data)
-                    local image = json.decode(data)
-                    local imageUrl = image and image.attachments and image.attachments[1] and image.attachments[1].proxy_url
-                    if imageUrl then
-                        TriggerServerEvent('SY_SmartPhone:server:AddMedia', imageUrl, 'image', 'camera')
-                    end
-                    Wait(400)
-                    closeMobileCamera(json.encode(imageUrl), cb)
-                    takePhoto = false
-                end)
-            end
+        elseif not uploading and IsControlJustPressed(1, 176) then
+            uploading = true
+            PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_SoundSet_Default')
+            exports['fivecdn-sdk']:takeImage({}, function(result)
+                if result.success and result.url then
+                    TriggerServerEvent('SY_SmartPhone:server:AddMedia', result.url, 'image', 'camera')
+                elseif result.error then
+                    ShowNotification(result.error or 'Upload failed', 'error', false, false, 3000)
+                end
+                Wait(400)
+                closeMobileCamera(json.encode({ url = result.url }), cb)
+                takePhoto = false
+                cb(json.encode({ url = result.url }))
+            end)
         end
         hideCameraHud()
         EnableAllControlActions(0)

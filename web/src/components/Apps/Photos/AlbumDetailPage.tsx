@@ -13,7 +13,7 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { type MediaItem, usePhotosStore } from '../../../stores/photosStore';
+import { usePhotosStore, type MediaItem } from '../../../stores/photosStore';
 import MediaDetailPage from './MediaDetailPage';
 
 type AlbumDetailPageProps = {
@@ -71,7 +71,8 @@ export default function AlbumDetailPage({ albumId, onBack, onAddPhotos }: AlbumD
                   aspectRatio: '1',
                   overflow: 'hidden',
                   cursor: 'pointer',
-                  backgroundColor: colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+                  backgroundColor:
+                    colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
                 }}
                 onClick={() => setSelectedItem(item)}
               >
@@ -91,12 +92,7 @@ export default function AlbumDetailPage({ albumId, onBack, onAddPhotos }: AlbumD
                       }}
                     />
                     <Center pos="absolute" inset={0} style={{ pointerEvents: 'none' }}>
-                      <Icon
-                        icon="solar:play-circle-bold"
-                        width={28}
-                        height={28}
-                        color="white"
-                      />
+                      <Icon icon="solar:play-circle-bold" width={28} height={28} color="white" />
                     </Center>
                   </Box>
                 )}

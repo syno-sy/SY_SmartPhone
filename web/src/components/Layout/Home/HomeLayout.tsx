@@ -17,8 +17,8 @@ import {
 } from '@dnd-kit/core';
 import { snapCenterToCursor } from '@dnd-kit/modifiers';
 import { Box } from '@mantine/core';
-import { useLocales } from '../../../providers/LocaleProvider';
 import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
+import { useLocales } from '../../../providers/LocaleProvider';
 import { APP_LIST } from '../../Apps/registry';
 import { Dock } from './components/Dock';
 import { HomePager } from './components/HomePager';
@@ -71,9 +71,7 @@ function buildRegistry(t: (key: string) => string): RegistryItem[] {
       return {
         id: app.id,
         title: name,
-        icon: (
-          <img src={app.icon} alt={name} style={{ width: 46, height: 46, borderRadius: 12 }} />
-        ),
+        icon: <img src={app.icon} alt={name} style={{ width: 46, height: 46, borderRadius: 12 }} />,
         kind: 'app' as const,
         defaultSize: { w: 1 as const, h: 1 as const },
       };
@@ -631,9 +629,13 @@ export default function HomeLayout({
         <Box className={appScreenClassName}>
           <div
             className={classes.homeButton}
-            style={{ backgroundColor: statusBarStyle === 'dark' ? '#000' : '#fff', left: '50%' }}
+            style={{
+              backgroundColor: statusBarStyle === 'dark' ? '#000' : '#fff',
+              left: '50%',
+            }}
             onClick={() => closeOpenedApp()}
           />
+
           <Box className={classes.appContent}>
             <Suspense fallback={null}>
               <RenderedAppComponent />

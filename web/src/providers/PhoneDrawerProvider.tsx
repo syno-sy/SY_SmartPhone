@@ -57,12 +57,20 @@ export function PhoneDrawerProvider({
 }) {
   const { t } = useLocales();
   const [drawerState, setDrawerState] = useState<DrawerState | null>(null);
+  const [isExiting, setIsExiting] = useState(false);
 
   const closeDrawer = useCallback(() => {
+    if (!drawerState) return;
+    setIsExiting(true);
+  }, [drawerState]);
+
+  const unmountDrawer = useCallback(() => {
     setDrawerState(null);
+    setIsExiting(false);
   }, []);
 
   const openDrawer = useCallback((options: PhoneDrawerOptions) => {
+    setIsExiting(false);
     setDrawerState({
       title: options.title ?? t('modal.drawer'),
       content: options.children,
@@ -109,9 +117,10 @@ export function PhoneDrawerProvider({
             }}
           >
             <div
-              className={classes.panel}
+              className={`${classes.panel} ${isExiting ? classes.panelExiting : ''}`}
               style={{ height: drawerState.height }}
               onClick={(event) => event.stopPropagation()}
+              onAnimationEnd={() => isExiting && unmountDrawer()}
               role="dialog"
               aria-modal="true"
             >

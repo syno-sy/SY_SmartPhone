@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { getCdnAssetUrl } from '../../utils/cdn';
 
 const Phone = lazy(() => import('./Phone/Phone'));
 const Message = lazy(() => import('./Message/Message'));
@@ -42,7 +43,7 @@ export const APP_LIST: AppMeta[] = [
   {
     id: 'camera',
     name: 'Camera',
-    icon: './img/apps/camera.png',
+    icon: getCdnAssetUrl('./img/apps/camera.png'),
     component: Camera,
   },
   {
