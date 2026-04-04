@@ -52,10 +52,10 @@ export const theme = createTheme({
          
         },
         track: {
-          
+  
         },
         thumb: {
-         
+          
         },
        
       }),

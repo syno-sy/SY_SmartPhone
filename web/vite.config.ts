@@ -59,6 +59,9 @@ export default defineConfig(() => {
   return {
     plugins: [react(), copyStaticResourceFolders()],
     base: './',
+    server: {
+      port: 4444,
+    },
     build: {
       outDir: 'build',
       rollupOptions: {

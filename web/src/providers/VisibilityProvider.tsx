@@ -30,8 +30,9 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const peekExitTimerRef = useRef<number | null>(null);
   const hideDelayMs = 280;
   const defaultPeekMs = 5000;
-  const peekExitMs = 220;
+  const peekExitMs = 280;
   const [peekExiting, setPeekExiting] = useState(false);
+  const peekJustExitedRef = useRef(false);
 
   const clearPeekTimer = useCallback(() => {
     if (peekTimerRef.current !== null) {
@@ -46,6 +47,7 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
     setPeekExiting(true);
     peekExitTimerRef.current = window.setTimeout(() => {
+      peekJustExitedRef.current = true;
       setPeekVisible(false);
       setPeekExiting(false);
       peekExitTimerRef.current = null;
@@ -60,7 +62,7 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const triggerPeek = useCallback(
     (durationMs?: number) => {
-      if (visible) return;
+      if (visible) setVisible(false);
 
       const parsedDuration = Number(durationMs);
       const safeDuration =
@@ -75,7 +77,7 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         schedulePeekHide();
       }, safeDuration);
     },
-    [clearPeekTimer, visible, schedulePeekHide]
+    [clearPeekTimer, setVisible, visible, schedulePeekHide]
   );
 
   useNuiEvent<boolean>('setVisible', (value) => setVisible(Boolean(value)));
@@ -120,6 +122,12 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     if (visible || peekVisible) {
       setShouldShow(true);
+      return undefined;
+    }
+    // Peek-out animation already ran during peekExiting — hide immediately, no delay needed
+    if (peekJustExitedRef.current) {
+      peekJustExitedRef.current = false;
+      setShouldShow(false);
       return undefined;
     }
     const timeoutId = window.setTimeout(() => setShouldShow(false), hideDelayMs);
