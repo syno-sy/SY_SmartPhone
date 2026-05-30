@@ -1,38 +1,7 @@
-local function toCleanString(value)
-    return ToCleanString(value)
-end
-
-local function toOptionalString(value, maxLen)
-    return ToOptionalString(value, maxLen)
-end
-
-local function normalizeLimit(value, minValue, maxValue, fallback)
-    local safeMin = tonumber(minValue) or 1
-    local safeMax = tonumber(maxValue) or 100
-    local safeFallback = tonumber(fallback) or safeMax
-
-    local parsed = math.floor(tonumber(value) or safeFallback)
-    if parsed < safeMin then
-        parsed = safeMin
-    elseif parsed > safeMax then
-        parsed = safeMax
-    end
-
-    return parsed
-end
-
-local function normalizeTimestamp(value)
-    local text = toCleanString(value)
-    if not text then
-        return os.date('!%Y-%m-%dT%H:%M:%SZ')
-    end
-
-    if text:find('T', 1, true) then
-        return text
-    end
-
-    return (text:gsub(' ', 'T', 1))
-end
+local toCleanString = Utils.ToCleanString
+local toOptionalString = Utils.ToOptionalString
+local normalizeLimit = Utils.NormalizeLimit
+local normalizeTimestamp = Utils.NormalizeTimestamp
 
 local function normalizeChannelType(value)
     local text = toCleanString(value)
@@ -62,28 +31,7 @@ local function normalizeMessageType(value)
     return 'text'
 end
 
-local function normalizeBoolean(value)
-    if value == true then
-        return true
-    end
-
-    if value == false or value == nil then
-        return false
-    end
-
-    local asNumber = tonumber(value)
-    if asNumber ~= nil then
-        return asNumber >= 1
-    end
-
-    local asText = toCleanString(value)
-    if asText then
-        asText = asText:lower()
-        return asText == '1' or asText == 'true' or asText == 'yes' or asText == 'on'
-    end
-
-    return false
-end
+local normalizeBoolean = Utils.NormalizeBoolean
 
 local function normalizeMessageRow(raw)
     if type(raw) ~= 'table' then
@@ -185,18 +133,7 @@ local function normalizeChannels(rawChannels)
     return channels
 end
 
-local function countUnread(channels)
-    if type(channels) ~= 'table' then
-        return 0
-    end
-
-    local total = 0
-    for i = 1, #channels do
-        total = total + math.max(0, math.floor(tonumber(channels[i].unread) or 0))
-    end
-
-    return total
-end
+local countUnread = Utils.CountUnread
 
 local function ensureMessageState()
     local phoneData = EnsurePhoneData()

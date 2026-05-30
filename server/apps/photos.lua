@@ -6,20 +6,8 @@ local function getPlayerIdentifier(src)
     return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
 end
 
-local function toCleanString(value)
-    if value == nil then return nil end
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    return text ~= '' and text or nil
-end
-
-local function toOptionalString(value, maxLen)
-    local text = toCleanString(value)
-    if not text then return nil end
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-    return text
-end
+local toCleanString = Utils.ToCleanString
+local toOptionalString = Utils.ToOptionalString
 
 CreateThread(function()
     MySQL.query([[

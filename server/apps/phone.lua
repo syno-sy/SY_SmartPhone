@@ -19,48 +19,12 @@ local function getPhoneBySource(src)
     return SySmartPhone and SySmartPhone.GetPhoneBySource(src) or tostring(src)
 end
 
-local function toCleanString(value)
-    if value == nil then
-        return nil
-    end
-
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    if text == '' then
-        return nil
-    end
-
-    return text
-end
-
-local function toPhoneKey(value)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    local digitsOnly = text:gsub('%D', '')
-    if digitsOnly ~= '' then
-        return digitsOnly
-    end
-
-    return text
-end
+local toCleanString = Utils.ToCleanString
+local toPhoneKey = Utils.ToPhoneKey
+local sanitizeTableName = Utils.SanitizeTableName
 
 local function toCallIdKey(value)
     return toCleanString(value)
-end
-
-local function sanitizeTableName(value, fallback)
-    if type(value) ~= 'string' or value == '' then
-        return fallback
-    end
-
-    if value:match('^[%w_]+$') then
-        return value
-    end
-
-    print(('[SY_SmartPhone] Invalid table name "%s". Using fallback "%s".'):format(value, fallback))
-    return fallback
 end
 
 local function normalizeCallType(value)
@@ -85,18 +49,7 @@ local function formatRecentCallLabel(createdAt)
     return ('%s:%s'):format(os.date('%H'), os.date('%M'))
 end
 
-local function toTrimmedLimitedString(value, maxLen)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-
-    return text
-end
+local toTrimmedLimitedString = Utils.ToOptionalString
 
 local function normalizeContactPhone(value)
     local cleaned = toTrimmedLimitedString(value, CONTACT_PHONE_MAX_LENGTH)

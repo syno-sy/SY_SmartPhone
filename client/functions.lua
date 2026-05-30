@@ -1,18 +1,11 @@
 local notificationIdCounter = 0
 
 function ToCleanString(value)
-    if value == nil then return nil end
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    return text ~= '' and text or nil
+    return Utils.ToCleanString(value)
 end
 
 function ToOptionalString(value, maxLen)
-    local text = ToCleanString(value)
-    if not text then return nil end
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-    return text
+    return Utils.ToOptionalString(value, maxLen)
 end
 
 function EnsurePhoneData()

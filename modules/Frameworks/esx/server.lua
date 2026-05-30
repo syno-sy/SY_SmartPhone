@@ -48,15 +48,7 @@ end
 local invalidPhoneColumns = {}
 local disableDbPhoneLookup = false
 
-local function toOptionalString(value, maxLen)
-    if type(value) ~= 'string' then return nil end
-    local trimmed = value:gsub('^%s+', ''):gsub('%s+$', '')
-    if trimmed == '' then return nil end
-    if type(maxLen) == 'number' and maxLen > 0 and #trimmed > maxLen then
-        trimmed = trimmed:sub(1, maxLen)
-    end
-    return trimmed
-end
+local toOptionalString = Utils.ToOptionalString
 
 local function getPhoneColumnCandidates()
     local seen, columns = {}, {}

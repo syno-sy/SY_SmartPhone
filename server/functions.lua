@@ -55,11 +55,7 @@ local BASE_DEFAULT_CONFIG = {
     }
 }
 
-local function clamp(v, min, max)
-    if v < min then return min end
-    if v > max then return max end
-    return v
-end
+local clamp = Utils.Clamp
 
 local function shallowCopy(tbl)
     local out = {}
@@ -82,18 +78,7 @@ local function deepCopy(value)
     return out
 end
 
-local function sanitizeTableName(value, fallback)
-    if type(value) ~= 'string' or value == '' then
-        return fallback
-    end
-
-    if value:match('^[%w_]+$') then
-        return value
-    end
-
-    print(('[SY_SmartPhone] Invalid table name "%s". Using fallback "%s".'):format(value, fallback))
-    return fallback
-end
+local sanitizeTableName = Utils.SanitizeTableName
 
 local function toOptionalString(value, maxLen)
     if type(value) ~= 'string' then

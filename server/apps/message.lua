@@ -23,73 +23,11 @@ local ALLOWED_MESSAGE_TYPES = {
     notes = true
 }
 
-local function toCleanString(value)
-    if value == nil then
-        return nil
-    end
-
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    if text == '' then
-        return nil
-    end
-
-    return text
-end
-
-local function toPhoneKey(value)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    local digitsOnly = text:gsub('%D', '')
-    if digitsOnly ~= '' then
-        return digitsOnly
-    end
-
-    return text
-end
-
-local function toOptionalString(value, maxLen)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-
-    return text
-end
-
-local function sanitizeTableName(value, fallback)
-    if type(value) ~= 'string' or value == '' then
-        return fallback
-    end
-
-    if value:match('^[%w_]+$') then
-        return value
-    end
-
-    print(('[SY_SmartPhone] Invalid table name "%s". Using fallback "%s".'):format(value, fallback))
-    return fallback
-end
-
-local function normalizeLimit(value, minValue, maxValue, fallback)
-    local safeMin = tonumber(minValue) or 1
-    local safeMax = tonumber(maxValue) or 100
-    local safeFallback = tonumber(fallback) or safeMax
-
-    local parsed = math.floor(tonumber(value) or safeFallback)
-    if parsed < safeMin then
-        parsed = safeMin
-    elseif parsed > safeMax then
-        parsed = safeMax
-    end
-
-    return parsed
-end
+local toCleanString = Utils.ToCleanString
+local toPhoneKey = Utils.ToPhoneKey
+local toOptionalString = Utils.ToOptionalString
+local sanitizeTableName = Utils.SanitizeTableName
+local normalizeLimit = Utils.NormalizeLimit
 
 local function normalizeChannelType(value)
     local channelType = toCleanString(value)
@@ -119,41 +57,8 @@ local function normalizeMessageType(value)
     return 'text'
 end
 
-local function normalizeBoolean(value)
-    if value == true then
-        return true
-    end
-
-    if value == false or value == nil then
-        return false
-    end
-
-    local asNumber = tonumber(value)
-    if asNumber ~= nil then
-        return asNumber >= 1
-    end
-
-    local asText = toCleanString(value)
-    if asText then
-        asText = asText:lower()
-        return asText == '1' or asText == 'true' or asText == 'yes' or asText == 'on'
-    end
-
-    return false
-end
-
-local function normalizeTimestamp(value)
-    local text = toCleanString(value)
-    if not text then
-        return os.date('!%Y-%m-%dT%H:%M:%SZ')
-    end
-
-    if text:find('T', 1, true) then
-        return text
-    end
-
-    return (text:gsub(' ', 'T', 1))
-end
+local normalizeBoolean = Utils.NormalizeBoolean
+local normalizeTimestamp = Utils.NormalizeTimestamp
 
 local function getPlayerIdentifier(src)
     return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
@@ -182,19 +87,7 @@ local function getSourceByPhoneNumber(phoneNumber)
     return nil
 end
 
-local function countUnread(channels)
-    if type(channels) ~= 'table' then
-        return 0
-    end
-
-    local total = 0
-    for i = 1, #channels do
-        local channel = channels[i]
-        total = total + math.max(0, math.floor(tonumber(channel and channel.unread or 0) or 0))
-    end
-
-    return total
-end
+local countUnread = Utils.CountUnread
 
 local function ensureTables()
     MySQL.query.await(([[

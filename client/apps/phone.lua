@@ -1,9 +1,7 @@
 local DEFAULT_CALL_REPEATS = 10
 local DEFAULT_REPEAT_TIMEOUT = 2500
 
-local function toCleanString(value)
-    return ToCleanString(value)
-end
+local toCleanString = Utils.ToCleanString
 
 local function normalizeContactNumber(value)
     local cleaned = toCleanString(value)
@@ -20,30 +18,7 @@ local function normalizeContactNumber(value)
 end
 
 local function normalizeContactFlag(value)
-    if value == nil then
-        return false
-    end
-
-    if value == true then
-        return true
-    end
-
-    if value == false then
-        return false
-    end
-
-    local asNumber = tonumber(value)
-    if asNumber ~= nil then
-        return asNumber >= 1
-    end
-
-    local asText = toCleanString(value)
-    if asText then
-        asText = asText:lower()
-        return asText == '1' or asText == 'true' or asText == 'yes' or asText == 'on'
-    end
-
-    return false
+    return Utils.NormalizeBoolean(value)
 end
 
 local function normalizeContactEntry(raw)

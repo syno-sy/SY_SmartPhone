@@ -47,17 +47,7 @@ local function getTorchTransform()
     return getPedHandPosition(), getCameraForwardVector()
 end
 
-local function clamp(value, minValue, maxValue)
-    if value < minValue then
-        return minValue
-    end
-
-    if value > maxValue then
-        return maxValue
-    end
-
-    return value
-end
+local clamp = Utils.Clamp
 
 local function getTorchGroundTarget(origin, forward)
     local castDir = vector3(forward.x * 0.45, forward.y * 0.45, -0.9)
