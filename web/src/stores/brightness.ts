@@ -4,11 +4,13 @@ import {
   updatePhoneUiConfig,
   usePhoneUiConfigStore,
 } from './phoneUiConfig';
+import { clamp } from '../utils/math';
 
 const MIN_BRIGHTNESS = 10;
 const MAX_BRIGHTNESS = 100;
 
-const clamp = (value: number) => Math.min(Math.max(Math.round(value), MIN_BRIGHTNESS), MAX_BRIGHTNESS);
+const clampBrightness = (value: number) =>
+  clamp(Math.round(value), MIN_BRIGHTNESS, MAX_BRIGHTNESS);
 
 export async function hydrateBrightnessFromLua() {
   await hydratePhoneUiConfigFromLua();
@@ -19,7 +21,7 @@ export function getBrightness() {
 }
 
 export function setBrightness(value: number) {
-  updatePhoneUiConfig({ brightness: clamp(value) });
+  updatePhoneUiConfig({ brightness: clampBrightness(value) });
 }
 
 export function useBrightnessStore() {

@@ -5,13 +5,13 @@ import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { usePhoneTime } from '../../../hooks/usePhoneTime';
 import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
 import { debugData } from '../../../utils/debugData';
+import { clamp } from '../../../utils/math';
 import classes from './PhoneHeader.module.css';
 
 debugData([
   { action: 'batteryUpdate', data: 90 },
   { action: 'batteryCharging', data: 0 },
 ]);
-const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
 const Wifi = () => <Icon icon="material-symbols:wifi-rounded" width="16" height="16" />;
 const Cellular = () => (
   <Icon icon="material-symbols:android-cell-5-bar-rounded" width="16" height="16" />

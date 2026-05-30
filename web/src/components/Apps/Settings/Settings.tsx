@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
 import { useStackNav } from '../../../hooks/useStackNav';
-import { setStatusBarOverride } from '../../../stores/statusBar';
+import { useAppStatusBar } from '../../../hooks/useAppStatusBar';
 import HomeSettings from './HomeSettings';
 import classes from './Settings.module.css';
 import About from './modules/About/About';
@@ -44,10 +44,7 @@ function Settings() {
   const { colorScheme } = useMantineColorScheme();
   const settingsBackground = colorScheme === 'dark' ? '#000' : '#fff';
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, []);
+  useAppStatusBar();
 
   const { current, push, back } = useStackNav<SettingsRouteName>('home');
   const [transitionKey, setTransitionKey] = useState(0);

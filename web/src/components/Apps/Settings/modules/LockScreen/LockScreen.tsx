@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, Center, Group, PinInput, Text, useMantineColorScheme } from '@mantine/core';
 import { requestLockScreen } from '../../../../../stores/lockScreen';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { useAppStatusBar } from '../../../../../hooks/useAppStatusBar';
 import SettingsModuleHeader from '../../SettingsModuleHeader';
 import SettingsModulePaper from '../../SettingsModulePaper';
 
@@ -17,10 +17,7 @@ function LockScreen({ onBack }: { onBack: () => void }) {
   const { homePassword } = usePhoneUiConfigStore();
   const [pin, setPin] = useState(homePassword);
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   useEffect(() => {
     setPin(normalizePin(homePassword));

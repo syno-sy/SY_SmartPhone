@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { Icon } from '@iconify/react';
 import { Box, Flex, Tabs, Text, useMantineColorScheme } from '@mantine/core';
-import { setStatusBarOverride } from '../../stores/statusBar';
+import { useAppStatusBar } from '../../hooks/useAppStatusBar';
 import classes from './AppTemplate.module.css';
 
 export type AppTabInput = {
@@ -83,10 +83,7 @@ export default function AppTemplate({
 }: AppTemplateProps) {
   const { colorScheme } = useMantineColorScheme();
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   const allowedValues = useMemo(() => new Set(tabs.map((t) => t.value)), [tabs]);
 

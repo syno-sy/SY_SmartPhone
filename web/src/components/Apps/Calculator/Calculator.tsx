@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { Box } from '@mantine/core';
-import { setStatusBarOverride } from '../../../stores/statusBar';
+import { useAppStatusBar } from '../../../hooks/useAppStatusBar';
 import { safeEvalMath } from './safeEvalMath';
 import classes from './Calculator.module.css';
 
 function Calculator() {
-  useEffect(() => {
-    setStatusBarOverride('light');
-    return () => setStatusBarOverride(null);
-  }, []);
+  useAppStatusBar('light');
 
   const [input, setInput] = useState<string>('0');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -194,7 +191,6 @@ function Calculator() {
           </div>
         </div>
       </div>
-      {/* </div> */}
     </Box>
   );
 }

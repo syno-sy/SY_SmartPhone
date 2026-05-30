@@ -1,7 +1,6 @@
-import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import { Box, Group, Paper, Text, ThemeIcon, useMantineColorScheme } from '@mantine/core';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { useAppStatusBar } from '../../../../../hooks/useAppStatusBar';
 import SettingsModuleHeader from '../../SettingsModuleHeader';
 
 type AboutProps = {
@@ -10,10 +9,7 @@ type AboutProps = {
 
 function About({ onBack }: AboutProps) {
   const { colorScheme } = useMantineColorScheme();
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, []);
+  useAppStatusBar();
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
       <SettingsModuleHeader title="About" onBack={onBack}></SettingsModuleHeader>

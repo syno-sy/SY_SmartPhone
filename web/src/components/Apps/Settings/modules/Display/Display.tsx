@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import {
   Box,
@@ -16,7 +15,7 @@ import { useLocales } from '../../../../../providers/LocaleProvider';
 import { useBrightnessStore } from '../../../../../stores/brightness';
 import OffsetSegmentedControl from '../../../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { useAppStatusBar } from '../../../../../hooks/useAppStatusBar';
 import SettingsModuleHeader from '../../SettingsModuleHeader';
 import SettingsModulePaper from '../../SettingsModulePaper';
 
@@ -29,10 +28,7 @@ function Display({ onBack }: { onBack: () => void }) {
     getInitialValueInEffect: true,
   });
 
-  useEffect(() => {
-    setStatusBarOverride(computedColorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [computedColorScheme]);
+  useAppStatusBar();
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
       <SettingsModuleHeader title={t('settings.display')} onBack={onBack} />
@@ -99,7 +95,9 @@ function Display({ onBack }: { onBack: () => void }) {
         <SettingsModulePaper title={t('settings.timeDisplay')}>
           <OffsetSegmentedControl
             value={timeDisplay}
-            onChange={(v: string) => updatePhoneUiConfig({ timeDisplay: v === 'game' ? 'game' : 'local' })}
+            onChange={(v: string) =>
+              updatePhoneUiConfig({ timeDisplay: v === 'game' ? 'game' : 'local' })
+            }
             data={[
               { label: t('settings.timeLocal'), value: 'local' },
               { label: t('settings.timeGame'), value: 'game' },

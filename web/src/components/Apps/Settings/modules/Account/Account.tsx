@@ -15,7 +15,7 @@ import {
   usePhoneUiConfigStore,
   type PhoneAccount,
 } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { useAppStatusBar } from '../../../../../hooks/useAppStatusBar';
 import SettingsModuleHeader from '../../SettingsModuleHeader';
 import SettingsModulePaper from '../../SettingsModulePaper';
 
@@ -34,10 +34,7 @@ function Account({ onBack }: { onBack: () => void }) {
   const { phoneAccount } = usePhoneUiConfigStore();
   const [form, setForm] = useState<PhoneAccount>(phoneAccount);
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   useEffect(() => {
     setForm(phoneAccount);
