@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import {
   Badge,
@@ -13,7 +12,7 @@ import {
   UnstyledButton,
   useMantineColorScheme,
 } from '@mantine/core';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { useAppStatusBar } from '../../../../../hooks/useAppStatusBar';
 import { useWallpaperStore } from '../../../../../stores/wallpaper';
 import SettingsModuleHeader from '../../SettingsModuleHeader';
 import { WallpaperData } from './WallpaperData';
@@ -28,10 +27,7 @@ function Wallpaper({ onBack }: WallpaperProps) {
 
   const selectedId = WallpaperData.find((x) => x.src === wallpaperSrc)?.id ?? 1;
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">

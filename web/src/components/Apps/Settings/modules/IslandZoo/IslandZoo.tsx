@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import {
   Box,
   Group,
@@ -12,7 +11,7 @@ import {
 } from '@mantine/core';
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { useAppStatusBar } from '../../../../../hooks/useAppStatusBar';
 import SettingsModuleHeader from '../../SettingsModuleHeader';
 import SettingsModulePaper from '../../SettingsModulePaper';
 
@@ -40,10 +39,7 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
   const { colorScheme } = useMantineColorScheme();
   const { islandZoo, islandZooAnimal } = usePhoneUiConfigStore();
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
@@ -85,8 +81,6 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
                       aspectRatio: '1',
                       borderRadius: 8,
                       overflow: 'hidden',
-                      // backgroundColor:
-                      //   colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
                     }}
                   >
                     <Image
@@ -97,9 +91,6 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
                       h="100%"
                     />
                   </Box>
-                  {/* <Text size="xs" ta="center" mt={4} lineClamp={1}>
-                    {t(animal.labelKey)}
-                  </Text> */}
                 </Paper>
               );
             })}

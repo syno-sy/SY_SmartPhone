@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { useMantineColorScheme } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { fetchPhotosLibrary } from '../../../stores/photosStore';
-import { setStatusBarOverride } from '../../../stores/statusBar';
+import { useAppStatusBar } from '../../../hooks/useAppStatusBar';
 import { debugData } from '../../../utils/debugData';
 import AppTemplate, { createAppTabs } from '../AppTemplate';
 import AlbumsPanel from './AlbumsPanel';
@@ -26,13 +25,9 @@ debugData([
 ]);
 
 function Photos() {
-  const { colorScheme } = useMantineColorScheme();
   const { t } = useLocales();
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   useEffect(() => {
     void fetchPhotosLibrary();

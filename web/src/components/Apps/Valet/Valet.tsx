@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Box, useMantineColorScheme } from '@mantine/core';
+import { Box } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { setStatusBarOverride } from '../../../stores/statusBar';
+import { useAppStatusBar } from '../../../hooks/useAppStatusBar';
 import { debugData } from '../../../utils/debugData';
 import { fetchNui } from '../../../utils/fetchNui';
 import ValetHome from './ValetHome';
@@ -78,16 +78,12 @@ debugData([
 ]);
 
 function Valet() {
-  const { colorScheme } = useMantineColorScheme();
   const { t } = useLocales();
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [playerName, setPlayerName] = useState<string>(t('valet.bankAccountFallback'));
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
 
   useNuiEvent<Vehicle[]>('setVehicles', (data) => setVehicles(data ?? []));
   useNuiEvent('closeUI', () => setSelectedVehicle(null));

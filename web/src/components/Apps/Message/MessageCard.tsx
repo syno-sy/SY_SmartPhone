@@ -1,5 +1,6 @@
 import { Avatar, Badge, Group, Paper, Text } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { formatClockTime } from '../../../utils/formatTime';
 import type { MessageChannel } from './types';
 
 type MessageCardProps = {
@@ -7,23 +8,6 @@ type MessageCardProps = {
   getDisplayName?: (phone: string | null) => string | null;
   onClick: (channel: MessageChannel) => void;
 };
-
-function toDate(value: string | null | undefined) {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function formatTimeLabel(value: string | null | undefined) {
-  const date = toDate(value);
-  if (!date) return '--:--';
-
-  return new Intl.DateTimeFormat(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-}
 
 function resolveChannelName(
   channel: MessageChannel,
@@ -86,7 +70,7 @@ export default function MessageCard({ channel, getDisplayName, onClick }: Messag
               </Text>
 
               <Text size="xs" c="dimmed">
-                {formatTimeLabel(channel.last_message_at ?? channel.created_at)}
+                {formatClockTime(channel.last_message_at ?? channel.created_at)}
               </Text>
             </Group>
 

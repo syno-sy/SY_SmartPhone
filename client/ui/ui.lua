@@ -6,7 +6,6 @@ CreateThread(function()
 end)
 
 local lockScreenTorchEnabled = false
-local notificationIdCounter = 0
 
 local function generateNotificationId(prefix)
     if type(GenerateNotificationId) == 'function' then

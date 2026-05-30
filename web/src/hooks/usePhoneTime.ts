@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNuiEvent } from './useNuiEvent';
 import { usePhoneUiConfigStore } from '../stores/phoneUiConfig';
+import { formatClockTime } from '../utils/formatTime';
 
 type GameTimePayload = {
   hours?: number;
@@ -52,11 +53,7 @@ export function usePhoneTime() {
       };
     }
     return {
-      timeLabel: new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(localDate),
+      timeLabel: formatClockTime(localDate),
       dateLabel: new Intl.DateTimeFormat(undefined, {
         weekday: 'short',
         day: 'numeric',

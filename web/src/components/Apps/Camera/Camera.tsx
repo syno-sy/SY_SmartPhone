@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Carousel } from '@mantine/carousel';
 import { Box, Center, Flex, Image, Loader, Text, UnstyledButton } from '@mantine/core';
+import { useAppStatusBar } from '../../../hooks/useAppStatusBar';
 import { fetchPhotosLibrary } from '../../../stores/photosStore';
-import { setStatusBarOverride } from '../../../stores/statusBar';
 import { ensureSecureUrl } from '../../../utils/cdn';
 import { fetchNui } from '../../../utils/fetchNui';
 import classes from './Camera.module.css';
@@ -31,11 +31,10 @@ export default function Camera() {
   const flashRef = useRef<HTMLDivElement>(null);
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Merged mount/unmount effect
+  useAppStatusBar('light');
+
   useEffect(() => {
-    setStatusBarOverride('light');
     return () => {
-      setStatusBarOverride(null);
       if (flashTimeoutRef.current) clearTimeout(flashTimeoutRef.current);
     };
   }, []);
@@ -115,14 +114,7 @@ export default function Camera() {
           onClick={openPhotosApp}
           aria-label="Open Photos"
         >
-          <Image
-            src={lastPhotoUrl}
-            alt=""
-            w="100%"
-            h="100%"
-            fit="cover"
-            radius="sm"
-          />
+          <Image src={lastPhotoUrl} alt="" w="100%" h="100%" fit="cover" radius="sm" />
         </UnstyledButton>
       )}
     </Box>

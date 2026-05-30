@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import {
   Avatar,
@@ -13,7 +13,7 @@ import {
 } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../stores/statusBar';
+import { useAppStatusBar } from '../../../hooks/useAppStatusBar';
 import { fetchNui } from '../../../utils/fetchNui';
 import { SettingsRow } from './SettingsRow';
 
@@ -92,10 +92,7 @@ export default function HomeSettings({
     openAccount: onOpenAccount,
   };
   const { colorScheme } = useMantineColorScheme();
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar();
   return (
     <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
       <Text fw={600}>{t('settings.settings')}</Text>

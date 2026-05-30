@@ -39,7 +39,6 @@ server_scripts {
   'modules/Frameworks/qbcore/server.lua',
   'modules/Frameworks/qbox/server.lua',
   'server/functions.lua',
-  'server/server.lua',
   'server/apps/camera.lua',
   'server/apps/message.lua',
   'server/apps/phone.lua',
