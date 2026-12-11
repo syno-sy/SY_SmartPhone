@@ -1,4 +1,4 @@
-/* Ring and in-call screens. Values follow codem's callring / callscreen / callgroup. */
+/* Incoming, active, and group call screens. */
 
 .screen {
   --call-green: #30d158;

@@ -21,7 +21,7 @@ const FIELDS = [
   { key: 'number', labelKey: 'contacts.phoneNumber', icon: 'solar:phone-bold', color: '#30d158' },
 ] as const;
 
-/** codem "Fruit ID": a profile card, then one row per account field; a row edits its field. */
+/** The account page shows a profile card and one editable row per field. */
 function Account({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { openTextModal } = usePhoneModal();

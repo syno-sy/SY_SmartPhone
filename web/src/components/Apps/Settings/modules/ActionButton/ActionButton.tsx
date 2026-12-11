@@ -18,7 +18,7 @@ export const ACTION_MODE_META: Record<ActionMode, { icon: string; color: string 
   camera: { icon: 'solar:camera-bold', color: '#8e8e93' },
 };
 
-/** codem "Engage Button": the button in the middle, its neighbours either side, and dots. */
+/** The selected Action Button mode appears between adjacent modes with a page indicator. */
 function ActionButton({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { actionButton } = usePhoneUiConfigStore();

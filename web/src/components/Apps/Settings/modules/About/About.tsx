@@ -6,13 +6,13 @@ import classes from '../../Settings.module.css';
 
 export const PHONE_VERSION = '2.0';
 
-/** A stable serial from the phone number (codem leaves it as "---"). */
+/** A stable serial from the phone number. */
 const serialOf = (number: string) => {
   const digits = number.replace(/\D/g, '');
   return digits ? `SY${digits.padStart(8, '0').slice(-8)}` : '---';
 };
 
-/** codem About: the phone with its wallpaper, four stat chips and the account details. */
+/** The About screen shows the phone with its wallpaper, four stat chips and the account details. */
 function About({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { level } = useBattery();

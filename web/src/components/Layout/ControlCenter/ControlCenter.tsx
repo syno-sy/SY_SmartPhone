@@ -46,7 +46,7 @@ type BarProps = {
   iconAction?: { label: string; onClick: () => void };
 };
 
-/** codem .cc-bar: a full-width fill with an invisible native range on top. */
+/** Full-width level indicator with an invisible native range above it. */
 function Bar({ value, min, label, icon, onChange, iconAction }: BarProps) {
   return (
     <div className={classes.bar}>
@@ -87,7 +87,7 @@ type ControlCenterProps = {
   locked: boolean;
 };
 
-/** Codem-style Control Center (.cc-*): opened from the status icons, closed by tapping empty space. */
+/** Control Center opens from the status icons and closes when the backdrop is tapped. */
 export function ControlCenter({ opened, onClose, battery, locked }: ControlCenterProps) {
   const { t } = useLocales();
   const { setColorScheme } = useMantineColorScheme();

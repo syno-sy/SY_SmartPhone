@@ -28,7 +28,7 @@ const subscribe = (listener: () => void) => {
 
 export const useSignalLevel = () => useSyncExternalStore(subscribe, () => level);
 
-/** Which app each NUI request belongs to, as codem maps its events to apps. */
+/** Maps NUI requests to the apps that own them. */
 function appOf(eventName: string): string | null {
   if (/^message:(sendMoney|payRequest|getBalance)$/.test(eventName)) return 'banking';
   if (eventName.startsWith('message:')) return 'message';
@@ -40,7 +40,7 @@ function appOf(eventName: string): string | null {
 
 let lastNoticeAt = 0;
 
-/** Why a request cannot reach the server right now (codem D), or null when it may go. */
+/** Why a request cannot reach the server right now, or null when it may go. */
 export function networkBlock(eventName: string): 'airplane' | 'no_signal' | null {
   const app = appOf(eventName);
   if (!app || rules[app] == null) return null;
@@ -48,7 +48,7 @@ export function networkBlock(eventName: string): 'airplane' | 'no_signal' | null
   return level < rules[app] ? 'no_signal' : null;
 }
 
-/** codem's "No Signal" / "Airplane Mode On" banner; once per 3 s, as one screen sends several requests. */
+/** Limit network warning banners to one every 3 seconds. */
 export function showNetworkNotice(reason: 'airplane' | 'no_signal') {
   if (Date.now() - lastNoticeAt < 3000) return;
   lastNoticeAt = Date.now();

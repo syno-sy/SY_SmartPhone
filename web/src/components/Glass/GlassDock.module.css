@@ -1,4 +1,4 @@
-/* Sizes from codem's app docks: 312u bar + 10u gap + 58u round button, 58u tall. */
+/* App dock dimensions. 312u bar + 10u gap + 58u round button, 58u tall. */
 .root {
   --dock-height: calc(58 * var(--u));
   --dock-bar-width: calc(312 * var(--u));
@@ -160,7 +160,7 @@
   }
 }
 
-/* codem .ntx-tool: a pressable label in the bar. */
+/* Label for a dock action. */
 .tool {
   position: relative;
   z-index: 1;

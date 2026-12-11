@@ -22,7 +22,7 @@ const HOURS = Array.from({ length: 24 }, (_, i) => String(i));
 const SIXTY = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const RING = 2 * Math.PI * 21;
 
-/** codem's timers: running ones on top, the H/M/S wheels, a label and recent timers. */
+/** Running timers appear above the timer editor and recent timers. */
 export default function Timers() {
   const { t } = useLocales();
   const { timers, recents } = useClock();
@@ -158,7 +158,7 @@ function TimerCard({ timer, now }: { timer: Timer; now: number }) {
   const left = timerLeft(timer, now);
   const paused = timer.endsAt === null;
   const name = timer.label || t('clock.timer');
-  // In game time a real-time end would not match the phone clock, as codem.
+  // A real-time countdown can differ from the in-game clock.
   const ends = !paused && timeDisplay === 'local' ? new Date(now + left) : null;
   const endsText = ends
     ? clockTime(t, ends.getHours(), ends.getMinutes(), timeFormat === '12')

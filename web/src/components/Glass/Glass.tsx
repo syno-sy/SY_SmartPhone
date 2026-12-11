@@ -35,7 +35,7 @@ const toLength = (value: number | string) =>
   typeof value === 'number' ? `calc(${value} * var(--u))` : value;
 
 /**
- * Frosted-glass surface (codem "chrome" look): translucent gradient, blurred backdrop,
+ * Frosted-glass surface: translucent gradient, blurred backdrop,
  * a bright top rim and a soft drop shadow. Light/dark aware. Use it for any floating
  * control: tab bars, round buttons, toolbars, chips.
  */

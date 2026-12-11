@@ -18,14 +18,14 @@ debugData([
   { action: 'signalUpdate', data: 2 },
 ]);
 const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
-// codem's status bar glyphs (Dj, lj): signal bars, wifi and battery drawn as SVG.
+// Status bar SVGs for signal bars, Wi-Fi, and battery.
 const CELL_BARS = [
   'M2.13333 7.54H1.06667C0.47756 7.54 0 8.06 0 8.71V11.05C0 11.7 0.47756 12.23 1.06667 12.23H2.13333C2.72244 12.23 3.2 11.7 3.2 11.05V8.71C3.2 8.06 2.72244 7.54 2.13333 7.54Z',
   'M7.43411 5.09H6.36745C5.77834 5.09 5.30078 5.63 5.30078 6.28V11.04C5.30078 11.69 5.77834 12.23 6.36745 12.23H7.43411C8.02322 12.23 8.50078 11.69 8.50078 11.04V6.28C8.50078 5.63 8.02322 5.09 7.43411 5.09Z',
   'M11.7659 2.45H12.8326C13.4217 2.45 13.8992 2.97 13.8992 3.62V11.05C13.8992 11.7 13.4217 12.23 12.8326 12.23H11.7659C11.1768 12.23 10.6992 11.7 10.6992 11.05V3.62C10.6992 2.97 11.1768 2.45 11.7659 2.45Z',
   'M19.2 1.15C19.2 0.51 18.7224 0 18.1333 0H17.0667C16.4776 0 16 0.51 16 1.15V11.08C16 11.71 16.4776 12.23 17.0667 12.23H18.1333C18.7224 12.23 19.2 11.71 19.2 11.08V1.15Z',
 ];
-/** `level` 0-4 from client/signal.lua; bars above it are dimmed, as codem. */
+/** `level` 0-4 from client/signal.lua; bars above it are dimmed. */
 const Cellular = ({ level }: { level: number }) => (
   <svg className={classes.cellIcon} fill="none" viewBox="0 0 19.2 12.2264" aria-hidden="true">
     {CELL_BARS.map((d, index) => (
@@ -47,7 +47,7 @@ const Airplane = () => (
   <Icon icon="material-symbols:flight-rounded" className={classes.planeIcon} />
 );
 
-/** codem battery: outlined case and cap, fill green while charging and red under 20 %. */
+/** The battery fill is green while charging and red under 20%. */
 function Battery({ percentage, charging }: { percentage: number; charging: boolean }) {
   const pct = clamp(percentage, 0, 100);
   const fill = charging ? '#78D97D' : pct < 20 ? '#EF6262' : 'currentColor';

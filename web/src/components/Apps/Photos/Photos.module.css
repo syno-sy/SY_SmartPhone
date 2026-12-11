@@ -49,7 +49,7 @@
   border-radius: var(--mantine-radius-card);
 }
 
-/* Full-width image on black, as codem. */
+/* Full-width image on a black background. */
 .viewer {
   display: grid;
   flex: 1;
@@ -59,7 +59,7 @@
   outline: none;
 }
 
-/* codem phd-top: back at the left edge, date and time centred on the screen. */
+/* Back button on the left, with the date and time centred on the screen. */
 .viewerHeader {
   position: relative;
   width: 100%;
@@ -149,7 +149,7 @@
   padding-top: 0;
 }
 
-/* Chosen filter and grouping: blue, as codem. */
+/* The selected filter and grouping use the blue accent. */
 .menuItem[data-active] {
   color: var(--mantine-color-blue-4);
 }

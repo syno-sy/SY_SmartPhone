@@ -383,7 +383,7 @@ export default function Phone() {
         className: classes.app,
         inlinePadding: 0,
         bottomInset: 0,
-        // The dock sits above the list headers and search results (codem z-order).
+        // The dock sits above the list headers and search results.
         styles: { root: { paddingTop: 0 }, content: { padding: 0 }, footer: { zIndex: 5 } },
       }}
     >

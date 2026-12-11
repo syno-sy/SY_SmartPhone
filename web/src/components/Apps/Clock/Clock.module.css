@@ -1,4 +1,4 @@
-/* Clock app. Values follow codem's ClockApp (iOS, .clk-*), with iOS light colours in light mode. */
+/* Clock app styles and light-mode colours. */
 
 .app,
 .editor {
@@ -19,7 +19,7 @@
   --clk-lap: #64d2ff;
   --app-accent: var(--clk-accent);
   --pill-accent: var(--clk-accent);
-  /* SettingsGroup rows (codem .clk-group / .clk-row). */
+  /* SettingsGroup rows. */
   --settings-card: var(--clk-card);
   --settings-text: var(--clk-text);
   --settings-dim: var(--clk-dim);

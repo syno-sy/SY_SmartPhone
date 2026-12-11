@@ -53,7 +53,7 @@
   }
 }
 
-/* ---- codem Settings look (SettingsApp .sgh-* / .sp__*); u = 1/956 of the device height ---- */
+/* ---- Settings styles. One unit is 1/956 of the device height ---- */
 .viewport {
   --settings-bg: #000;
   --settings-card: #1c1c1e;
@@ -403,7 +403,7 @@
   background: var(--settings-hair);
 }
 
-/* ---- sub-page header (codem .sp__head): glass back button and a left title ---- */
+/* ---- sub-page header: glass back button and a left title ---- */
 .pageHead {
   display: flex;
   align-items: center;
@@ -432,7 +432,7 @@
   cursor: pointer;
 }
 
-/* ---- Fruit ID card (codem .spf) ---- */
+/* ---- Fruit ID card ---- */
 .idCard {
   position: relative;
   display: flex;
@@ -473,7 +473,7 @@
   }
 }
 
-/* ---- App Icons (codem .sgi) ---- */
+/* ---- App Icons ---- */
 .iconSets {
   display: flex;
   flex-direction: column;
@@ -536,7 +536,7 @@
   }
 }
 
-/* ---- Notifications preview (codem .sgn-stage) ---- */
+/* ---- Notifications preview ---- */
 .notifStage {
   display: flex;
   flex-direction: column;
@@ -603,7 +603,7 @@
   background: #ff2d55 !important;
 }
 
-/* ---- Display & Brightness (codem .sgd) ---- */
+/* ---- Display & Brightness ---- */
 .modes {
   display: flex;
   justify-content: space-evenly;
@@ -728,7 +728,7 @@
   }
 }
 
-/* ---- Language and Date & Time (codem .sgl / .stw) ---- */
+/* ---- Language and Date & Time ---- */
 .langHero {
   display: flex;
   flex-direction: column;
@@ -797,7 +797,7 @@
   }
 }
 
-/* ---- About (codem .sga) ---- */
+/* ---- About ---- */
 .aboutPhone {
   width: calc(110 * var(--u));
   height: calc(220 * var(--u));
@@ -832,7 +832,7 @@
   }
 }
 
-/* ---- Wallpaper (codem .sgw) ---- */
+/* ---- Wallpaper ---- */
 .wpCurrent {
   display: flex;
   flex-direction: column;
@@ -932,7 +932,7 @@
   }
 }
 
-/* ---- Action Button (codem .sta "Engage Button") ---- */
+/* ---- Action Button ---- */
 .abStage {
   display: flex;
   flex-direction: column;

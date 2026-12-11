@@ -63,7 +63,6 @@ export default function HomeSettings({ open }: { open: (page: SettingsPageId) =>
   );
 
   return (
-    // codem .sgh-scroll: 62u to the title, 18u sides, 48u after the last group
     <PhoneAppPage
       background="var(--settings-bg)"
       inlinePadding="calc(18 * var(--u))"

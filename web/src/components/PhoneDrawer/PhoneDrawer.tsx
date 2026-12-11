@@ -18,7 +18,7 @@ import { useReducedMotion } from '@mantine/hooks';
 import { useLocales } from '../../providers/LocaleProvider';
 import classes from './PhoneDrawer.module.css';
 
-/** Own selectors (the codem-style heading) plus every Mantine Drawer selector. */
+/** Own selectors (the drawer heading) plus every Mantine Drawer selector. */
 export type PhoneDrawerStylesNames =
   'heading' | 'badge' | 'headingText' | 'headingTitle' | 'description' | DrawerStylesNames;
 
@@ -45,10 +45,10 @@ export interface PhoneDrawerProps
   description?: ReactNode;
   /** Icon shown in the 48u rounded badge left of the title. */
   icon?: ReactNode;
-  /** Badge background; defaults to codem's SDrop blue gradient. */
+  /** The badge defaults to the blue SDrop gradient. */
   badgeGradient?: MantineGradient;
   /**
-   * Sheet height. 'auto' (default) fits the content like codem's sheets.
+   * Sheet height. 'auto' (default) fits the content.
    * Numbers are px of the original 680px design; strings are CSS lengths.
    */
   height?: number | string;
@@ -121,7 +121,7 @@ function mergeStyles(...items: (Record<string, CSSProperties | undefined> | unde
 }
 
 /**
- * Codem-style bottom sheet for the phone screen, built on Mantine's Drawer.
+ * Bottom sheet for the phone screen, built on Mantine's Drawer.
  * It renders in the phone's drawer layer, fits its content by default, and
  * stays within the visible screen instead of running under the frame's bezel.
  */

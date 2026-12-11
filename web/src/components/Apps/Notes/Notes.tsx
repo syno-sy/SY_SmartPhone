@@ -41,7 +41,7 @@ type Translate = ReturnType<typeof useLocales>['t'];
 const ACCENT = 'var(--ntx-accent)';
 const DAY_MS = 86_400_000;
 
-/** codem shows dates as 13.09.2026. */
+/** Formats dates as DD.MM.YYYY. */
 function formatDate(time: number) {
   const date = new Date(time);
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -299,7 +299,7 @@ export default function Notes() {
 }
 
 /**
- * codem's note sheet. A new note saves with Done; an open note saves itself on the way back
+ * Done saves a new note. Going back saves an existing note
  * and has Share (SDrop), Message and Delete in the dock.
  */
 function NoteEditor({
@@ -325,7 +325,7 @@ function NoteEditor({
   const titleRef = useRef<HTMLInputElement>(null);
   const draft = { title: title.trim(), body: body.trim() };
 
-  // Focus a new note once the sheet has slid in (codem waits 420 ms too): focusing while it is
+  // Focus a new note once the sheet has slid in: focusing while it is
   // still off-screen makes the browser scroll the field into view and cuts the slide short.
   useEffect(() => {
     if (note) return;

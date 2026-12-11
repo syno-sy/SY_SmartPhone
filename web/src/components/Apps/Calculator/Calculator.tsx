@@ -22,7 +22,7 @@ const KEYBOARD: Record<string, CalcKey> = {
   ',': '.',
 };
 
-/** codem's calculator: AC, ±, %, an orange operator column, a wide 0. */
+/** Calculator layout with AC, ±, %, an orange operator column, and a wide 0. */
 function Calculator() {
   const { t } = useLocales();
   const [state, setState] = useState(INITIAL);

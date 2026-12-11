@@ -82,7 +82,7 @@ function GlassDialogInput({
 }
 
 /**
- * Centered frosted-glass dialog (codem "dlg"): title, description, optional
+ * Centered frosted-glass dialog: title, description, optional
  * fields and a row of pill buttons. Renders inside the nearest positioned
  * ancestor, so it stays on the phone screen. Escape closes it.
  */

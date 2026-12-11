@@ -1,4 +1,4 @@
-/* Messages app. Values follow codem's msx (inbox), mcx (chat) and nmx (new message) sheets. */
+/* Messages styles for the inbox, chat, and compose surfaces. */
 
 .screen,
 .drawer {
@@ -2351,7 +2351,7 @@
   margin: calc(6 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u));
 }
 
-/* Reactions, replies, forwards and GIFs (codem mcx-ctx-reactions, mcx-reaction, mcx-quote, mcx-reply). */
+/* Reactions, replies, forwards and GIFs. */
 
 .ctxReactions {
   display: flex;

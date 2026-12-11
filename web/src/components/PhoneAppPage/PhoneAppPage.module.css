@@ -1,5 +1,5 @@
 /*
- * Codem app page: the content area starts below the status bar (safe top), runs to the
+ * The content area starts below the status bar (safe top), runs to the
  * bottom edge of the screen (the home indicator floats over it), and fades at the top
  * edge once scrolled. u = 1/956 of the device height.
  */
@@ -42,7 +42,7 @@
 .content {
   min-height: 100%;
   padding-inline: var(--page-inline, var(--page-inline-default));
-  /* first line lands where codem puts it; with a header, it sits right under it */
+  /* With a header, content starts directly below it. */
   padding-top: calc(var(--page-content-top) - var(--page-safe-top));
   padding-bottom: var(--page-bottom, var(--page-safe-bottom));
 }

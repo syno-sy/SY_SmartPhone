@@ -11,7 +11,7 @@ import {
 } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
-/** codem Microphone: Automatic, or one of this PC's input devices for voice messages and voicemail. */
+/** Choose automatic input or a specific microphone for voice messages and voicemail. */
 function Microphone({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const [choice, setChoice] = useState(getMicChoice);

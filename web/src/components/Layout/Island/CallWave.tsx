@@ -11,7 +11,7 @@ const BARS = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 /**
- * A waveform of thin bars on the call pill (codem di-bars), driven by voice: orange while you talk, green while someone
+ * A waveform of thin bars on the call pill, driven by voice: orange while you talk, green while someone
  * else does, both colours mixed when you talk together. Still bars when nobody talks.
  */
 export function CallWave() {

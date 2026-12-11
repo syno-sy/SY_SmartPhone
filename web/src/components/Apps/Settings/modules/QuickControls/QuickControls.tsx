@@ -8,7 +8,7 @@ import { PillSwitch } from '../../../../Switch/PillSwitch';
 import { SettingsGlyph } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
-// codem .sgh-tiles: icon gradients from its SettingsApp
+// Quick Controls tile gradients.
 const CONTROLS = [
   {
     id: 'airplaneMode',

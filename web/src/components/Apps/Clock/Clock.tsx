@@ -7,7 +7,7 @@ import Stopwatch from './Stopwatch';
 import Timers from './Timers';
 import classes from './Clock.module.css';
 
-/** codem ClockApp (iOS): Alarms, Stopwatch and Timers. Alarms and timers ring through ClockRunner. */
+/** Alarms and timers ring through ClockRunner even when the Clock app is closed. */
 export default function Clock() {
   const { t } = useLocales();
   // Tab values from createAppTabs: 1 Alarms, 2 Stopwatch, 3 Timers.

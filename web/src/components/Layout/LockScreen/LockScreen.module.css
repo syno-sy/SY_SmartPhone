@@ -11,7 +11,7 @@
   animation: lockScreenIn 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* codem lsIn: the lock screen drops in from the top. */
+/* The lock screen drops in from the top. */
 @keyframes lockScreenIn {
   0% {
     opacity: 0;
@@ -36,7 +36,7 @@
   min-height: 0;
 }
 
-/* codem .ls-datetime: date 22u and time 86u, 80u from the top. */
+/* The 22u date and 86u clock start 80u from the top. */
 .clockBlock {
   position: absolute;
   top: calc(80 * var(--u));
@@ -67,7 +67,7 @@
   align-items: center;
 }
 
-/* codem .ls-nc: Notification Center under the clock, above the torch and camera buttons. */
+/* Notification Center between the clock and lock-screen actions. */
 .nc {
   position: absolute;
   top: calc(212 * var(--u));
@@ -183,7 +183,7 @@
   }
 }
 
-/* codem .ls-bottom / .ls-btn: 64u glass circles, 40u from the edges. */
+/* 64u lock-screen buttons, 40u from the edges. */
 .quickActions {
   position: absolute;
   bottom: calc(40 * var(--u));
@@ -228,7 +228,7 @@
   height: calc(29 * var(--u));
 }
 
-/* Passcode (codem .ps-*): blurred wallpaper, 80u keys, dots that shake red on a wrong PIN. */
+/* Passcode: blurred wallpaper, 80u keys, dots that shake red on a wrong PIN. */
 .passcode {
   position: absolute;
   inset: 0;

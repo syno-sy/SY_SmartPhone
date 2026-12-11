@@ -6,7 +6,7 @@ import type { PhoneContact, RecentCall } from './phone.types';
 import { clock, digitsOnly, findContact } from './phoneFormat';
 import classes from './Phone.module.css';
 
-/** Dock search: matching contacts, then matching calls (codem `sr`). */
+/** Dock search: matching contacts, then matching calls. */
 export default function PhoneSearch({
   query,
   calls,

@@ -37,7 +37,7 @@ const SOURCES = [
   { id: 'ai', labelKey: 'settings.wpAi', icon: 'solar:magic-stick-3-bold', color: '#0a84ff' },
 ] as const;
 
-/** codem Wallpaper: the current wallpaper on a lock and a home screen, sources, then ours. */
+/** Wallpaper settings show previews, image sources, and built-in wallpapers. */
 function Wallpaper({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { timeLabel, dateLabel } = usePhoneTime();

@@ -36,7 +36,7 @@ type WheelPickerProps = {
   'aria-label': string;
 };
 
-/** codem's iOS wheel (clk-wheel): drag, flick, scroll or tap a row; arrow keys step it. */
+/** Wheel picker with drag, flick, scroll, tap, and arrow-key navigation. */
 export function WheelPicker({
   items,
   value,

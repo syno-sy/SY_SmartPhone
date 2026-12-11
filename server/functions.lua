@@ -261,7 +261,7 @@ local function normalizeAlarms(value, fallback)
     return out
 end
 
---- The Settings preferences added with codem's Settings app.
+--- Additional phone Settings preferences.
 local function normalizePrefs(base, value)
     base.timeFormat = (value.timeFormat == '12' or value.timeFormat == '24') and value.timeFormat or base.timeFormat or '24'
     base.appearanceAuto = toBoolean(value.appearanceAuto, base.appearanceAuto == true)
@@ -1172,7 +1172,7 @@ local SDROP_MAX_ITEMS = 10
 local sdropOffers = {}
 
 --- Asks `target` to accept what `source` shares by SDrop. `onAccept` runs only if they accept.
---- Photos sent by the same player in a row join one offer, as codem's "3 items".
+--- Consecutive photos from the same sender join one offer with a combined item count.
 ---@param kind 'photo'|'contact'|'note'
 ---@param item table what the receiver's island shows (a photo: { url, type })
 function OfferSDrop(source, target, kind, item, onAccept)

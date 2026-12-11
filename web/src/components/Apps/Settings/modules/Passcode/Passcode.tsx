@@ -7,7 +7,7 @@ import classes from '../../Settings.module.css';
 
 const PIN_LENGTH = 4;
 
-/** codem Passcode & Facepass: turn the lock-screen passcode on or off, or change it. */
+/** Passcode settings let users turn the lock-screen passcode on or off, or change it. */
 function Passcode({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { openTextModal } = usePhoneModal();

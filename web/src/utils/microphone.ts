@@ -1,5 +1,5 @@
 /**
- * The microphone chosen in Settings > Microphone, kept on this PC like codem
+ * The microphone chosen in Settings > Microphone, stored on this PC
  * (device ids are per machine, so they are not saved with the phone).
  */
 const KEY = 'sy_phone_mic';

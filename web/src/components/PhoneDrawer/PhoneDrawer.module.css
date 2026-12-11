@@ -1,7 +1,7 @@
 /*
- * Codem nearby-players sheet (.np-*), u = 1/956 of the device height.
+ * Nearby-player sheet. One unit is 1/956 of the device height.
  * The sheet is inset by --phone-screen-bleed (Drawer `offset`), so its box is the
- * frame's visible hole. Codem measures its paddings from the layer under the bezel,
+ * frame's visible hole. Padding is measured from the layer under the bezel,
  * so the bleed is subtracted to keep the same on-screen spacing.
  */
 .root {

@@ -1256,7 +1256,7 @@ export default function Message() {
       scrollable={false}
       inlinePadding={0}
       bottomInset={0}
-      // Screens lay themselves out from the top of the display (codem values).
+      // Screens position their content from the top of the display.
       styles={{ root: { paddingTop: 0 }, content: { padding: 0 } }}
     >
       {selectedChannel ? (

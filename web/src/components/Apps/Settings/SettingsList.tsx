@@ -6,8 +6,8 @@ import { BackButton } from '../../PillButton/PillButton';
 import classes from './Settings.module.css';
 
 /**
- * codem Settings building blocks: an uppercase section label, a rounded group of rows,
- * a row with a coloured glyph, and a sub-page with codem's glass back button.
+ * Settings building blocks include an uppercase section label, a rounded group of rows,
+ * a row with a coloured glyph, and a sub-page with a glass back button.
  */
 export function SettingsSection({
   label,
@@ -33,7 +33,7 @@ export function SettingsGroup({ children }: { children: ReactNode }) {
   return <section className={classes.card}>{children}</section>;
 }
 
-/** codem .sp__glyph: a 32u rounded square with a top-to-bottom gradient behind a white icon. */
+/** A 32u rounded square with a vertical gradient behind the icon. */
 export function SettingsGlyph({
   icon,
   from,
@@ -126,7 +126,7 @@ export function SettingsPageHeader({ title, onBack }: { title: ReactNode; onBack
   );
 }
 
-/** A Settings sub-page: codem header, 18u sides, room under the last group. */
+/** Settings subpage with 18u side padding and room below the last group. */
 export function SettingsPage({
   title,
   onBack,

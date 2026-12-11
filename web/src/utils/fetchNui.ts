@@ -2,7 +2,7 @@ import { networkBlock, showNetworkNotice } from '../stores/signal';
 import { isEnvBrowser } from './misc';
 
 export async function fetchNui<T = any>(eventName: string, data?: any, mockData?: T): Promise<T> {
-  // No bars (or Airplane mode) for this app: refuse before it reaches Lua, as codem.
+  // No bars (or Airplane mode) for this app: refuse before it reaches Lua.
   const blocked = networkBlock(eventName);
   if (blocked) {
     showNetworkNotice(blocked);

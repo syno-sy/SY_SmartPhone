@@ -65,7 +65,7 @@ const varsResolver = createVarsResolver<PhoneAppPageFactory>(
 );
 
 /**
- * Shared page shell for phone apps, matching codem: status-bar safe area at the top,
+ * Shared page shell for phone apps with a status-bar safe area at the top,
  * full-height content with a top-only scroll fade, home-indicator space at the bottom.
  */
 export const PhoneAppPage = factory<PhoneAppPageFactory>((_props) => {

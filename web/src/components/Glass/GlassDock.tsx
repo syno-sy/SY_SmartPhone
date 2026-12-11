@@ -120,7 +120,7 @@ const renderIcon = (icon: string | ReactNode, className?: string) =>
 const noop = () => {};
 
 /**
- * Floating glass tab bar (codem / iOS 26 style): a frosted pill with a sliding highlight,
+ * Floating glass tab bar: a frosted pill with a sliding highlight,
  * an optional round glass button and a search mode that morphs the bar into a field.
  *
  * - Tabs + search:        `<GlassDock items value onChange search />`

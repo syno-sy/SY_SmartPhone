@@ -15,7 +15,7 @@ import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import classes from './LockScreen.module.css';
 
 const DEFAULT_PIN_LENGTH = 6;
-/** How far up (screen px) a drag must go to unlock, as codem. */
+/** How far up (screen px) a drag must go to unlock. */
 const SWIPE_UNLOCK = 100;
 /** How long a wrong PIN stays red and shaking before the dots clear. */
 const WRONG_PIN_MS = 600;
@@ -31,13 +31,13 @@ const KEYS = [
   ['9', 'WXYZ'],
 ] as const;
 
-/** codem's pile: each tucked card sits 10u lower and 5% smaller; at most 2 show. */
+/** Each tucked notification card sits 10u lower and is 5% smaller. At most two tucked cards are visible. */
 const PILE_STEP_U = 10;
 const PILE_DEPTH = 2;
 const PILE_SCALE = 0.05;
 
 /**
- * codem OI: cards that do not fit above the list's bottom edge are tucked behind the last card
+ * Cards that do not fit above the list's bottom edge are tucked behind the last card
  * that does, like a stacked deck, instead of being cut off. Recomputed on scroll.
  */
 function pileCards(viewport: HTMLElement, slots: HTMLElement[]) {
@@ -248,7 +248,7 @@ export default function LockScreen({
     onUnlockWithoutPassword();
   }
 
-  // codem .ls-nc-clear: the first tap widens the x into "Clear", the second clears.
+  // The first tap reveals Clear. The second tap clears the list.
   function pressClear() {
     if (!clearArmed) {
       setClearArmed(true);

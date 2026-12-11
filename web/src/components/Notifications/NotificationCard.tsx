@@ -12,7 +12,7 @@ export type NotificationCardProps = HTMLAttributes<HTMLDivElement> & {
   variant: 'banner' | 'frost';
 };
 
-/** codem .ntf card: app icon, title with time, and up to four lines of text. */
+/** Notification card with an app icon, timestamp, and up to four lines of text. */
 export function NotificationCard({
   appId,
   iconUrl,

@@ -92,7 +92,7 @@ export type PhoneUiConfig = {
   /** Light during the day, dark at night. */
   appearanceAuto: boolean;
   notificationSound: boolean;
-  /** codem "Close All Notifications": no banners, they only land in the Notification Center. */
+  /** Close All Notifications keeps notifications in Notification Center and hides banners. */
   notificationsOff: boolean;
   appNotifications: Record<string, AppNotificationMode>;
   iconSet: IconSet;
@@ -364,7 +364,7 @@ function normalizeConfig(
   };
 }
 
-/** The Settings preferences added with codem's Settings app. */
+/** Additional phone Settings preferences. */
 function normalizePrefs(record: Record<string, unknown>, base: PhoneUiConfig) {
   return {
     timeFormat:

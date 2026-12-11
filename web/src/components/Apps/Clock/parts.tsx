@@ -47,7 +47,7 @@ export function stopwatchText(ms: number) {
   return h ? `${h}:${rest}` : rest;
 }
 
-/** codem clk-head: the large title over the list, with its buttons. */
+/** App header with a large title and action buttons. */
 export function ClockHead({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className={classes.head}>
@@ -57,7 +57,7 @@ export function ClockHead({ title, children }: { title: string; children?: React
   );
 }
 
-/** codem clk-round: the big Start / Stop / Lap circles. */
+/** Large round Start, Stop, and Lap controls. */
 export function RoundButton({
   tone,
   disabled,

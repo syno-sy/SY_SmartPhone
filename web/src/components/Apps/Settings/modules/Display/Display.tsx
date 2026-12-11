@@ -9,7 +9,7 @@ import { PillSwitch } from '../../../../Switch/PillSwitch';
 import { SettingsItem, SettingsPage, SettingsSection, SettingsTick } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
-// codem's case colours; only Rose has a frame image (img/frames/rose.png) so far.
+// Case colours. Rose uses the frame image in img/frames/rose.png.
 const CASES = [
   { id: 'black', color: '#2b2b2e' },
   { id: 'white', color: '#f2f2f2' },

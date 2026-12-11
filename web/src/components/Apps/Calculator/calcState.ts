@@ -1,4 +1,4 @@
-// codem's calculator: an iPhone-style running calculation, one key at a time.
+// Processes calculator operations one key at a time.
 
 export type Operator = '+' | '-' | '*' | '/';
 export type CalcKey = `${number}` | '.' | Operator | '=' | 'clear' | 'sign' | 'percent' | 'back';
@@ -26,7 +26,7 @@ function apply(a: number, b: number, op: Operator | null) {
     case '*':
       return a * b;
     case '/':
-      return a / b; // codem returned 0 for ÷0; Infinity shows as an error instead.
+      return a / b; // The display shows division by zero as an error.
     default:
       return b;
   }

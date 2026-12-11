@@ -8,7 +8,7 @@ import type { PhoneContact, RecentCall } from './phone.types';
 import { clock, dayLabel, digitsOnly } from './phoneFormat';
 import classes from './Phone.module.css';
 
-/** Contact card (codem `card`): a saved contact, or a bare number with "Add to contacts". */
+/** Contact card: a saved contact, or a bare number with "Add to contacts". */
 export default function ContactCard({
   number,
   name,

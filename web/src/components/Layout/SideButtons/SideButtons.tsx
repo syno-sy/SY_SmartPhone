@@ -17,7 +17,7 @@ import { PHONE_ROOT_ATTR } from '../phoneUnits';
 import layout from '../PhoneLayout.module.css';
 import classes from './SideButtons.module.css';
 
-// codem: a press moves the volume 10 steps and shows the pill for 2 s.
+// A press changes volume by 10 steps and shows the pill for 2 s.
 const VOLUME_STEP = 10;
 const VOLUME_SHOWN_MS = 2000;
 
@@ -66,7 +66,7 @@ async function takeScreenshot(onPreview: (url: string) => void) {
 // The runner inside the drawer provider does the press; the side button only calls it.
 let runAction: (() => void) | null = null;
 
-/** The Action, Volume Up and Volume Down buttons on the left edge of the frame (codem .device__side). */
+/** The Action, Volume Up and Volume Down buttons on the left edge of the frame. */
 export function SideButtons() {
   const { t } = useLocales();
   const step = (delta: number) => setVolume(getPhoneUiConfigSnapshot().volume + delta);
@@ -94,7 +94,7 @@ export function SideButtons() {
   );
 }
 
-/** codem .volind: a frosted pill on the screen's left edge; drag it to set the volume. */
+/** Drag the volume indicator on the left edge to adjust the volume. */
 export function VolumeIndicator() {
   const { t } = useLocales();
   const { volume } = usePhoneUiConfigStore();
@@ -158,7 +158,7 @@ export function ActionButtonRunner({ onOpenCamera }: { onOpenCamera: () => void 
   const { openDrawer } = usePhoneDrawer();
   const [shot, setShot] = useState<string | null>(null);
 
-  // codem .ss-preview: the shot sits in the corner for a moment; a tap opens Photos.
+  // The screenshot preview briefly appears in the corner. Tapping it opens Photos.
   useEffect(() => {
     if (!shot) return;
     const timer = window.setTimeout(() => setShot(null), SHOT_SHOWN_MS);

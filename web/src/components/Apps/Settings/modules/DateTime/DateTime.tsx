@@ -36,7 +36,7 @@ const SOURCES = [
   },
 ] as const;
 
-/** codem Date & Time: a live clock, the clock source and the 24/12-hour format. */
+/** Date & Time settings show a live clock, the clock source and the 24/12-hour format. */
 function DateTime({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { timeLabel, dateLabel } = usePhoneTime();

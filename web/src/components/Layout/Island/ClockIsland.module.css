@@ -1,4 +1,4 @@
-/* codem di-clockmini: the running timer as a 236u pill over the island. */
+/* Running timer in a 236u island pill. */
 .mini {
   position: absolute;
   z-index: 160;
@@ -46,7 +46,7 @@
   }
 }
 
-/* codem di-ring / di-timer: a 392 x 72 card, like the incoming call. */
+/* 392u × 72u card for a ringing alarm or timer. */
 .card {
   position: absolute;
   z-index: 160;

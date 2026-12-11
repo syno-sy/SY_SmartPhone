@@ -1,4 +1,4 @@
-/* codem .rc-switch: a glass pill (our Glass surface) with a soft thumb sliding under the labels. */
+/* Glass pill with a sliding thumb under the labels. */
 .root {
   composes: root from '../Glass/Glass.module.css';
   --sc-radius: calc(22 * var(--u));
@@ -44,7 +44,7 @@
   gap: calc(6 * var(--u));
 }
 
-/* codem .rc-switch-item b: a count badge inside a label. */
+/* Count badge inside a segment label. */
 .badge {
   min-width: calc(20 * var(--u));
   height: calc(20 * var(--u));

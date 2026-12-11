@@ -148,7 +148,7 @@ function CollectionChoices({
 }
 
 /**
- * Bottom bar of the photo viewer and of selection mode (codem): Share, Message, Add and
+ * Bottom bar of the photo viewer and of selection mode: Share, Message, Add and
  * Favourite, with Delete as the round red button.
  */
 export function PhotoActionBar({

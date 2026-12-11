@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** codem di-flash: the island briefly widens to show a mode change (silent, theme, mute) or an accepted SDrop. */
+/** The island briefly widens to show a mode change (silent, theme, mute) or an accepted SDrop. */
 export type IslandFlash = {
   kind: 'silent' | 'theme' | 'volume' | 'sdrop';
   on: boolean;

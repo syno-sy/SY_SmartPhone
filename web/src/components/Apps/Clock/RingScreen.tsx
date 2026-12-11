@@ -8,7 +8,7 @@ import { setStatusBarScreen } from '../../../stores/statusBar';
 import { clockTime } from './parts';
 import classes from './RingScreen.module.css';
 
-/** codem clk-ringscreen: a ringing alarm or finished timer fills the open phone. */
+/** A ringing alarm or finished timer fills the open phone. */
 export function RingScreen() {
   const { t } = useLocales();
   const { ringing, now } = useClock();

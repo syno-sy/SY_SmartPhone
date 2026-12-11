@@ -1,5 +1,5 @@
 /*
- * Top-edge fade (codem masks its scrollers with 16u), driven by the scroll position in CSS.
+ * A 16u top-edge fade driven by scroll position.
  * Mantine's scrollFade did this in JS: a ResizeObserver that read scrollHeight on every size
  * change, forcing a layout that cost 25-30 ms each time an app opened.
  */

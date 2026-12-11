@@ -12,7 +12,7 @@ type PillButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'children'> & {
 } & ({ children: ReactNode } | { children?: undefined; 'aria-label': string });
 
 /**
- * codem's small glass button for app headers: Back, Edit, Done, Select, Select All, Cancel.
+ * Small glass button for common app header actions.
  * With no label it is a 44u circle. An app sets its accent with --pill-accent.
  */
 export function PillButton({ icon, accent, children, className, ...rest }: PillButtonProps) {
@@ -32,7 +32,7 @@ export function PillButton({ icon, accent, children, className, ...rest }: PillB
   );
 }
 
-/** The header Back button. With a label (codem Notes: "‹ Notes") it is a pill, else a circle. */
+/** A labeled Back button is a pill. The icon-only variant is circular. */
 export function BackButton({
   label,
   ...rest

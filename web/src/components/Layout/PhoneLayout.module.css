@@ -135,11 +135,11 @@
   /* App safe areas: below the status bar, above the home indicator. */
   --phone-safe-top: calc(var(--phone-chrome-top) + 38 * var(--phone-unit));
   --phone-safe-bottom: calc(34 * var(--phone-unit));
-  /* Where codem places the first line of app content (e.g. the large title). */
+  /* Vertical offset for the first line of app content. */
   --phone-content-top: calc(62 * var(--phone-unit));
 
   position: absolute;
-  /* Visible screen = the frame PNG's hole (17/15/17/14 of 460x956, same as codem).
+  /* Visible screen = the frame PNG's hole (17/15/17/14 of 460x956).
      The screen bleeds 2 units under the frame's opaque bezel so its anti-aliased
      edge (wallpaper peeking past the app layer) is hidden behind the frame. */
   inset: calc(13 * var(--phone-unit)) calc(15 * var(--phone-unit)) calc(12 * var(--phone-unit));

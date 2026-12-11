@@ -1,4 +1,4 @@
-/* codem .clk-wheel: a 3D drum of rows; the caller draws the highlight band behind it. */
+/* 3D wheel of rows. The caller draws the highlight band behind it. */
 .wheel {
   position: relative;
   height: calc(214 * var(--u));

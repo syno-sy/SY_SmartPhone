@@ -1,4 +1,4 @@
-/* codem .clk-ringscreen: over everything on the open phone while an alarm or timer rings. */
+/* Full-screen overlay while an alarm or timer rings. */
 .screen {
   position: absolute;
   inset: 0;

@@ -31,7 +31,7 @@ type IncomingAlertPayload = {
   AnonymousCall?: boolean;
 };
 
-/** An SDrop share from a nearby player, waiting for Accept or Decline (codem di-offer). */
+/** An SDrop share from a nearby player, waiting for Accept or Decline. */
 type SDropOffer = {
   kind: 'photo' | 'contact' | 'note';
   name: string;
@@ -44,9 +44,9 @@ const OFFER_ICONS: Record<SDropOffer['kind'], string> = {
   note: 'solar:notes-bold',
 };
 
-/** codem MR: an offer the player ignores folds back into the island after 10 s. */
+/** An offer the player ignores folds back into the island after 10 s. */
 const SDROP_OFFER_MS = 10000;
-/** Matches .offer[data-leave] in Island.module.css (codem di--shrink, 0.42 s). */
+/** Matches .offer[data-leave] in Island.module.css (0.42 s). */
 const OFFER_LEAVE_MS = 420;
 
 type IslandProps = {
@@ -67,7 +67,7 @@ function getDisplayName(
   return typeof data.number === 'string' ? data.number : t('common.unknown');
 }
 
-/** Icon, label key and tone for each flash, as codem's BR. */
+/** Icon, label key, and tone for each island flash. */
 function flashContent({ kind, on }: IslandFlash) {
   if (kind === 'sdrop') return { icon: '', label: 'island.accepted', tone: 'green' };
   if (kind === 'silent') {

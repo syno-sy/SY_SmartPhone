@@ -1,4 +1,4 @@
-/* Matches codem's nearby-players sheet (.np-*); u = 1/956 of the device height. */
+/* Nearby-player sheet styles. One unit is 1/956 of the device height. */
 .root {
   --np-blue: #007aff;
   --np-card: #f2f2f7;

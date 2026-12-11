@@ -21,8 +21,8 @@ import classes from './ClockIsland.module.css';
 const RING = 2 * Math.PI * 19;
 
 /**
- * codem di-ring / di-clockmini / di-timer: a ringing alarm or timer on a peeking phone, and the
- * running timer as a pill that opens into a card on tap, and codem's white stopwatch pill. The
+ * On a peeking phone, the island shows a ringing alarm or timer. It shows a
+ * running timer as a pill that opens into a card on tap, or a white stopwatch pill. The
  * Clock app shows its own timers and stopwatch.
  */
 export function ClockIsland({ ringOnly }: { ringOnly: boolean }) {

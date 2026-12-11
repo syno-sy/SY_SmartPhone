@@ -28,7 +28,7 @@ function useFrame(on: boolean) {
   }, [on]);
 }
 
-/** codem's stopwatch: an analogue dial over the digits, Lap/Reset and Start/Stop, the lap list. */
+/** Stopwatch with an analogue dial, lap controls, and lap history. */
 export default function Stopwatch() {
   const { t } = useLocales();
   const { stopwatch } = useClock();

@@ -48,7 +48,7 @@
   gap: calc(7 * var(--phone-unit));
   color: inherit;
 
-  /* codem .cc-trigger: a short bar under the icons hints at the Control Center. */
+  /* A short bar under the icons hints at the Control Center. */
   &::after {
     content: '';
     position: absolute;
@@ -68,7 +68,7 @@
   }
 }
 
-/* codem .lv--*: exact glyph sizes in phone units. */
+/* Status glyph dimensions in phone units. */
 .cellIcon {
   width: calc(19.2 * var(--phone-unit));
   height: calc(12.2264 * var(--phone-unit));

@@ -174,7 +174,7 @@ export default function Alarms() {
   );
 }
 
-/** codem's alarm sheet: time wheels, repeat days and a label. */
+/** Alarm sheet with time wheels, repeat days and a label. */
 function AlarmEditor({ alarm, onClose }: { alarm?: Alarm; onClose: () => void }) {
   const { t } = useLocales();
   const hour12 = getPhoneUiConfigSnapshot().timeFormat === '12';

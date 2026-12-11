@@ -13,7 +13,7 @@ import classes from './ContactPicker.module.css';
 /** Sends to the picked contact; resolves false to keep the sheet open with an error. */
 type Send = (contact: PhoneContact) => Promise<boolean>;
 
-/** codem's "Send Message" sheet: search, favourites, A–Z contacts with a send button. */
+/** Searchable Send Message sheet with favourites and A–Z contacts. */
 export function useContactPicker() {
   const { t } = useLocales();
   const { openDrawer, closeDrawer } = usePhoneDrawer();

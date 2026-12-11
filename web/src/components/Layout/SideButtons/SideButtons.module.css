@@ -1,4 +1,4 @@
-/* codem .device__side: hit areas over the frame's buttons; u = 1/956 of the device. */
+/* Frame button hit areas. One unit is 1/956 of the device height. */
 .side {
   position: absolute;
   z-index: 4;
@@ -34,7 +34,7 @@
   top: calc(333 * var(--phone-unit));
 }
 
-/* codem .volind */
+/* Volume indicator. */
 .volume {
   position: absolute;
   z-index: 55;
@@ -92,7 +92,7 @@
   bottom: calc(8 * var(--phone-unit));
 }
 
-/* codem .ss-preview: the last screenshot, bottom left */
+/* The latest screenshot appears in the bottom-left corner. */
 .shot {
   position: absolute;
   z-index: 60;

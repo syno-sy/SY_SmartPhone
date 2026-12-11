@@ -47,7 +47,7 @@ function useTonePreview() {
 }
 
 /**
- * codem tone rows: a play button, the name, and the tick of the tone in use.
+ * Each tone row has a play button, the name, and the tick of the tone in use.
  * With onSelect the whole row picks the tone and plays it (a row is a button, so no inner one).
  */
 export function ToneList({

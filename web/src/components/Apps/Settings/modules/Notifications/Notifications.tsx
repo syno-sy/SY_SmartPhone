@@ -20,7 +20,7 @@ import classes from '../../Settings.module.css';
 
 const APPS = APP_LIST.filter((app) => app.id !== 'settings');
 
-/** codem Notifications: a banner preview, sound and "close all" switches, the tone, then every app. */
+/** Notification settings include a banner preview, sound and "close all" switches, the tone, then every app. */
 function Notifications({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const config = usePhoneUiConfigStore();

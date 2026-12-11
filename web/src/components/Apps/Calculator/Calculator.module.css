@@ -1,4 +1,4 @@
-/* codem CalculatorApp: black page, 80u round keys, orange operators. */
+/* Calculator layout with 80u round keys and orange operators. */
 .calculator {
   display: flex;
   flex-direction: column;

@@ -34,7 +34,7 @@ type NotifItem = {
   time: string;
 };
 
-/** codem's banner leave transition (0.32 s). */
+/** Banner exit transition (0.32 s). */
 const LEAVE_MS = 320;
 /** Screen px the banner must be pushed up to dismiss it; less springs it back. */
 const SWIPE_DISMISS = 40;
@@ -193,7 +193,7 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
         return;
       }
 
-      // One banner at a time, as codem: a new one replaces the current one.
+      // One banner at a time. A new one replaces the current one.
       setBanner({
         id,
         title,

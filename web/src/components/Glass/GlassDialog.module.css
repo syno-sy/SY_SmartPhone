@@ -1,4 +1,4 @@
-/* Glass dialog. Values follow codem's .dlg (348u card, 48u radius, pill buttons). */
+/* Glass dialog with a 348u card, 48u radius, and pill buttons. */
 
 .root {
   --dlg-text: #fff;

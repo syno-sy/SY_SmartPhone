@@ -204,7 +204,7 @@ export default function Photos() {
       );
   }
 
-  // The viewer and the picker have their own bottom bar; other pages keep the tabs (codem).
+  // The viewer and picker have their own bottom bar. Other pages keep the tabs.
   const fullScreen = current.kind === 'media' || current.kind === 'picker';
 
   return (

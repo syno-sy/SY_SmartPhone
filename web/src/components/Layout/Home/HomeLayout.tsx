@@ -67,7 +67,7 @@ type OpenAppIntentDetail = {
   appId?: string | null;
 };
 
-// codem's app window: a uniform scale from the icon's centre, 0.25 s ease-in-out both ways.
+// The app window scales from the icon's centre over 0.25 s when opening or closing.
 const APP_WINDOW_MS = 250;
 const APP_WINDOW_EASE = 'ease-in-out';
 

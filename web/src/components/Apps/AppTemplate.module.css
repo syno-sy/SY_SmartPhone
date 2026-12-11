@@ -6,7 +6,7 @@
   height: 100%;
 }
 
-/* Floating glass dock in the page footer, just above the home indicator (codem: 29u). */
+/* Floating glass dock in the page footer, just above the home indicator (29u). */
 .dock {
   margin-bottom: calc(29 * var(--u));
 }

@@ -35,7 +35,7 @@ export const seconds = (value: number) => {
 export type CallLine = { key: string; ids: number[]; call: RecentCall; count: number };
 export type CallDay = { day: string; lines: CallLine[] };
 
-/** Groups calls by day and folds back-to-back calls with the same number and kind (codem). */
+/** Groups calls by day and folds back-to-back calls with the same number and kind. */
 export function groupCalls(calls: RecentCall[], t: T): CallDay[] {
   const days: CallDay[] = [];
   calls.forEach((call, index) => {

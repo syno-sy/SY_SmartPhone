@@ -1,5 +1,5 @@
 /*
- * Frosted glass surface. Tint follows codem's --glass-tint (0.51) chrome recipe, plus a real
+ * Frosted glass surface. A translucent tint sits over
  * backdrop blur so content scrolling underneath reads through it.
  */
 .root {

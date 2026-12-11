@@ -6,7 +6,7 @@ export const PHONE_ROOT_ATTR = 'data-phone-root';
 
 /**
  * Length variables for a phone that is `height` real pixels tall (see theme.ts).
- * Like codem, every length inside the phone is derived from these, so the phone is laid out
+ * Every length inside the phone is derived from these, so the phone is laid out
  * at its real on-screen size instead of being drawn small and transform-scaled.
  */
 export function phoneUnitVars(height: number): Record<string, string> {

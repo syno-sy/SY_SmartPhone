@@ -3,7 +3,7 @@ import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../store
 import { SettingsPage, SettingsTick } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
-// codem's languages; one is selectable once its locales/<code>.json is on the server.
+// A language becomes selectable when its locales/<code>.json file is on the server.
 const LANGUAGES = [
   { code: 'en', hello: 'Hello', name: 'English' },
   { code: 'tr', hello: 'Merhaba', name: 'Türkçe' },

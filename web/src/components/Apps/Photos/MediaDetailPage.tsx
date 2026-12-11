@@ -99,7 +99,7 @@ export default function MediaDetailPage({
       header={header(day, time === unknown ? undefined : time)}
       footer={<PhotoActionBar items={[item]} albums={albums} busy={deleting} onDelete={remove} />}
     >
-      {/* Swipe or arrow keys move between items (codem has no pager buttons). */}
+      {/* Swipe or arrow keys move between items. */}
       <Box
         className={classes.viewer}
         tabIndex={0}

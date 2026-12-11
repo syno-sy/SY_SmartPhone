@@ -183,7 +183,7 @@ export default function Camera() {
   // Leaving the app mid-recording drops the clip.
   useEffect(() => () => void recorder.current?.stop(), []);
 
-  // codem's camera keys: Enter shoots, Numpad 8 flips, X freezes, Z / C turn the phone.
+  // Camera shortcuts. Enter shoots, Numpad 8 flips, X freezes, Z / C turn the phone.
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {

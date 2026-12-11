@@ -1,6 +1,6 @@
 .root,
 .dragOverlay {
-  /* Codem home metrics (u = 1/956 of the device height). */
+  /* Home layout units. One unit is 1/956 of the device height. */
   --home-grid-top: calc(90.44 * var(--phone-unit));
   --home-grid-inset: calc(26.86 * var(--phone-unit));
   --home-icon-size: calc(65.629 * var(--phone-unit));
@@ -153,7 +153,7 @@
   text-shadow: 0 0 calc(16.407 * var(--phone-unit)) rgb(0 0 0 / 50%);
 }
 
-/* codem app__badge: grey circle with a black minus on the icon's top-left corner. */
+/* Remove button at the top-left of an app icon. */
 .deleteBadge {
   position: absolute;
   left: calc(-4.5 * var(--u));
@@ -307,7 +307,7 @@
   will-change: transform, opacity;
 }
 
-/* Blur is costly while the window shrinks (codem does the same). */
+/* Blur is costly while the window shrinks. */
 .appScreen[data-closing] * {
   backdrop-filter: none !important;
 }

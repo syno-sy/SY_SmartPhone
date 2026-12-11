@@ -1,4 +1,4 @@
-/* Values follow codem's notifications (.ntf, .notif-wrapper). */
+/* Notification styles. */
 .card {
   --ntf-fill: linear-gradient(180deg, #28282eb8, #18181ccc);
   --ntf-frost: #12121870;
@@ -107,7 +107,7 @@
   -webkit-box-orient: vertical;
 }
 
-/* codem .notif-wrapper: drops in from above the screen, springs, and lifts away. */
+/* The notification drops in from above the screen and lifts away. */
 .bannerWrap {
   position: absolute;
   top: calc(56 * var(--u));
@@ -120,7 +120,7 @@
     opacity 0.22s;
   touch-action: none;
 
-  /* While a finger drags it, the banner follows without easing (codem .dragging). */
+  /* While a finger drags it, the banner follows without easing. */
   &[data-dragging] {
     transition: none;
   }

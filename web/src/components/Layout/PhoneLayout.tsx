@@ -137,12 +137,12 @@ function useWindowSize() {
   }, []);
   return size;
 }
-// Matches codem: phone anchored 24 reference px (at 1080p) from the screen edges.
+// The phone sits 24 reference px (at 1080p) from the screen edges.
 const VIEWPORT_EDGE_OFFSET = 24;
 const PHONE_REFERENCE_WIDTH = 460;
 const PHONE_ASPECT_RATIO = PHONE_REFERENCE_WIDTH / PHONE_REFERENCE_HEIGHT;
 const PHONE_VIEWPORT_HEIGHT_RATIO = PHONE_REFERENCE_HEIGHT / 1080;
-// Clock, date and the newest Notification Center card (codem .ls-nc starts at 212u of 956u).
+// Clock, date and the newest Notification Center card (the card starts at 212u of the 956u display).
 const PHONE_PEEK_HEIGHT_RATIO = 0.36;
 
 function DraggablePhone({
@@ -243,7 +243,7 @@ function DraggablePhone({
   }`.trim();
   const layoutScale = height / PHONE_LAYOUT_HEIGHT;
   usePhoneMantineScale();
-  // Laid out at its real on-screen size (no scale transform), like codem: every length inside
+  // Laid out at its real on-screen size (no scale transform). Every length inside
   // the phone is derived from these unit variables, so text is rasterized sharp at any size.
   // Sideways (camera): turned about its centre, then moved so its right and bottom edges stay put.
   const shift = rotation ? (height - width) / 2 : 0;
@@ -324,7 +324,7 @@ function DraggablePhone({
               <PhoneDrawerProvider className={classes.appLayer}>
                 {!needsSetup && <ActionButtonRunner onOpenCamera={onOpenCameraFromLockScreen} />}
                 {!needsSetup && <ClockRunner />}
-                {/* codem lsOut: on unlock the lock screen slides up over the home screen. */}
+                {/* On unlock, the lock screen slides up over the home screen. */}
                 <Transition
                   mounted={isLocked}
                   duration={0}
@@ -417,7 +417,7 @@ export default function PhoneLayout() {
   } = usePhoneUiConfigStore();
   const { width: viewportW, height: viewportH } = useWindowSize();
   const viewportPadding = (viewportH * VIEWPORT_EDGE_OFFSET) / 1080;
-  // Same as codem: 956 reference px at 1080p times the size setting, never capped to the
+  // The phone uses 956 reference px at 1080p times the size setting, never capped to the
   // viewport. A phone larger than the screen keeps its anchor edge and overflows the other way.
   const phoneHeight = Math.max(0, viewportH * PHONE_VIEWPORT_HEIGHT_RATIO * phoneScale);
   const phoneWidth = phoneHeight * PHONE_ASPECT_RATIO;

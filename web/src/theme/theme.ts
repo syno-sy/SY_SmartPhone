@@ -3,7 +3,7 @@ import { createTheme, DEFAULT_THEME, type MantineColorsTuple } from '@mantine/co
 export const PHONE_LAYOUT_HEIGHT = 680;
 export const PHONE_REFERENCE_HEIGHT = 956;
 
-// Real-pixel units, like codem. The phone root (PhoneLayout) defines, from its on-screen height H:
+// Real-pixel units. The phone root (PhoneLayout) defines, from its on-screen height H:
 //   --u / --phone-unit = H / 956 px  (one reference unit; the phone is 460x956 units)
 //   --lpx             = H / 680 px  (one pixel of the original 680px-tall design)
 //   --mantine-scale   = H / 680     (so every Mantine size follows the phone)

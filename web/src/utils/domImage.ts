@@ -1,5 +1,5 @@
 // Draws a live DOM element into an image: copy computed styles onto a clone, put it in an
-// SVG <foreignObject>, and paint that onto a canvas (what codem's screenshot does).
+// SVG <foreignObject>, and paint that onto a canvas.
 
 const dataUrls = new Map<string, Promise<string>>();
 

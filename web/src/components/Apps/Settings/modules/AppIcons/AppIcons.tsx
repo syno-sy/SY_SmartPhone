@@ -23,7 +23,7 @@ const PREVIEW = APP_LIST.slice(0, 8);
 export const iconSetName = (t: (key: string) => string, set: IconSet) =>
   t(set === 'custom' ? 'settings.iconSetCustom' : `settings.iconSet.${set}`);
 
-/** codem App Icons: three icon sets with a preview, or a style picked per app ("My Set"). */
+/** App Icons offers three icon sets with a preview, or a style picked per app ("My Set"). */
 function AppIcons({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const config = usePhoneUiConfigStore();
