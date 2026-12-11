@@ -6,23 +6,11 @@ local function getPlayerIdentifier(src)
     return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
 end
 
-local function toCleanString(value)
-    if value == nil then return nil end
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    return text ~= '' and text or nil
-end
-
-local function toOptionalString(value, maxLen)
-    local text = toCleanString(value)
-    if not text then return nil end
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-    return text
-end
+local toCleanString = ToCleanString
+local toOptionalString = ToOptionalString
 
 CreateThread(function()
-    MySQL.query([[
+    MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `sy_smartphone_media` (
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `identifier` VARCHAR(64) NOT NULL,
@@ -34,7 +22,8 @@ CreateThread(function()
             INDEX `idx_identifier` (`identifier`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
-    MySQL.query([[
+    EnsureColumns(MEDIA_TABLE, { favourite = 'TINYINT(1) NOT NULL DEFAULT 0' })
+    MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `sy_smartphone_albums` (
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `identifier` VARCHAR(64) NOT NULL,
@@ -44,7 +33,7 @@ CreateThread(function()
             INDEX `idx_identifier` (`identifier`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
-    MySQL.query([[
+    MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `sy_smartphone_album_photos` (
             `album_id` INT(11) NOT NULL,
             `media_id` INT(11) NOT NULL,
@@ -67,33 +56,58 @@ local function normalizeMediaSource(v)
     return 'other'
 end
 
--- Add media from external sources (camera, messages, etc.)
-RegisterNetEvent('SY_SmartPhone:server:AddMedia', function(src_url, mediaType, mediaSource)
-    local src = source
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then return end
+local function addMedia(player, url, mediaType, mediaSource)
+    local identifier = getPlayerIdentifier(player)
+    if not identifier then return false end
 
-    local url = toOptionalString(src_url, 2048)
-    if not url then return end
+    local normalizedUrl = toOptionalString(url, 2048)
+    if not normalizedUrl then return false end
 
-    local mType = normalizeMediaType(mediaType or 'image')
-    local mSource = normalizeMediaSource(mediaSource or 'other')
+    local id = MySQL.insert.await(
+        'INSERT INTO `' .. MEDIA_TABLE .. '` (`identifier`, `src`, `type`, `source`) VALUES (?, ?, ?, ?)',
+        {
+            identifier,
+            normalizedUrl,
+            normalizeMediaType(mediaType),
+            normalizeMediaSource(mediaSource),
+        }
+    )
+    if not id then return false end
 
-    MySQL.insert('INSERT INTO `' .. MEDIA_TABLE .. '` (`identifier`, `src`, `type`, `source`) VALUES (?, ?, ?, ?)', {
-        identifier,
-        url,
-        mType,
-        mSource,
-    })
-    TriggerClientEvent('SY_SmartPhone:client:photos:MediaAdded', src)
+    if getPlayerIdentifier(player) == identifier then
+        TriggerClientEvent('SY_SmartPhone:client:photos:MediaAdded', player)
+    end
+
+    return true
+end
+
+lib.callback.register('SY_SmartPhone:server:photos:SaveCapture', function(player, url, kind)
+    if kind ~= 'image' and kind ~= 'video' then return false end
+    if type(url) ~= 'string' or #url > 2048
+        or not url:match('^https://r2%.fivemanage%.com/[^%s"<>]+$') then return false end
+    if TooSoon(player, 'cameraSave', 1000) then return false end
+
+    return addMedia(player, url, kind, 'camera')
 end)
+
+lib.callback.register('SY_SmartPhone:server:photos:AddMediaByUrl', function(player, url, mediaType)
+    return addMedia(player, url, mediaType, 'other')
+end)
+
+-- A database time as the web UI expects it ("2026-12-09T10:00:00").
+local toIsoTime = NormalizeTimestamp
+
+local function ownsAlbum(identifier, albumId)
+    return MySQL.single.await('SELECT `id` FROM `' .. ALBUMS_TABLE .. '` WHERE `id` = ? AND `identifier` = ?',
+        { albumId, identifier }) ~= nil
+end
 
 lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return {} end
 
     local rows = MySQL.query.await(
-        'SELECT `id`, `src`, `type`, `source`, `created_at` FROM `' ..
+        'SELECT `id`, `src`, `type`, `source`, `favourite`, `created_at` FROM `' ..
         MEDIA_TABLE .. '` WHERE `identifier` = ? ORDER BY `created_at` DESC', { identifier })
     if type(rows) ~= 'table' then return {} end
 
@@ -104,7 +118,8 @@ lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
             src = tostring(r.src or ''),
             type = r.type == 'video' and 'video' or 'image',
             source = toCleanString(r.source) or 'other',
-            createdAt = r.created_at and tostring(r.created_at):gsub(' ', 'T') or os.date('!%Y-%m-%dT%H:%M:%SZ'),
+            favourite = tonumber(r.favourite) == 1,
+            createdAt = toIsoTime(r.created_at),
         }
     end
     return media
@@ -114,30 +129,31 @@ lib.callback.register('SY_SmartPhone:server:photos:GetAlbums', function(source)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return {} end
 
-    local rows = MySQL.query.await(
-        'SELECT `id`, `name`, `created_at` FROM `' ..
-        ALBUMS_TABLE .. '` WHERE `identifier` = ? ORDER BY `created_at` DESC',
-        { identifier })
+    local rows = MySQL.query.await(([[
+        SELECT albums.id, albums.name, albums.created_at, links.media_id
+        FROM `%s` AS albums
+        LEFT JOIN `%s` AS links ON links.album_id = albums.id
+        WHERE albums.identifier = ?
+        ORDER BY albums.created_at DESC, albums.id DESC, links.media_id
+    ]]):format(ALBUMS_TABLE, ALBUM_PHOTOS_TABLE), { identifier })
     if type(rows) ~= 'table' then return {} end
 
     local albums = {}
-    for _, r in ipairs(rows) do
-        local aid = r.id
-        local photoRows = MySQL.query.await('SELECT `media_id` FROM `' .. ALBUM_PHOTOS_TABLE .. '` WHERE `album_id` = ?',
-            { aid })
-        local photoIds = {}
-        if type(photoRows) == 'table' then
-            for _, pr in ipairs(photoRows) do
-                photoIds[#photoIds + 1] = tostring(pr.media_id)
-            end
+    local album
+    for _, row in ipairs(rows) do
+        local id = tostring(row.id)
+        if not album or album.id ~= id then
+            album = {
+                id = id,
+                name = tostring(row.name or ''),
+                photoIds = {},
+                createdAt = toIsoTime(row.created_at),
+            }
+            albums[#albums + 1] = album
         end
-
-        albums[#albums + 1] = {
-            id = tostring(aid),
-            name = tostring(r.name or ''),
-            photoIds = photoIds,
-            createdAt = r.created_at and tostring(r.created_at):gsub(' ', 'T') or os.date('!%Y-%m-%dT%H:%M:%SZ'),
-        }
+        if row.media_id then
+            album.photoIds[#album.photoIds + 1] = tostring(row.media_id)
+        end
     end
     return albums
 end)
@@ -155,17 +171,17 @@ lib.callback.register('SY_SmartPhone:server:photos:CreateAlbum', function(source
 end)
 
 lib.callback.register('SY_SmartPhone:server:photos:AddPhotosToAlbum', function(source, albumId, photoIds)
+    if type(photoIds) ~= 'table' then return false end
+
     local identifier = getPlayerIdentifier(source)
     if not identifier then return false end
 
     local aid = tonumber(albumId)
     if not aid or aid < 1 then return false end
 
-    local owner = MySQL.single.await('SELECT `id` FROM `' .. ALBUMS_TABLE .. '` WHERE `id` = ? AND `identifier` = ?',
-        { aid, identifier })
-    if not owner then return false end
+    if not ownsAlbum(identifier, aid) then return false end
 
-    for _, pid in ipairs(photoIds or {}) do
+    for _, pid in ipairs(photoIds) do
         local mid = tonumber(pid)
         if mid and mid >= 1 then
             local mediaOwner = MySQL.single.await(
@@ -188,9 +204,7 @@ lib.callback.register('SY_SmartPhone:server:photos:RemovePhotoFromAlbum', functi
     local mid = tonumber(photoId)
     if not aid or aid < 1 or not mid or mid < 1 then return false end
 
-    local owner = MySQL.single.await('SELECT `id` FROM `' .. ALBUMS_TABLE .. '` WHERE `id` = ? AND `identifier` = ?',
-        { aid, identifier })
-    if not owner then return false end
+    if not ownsAlbum(identifier, aid) then return false end
 
     MySQL.update.await('DELETE FROM `' .. ALBUM_PHOTOS_TABLE .. '` WHERE `album_id` = ? AND `media_id` = ?', { aid, mid })
     return true
@@ -207,25 +221,17 @@ lib.callback.register('SY_SmartPhone:server:photos:DeleteAlbum', function(source
     return true
 end)
 
-RegisterNetEvent('SY_SmartPhone:server:ShareMediaToPlayer', function(targetServerId, mediaUrl, mediaType)
-    local src = source
+lib.callback.register('SY_SmartPhone:server:photos:ShareMediaToPlayer', function(player, targetServerId, mediaUrl, mediaType)
     local target = tonumber(targetServerId)
-    if not target or target < 1 then return end
+    if not CanShareWith(player, target) then return false end
 
     local url = toOptionalString(mediaUrl, 2048)
-    if not url then return end
+    if not url then return false end
 
-    local mType = normalizeMediaType(mediaType or 'image')
-    local targetIdentifier = getPlayerIdentifier(target)
-    if not targetIdentifier then return end
-
-    MySQL.insert('INSERT INTO `' .. MEDIA_TABLE .. '` (`identifier`, `src`, `type`, `source`) VALUES (?, ?, ?, ?)', {
-        targetIdentifier,
-        url,
-        mType,
-        'other',
-    })
-    TriggerClientEvent('SY_SmartPhone:client:photos:MediaAdded', target)
+    local item = { url = url, type = normalizeMediaType(mediaType) }
+    return OfferSDrop(player, target, 'photo', item, function()
+        addMedia(target, item.url, item.type, 'other')
+    end)
 end)
 
 lib.callback.register('SY_SmartPhone:server:photos:DeleteMedia', function(source, mediaId)
@@ -236,5 +242,23 @@ lib.callback.register('SY_SmartPhone:server:photos:DeleteMedia', function(source
     if not mid or mid < 1 then return false end
 
     MySQL.update.await('DELETE FROM `' .. MEDIA_TABLE .. '` WHERE `id` = ? AND `identifier` = ?', { mid, identifier })
+    return true
+end)
+
+lib.callback.register('SY_SmartPhone:server:photos:SetFavourite', function(source, mediaIds, favourite)
+    if type(mediaIds) ~= 'table' or #mediaIds > 500 then return false end
+
+    local identifier = getPlayerIdentifier(source)
+    if not identifier then return false end
+
+    local value = favourite == true and 1 or 0
+    for _, id in ipairs(mediaIds) do
+        local mid = tonumber(id)
+        if mid and mid >= 1 then
+            MySQL.update.await(
+                'UPDATE `' .. MEDIA_TABLE .. '` SET `favourite` = ? WHERE `id` = ? AND `identifier` = ?',
+                { value, mid, identifier })
+        end
+    end
     return true
 end)

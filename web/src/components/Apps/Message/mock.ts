@@ -1,5 +1,5 @@
-// src/messages/mock.ts
-import type { MessageChannel, MessageRow } from './types';
+// Browser-only preview data. Private channels are named by the other person's number.
+import type { GroupMember, MessageChannel, MessageRow } from './types';
 
 const now = new Date();
 
@@ -11,7 +11,7 @@ export const mockChannels: MessageChannel[] = [
   {
     id: 101,
     type: 'private',
-    name: 'Riya',
+    name: '5550001',
     avatar: null,
     last_message: 'Where are you? 👀',
     last_message_at: minutesAgo(6),
@@ -23,6 +23,7 @@ export const mockChannels: MessageChannel[] = [
     type: 'group',
     name: 'Mechanic Team',
     avatar: null,
+    member_count: 4,
     last_message: 'New order: Sultan RS',
     last_message_at: minutesAgo(40),
     created_at: minutesAgo(9000),
@@ -31,95 +32,127 @@ export const mockChannels: MessageChannel[] = [
   {
     id: 103,
     type: 'private',
-    name: 'Taxi Dispatch',
+    name: '5550101',
     avatar: null,
     last_message: 'Pickup at Legion Square',
     last_message_at: minutesAgo(180),
     created_at: minutesAgo(12000),
     unread: 1,
   },
+  {
+    id: 104,
+    type: 'private',
+    name: '5550133',
+    avatar: null,
+    last_message: 'See you tomorrow',
+    last_message_at: minutesAgo(60 * 26),
+    created_at: minutesAgo(20000),
+    unread: 0,
+  },
+  {
+    id: 105,
+    type: 'private',
+    name: '5553141',
+    avatar: null,
+    last_message: null,
+    last_message_type: 'audio',
+    last_message_at: minutesAgo(60 * 24 * 3),
+    created_at: minutesAgo(30000),
+    unread: 0,
+  },
 ];
+
+const row = (
+  id: number,
+  channel_id: number,
+  sender_phone: string,
+  content: string,
+  minutes: number,
+  type: MessageRow['type'] = 'text'
+): MessageRow => ({
+  id,
+  channel_id,
+  sender_phone,
+  content,
+  type,
+  is_deleted: 0,
+  created_at: minutesAgo(minutes),
+  reply_to_id: null,
+  forwarded: 0,
+  reactions: [],
+});
 
 export const mockMessages: MessageRow[] = [
+  row(1001, 101, '5550001', 'Hey! are you online?', 60 * 26),
+  row(1002, 101, 'MY_PHONE', 'Yes, what’s up?', 60 * 26 - 2),
+  row(1003, 101, '5550001', 'Send location', 35),
+  row(
+    1004,
+    101,
+    'MY_PHONE',
+    JSON.stringify({ x: 195.2, y: -933.8, z: 30.7, street: 'Legion Square', area: 'Mission Row' }),
+    33,
+    'location'
+  ),
+  row(1005, 101, 'MY_PHONE', 'Be there in 5', 32),
+  row(1006, 101, '5550001', 'Okay 👍', 8),
+  row(
+    1008,
+    101,
+    '5550001',
+    JSON.stringify({ name: 'Rico Vance', number: '5550188' }),
+    7,
+    'contact'
+  ),
+  row(
+    1009,
+    101,
+    '5550001',
+    JSON.stringify({ kind: 'request', amount: 5400, status: 'pending' }),
+    7,
+    'money'
+  ),
+  row(
+    1010,
+    101,
+    'MY_PHONE',
+    JSON.stringify({ kind: 'send', amount: 1200, status: 'paid' }),
+    6,
+    'money'
+  ),
+  { ...row(1007, 101, '5550001', 'Where are you? 👀', 6), reply_to_id: 1005 },
   {
-    id: 1001,
-    channel_id: 101,
-    sender_phone: '555-0001',
-    content: 'Hey! are you online?',
-    type: 'text',
-    is_deleted: 0,
-    created_at: minutesAgo(35),
-    reply_to_id: null,
-    forwarded: 0,
+    ...row(1011, 101, 'MY_PHONE', 'Almost there', 5),
+    reactions: [{ phone: '5550001', emoji: '👍' }],
   },
-  {
-    id: 1002,
-    channel_id: 101,
-    sender_phone: 'MY_PHONE',
-    content: 'Yes, what’s up?',
-    type: 'text',
-    is_deleted: 0,
-    created_at: minutesAgo(33),
-    reply_to_id: null,
-    forwarded: 0,
-  },
-  {
-    id: 1003,
-    channel_id: 101,
-    sender_phone: '555-0001',
-    content: 'Send location',
-    type: 'text',
-    is_deleted: 0,
-    created_at: minutesAgo(30),
-    reply_to_id: null,
-    forwarded: 0,
-  },
-  {
-    id: 1004,
-    channel_id: 101,
-    sender_phone: 'MY_PHONE',
-    content: 'Legion Square (UI demo)',
-    type: 'location',
-    is_deleted: 0,
-    created_at: minutesAgo(28),
-    reply_to_id: 1003,
-    forwarded: 0,
-  },
-  {
-    id: 1005,
-    channel_id: 101,
-    sender_phone: '555-0001',
-    content: 'Where are you? 👀',
-    type: 'text',
-    is_deleted: 0,
-    created_at: minutesAgo(6),
-    reply_to_id: null,
-    forwarded: 0,
-  },
+  { ...row(1012, 101, '5550001', '', 4), is_deleted: 1, content: null },
 
-  // Channel 102
-  {
-    id: 2001,
-    channel_id: 102,
-    sender_phone: '555-0999',
-    content: 'New order: Sultan RS',
-    type: 'notes',
-    is_deleted: 0,
-    created_at: minutesAgo(40),
-    reply_to_id: null,
-    forwarded: 1,
-  },
+  row(2001, 102, '5550999', 'Morning team', 90),
+  row(2002, 102, '5550133', 'Morning!', 88),
+  row(2003, 102, '5550999', 'New order: Sultan RS', 40, 'notes'),
 
-  // Channel 103
-  {
-    id: 3001,
-    channel_id: 103,
-    sender_phone: '555-0200',
-    content: 'Pickup at Legion Square',
-    type: 'text',
-    is_deleted: 0,
-    created_at: minutesAgo(180),
-    reply_to_id: null,
-    forwarded: 0,
-  },
+  row(3001, 103, '5550101', 'Pickup at Legion Square', 180),
+
+  row(4001, 104, 'MY_PHONE', 'Thanks for today', 60 * 26 + 5),
+  row(4002, 104, '5550133', 'See you tomorrow', 60 * 26),
+
+  row(5000, 105, '5553141', 'Listen to this', 60 * 24 * 3 + 1),
+  row(
+    5001,
+    105,
+    '5553141',
+    JSON.stringify({ src: 'data:audio/webm;base64,', duration: 8 }),
+    60 * 24 * 3,
+    'audio'
+  ),
 ];
+
+/** Members of the mock groups, by channel id. */
+export const mockGroupMembers: Record<number, GroupMember[]> = {
+  102: [
+    { phone: 'MY_PHONE', role: 'admin' },
+    { phone: '5550101', role: 'member' },
+    { phone: '5550133', role: 'member' },
+    { phone: '5553141', role: 'member' },
+  ],
+};

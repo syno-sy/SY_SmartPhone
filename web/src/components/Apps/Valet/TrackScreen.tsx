@@ -1,6 +1,7 @@
 import { Icon } from '@iconify/react';
 import { Box, Button, Text } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { lpx } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
 
 const slideUpKeyframes = `
@@ -49,10 +50,11 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
           left: 0,
           right: 0,
           background: '#1a1a1a',
-          borderRadius: '24px 24px 0 0',
-          padding: '20px 20px 32px 20px',
+          borderRadius: 'calc(24 * var(--lpx)) calc(24 * var(--lpx)) 0 0',
+          padding:
+            'calc(20 * var(--lpx)) calc(20 * var(--lpx)) calc(32 * var(--lpx)) calc(20 * var(--lpx))',
           zIndex: 11,
-          boxShadow: '0 -8px 40px rgba(0,0,0,0.5)',
+          boxShadow: '0 calc(-8 * var(--lpx)) calc(40 * var(--lpx)) rgba(0,0,0,0.5)',
           animation: 'slideUp 0.35s cubic-bezier(0.32, 0.72, 0, 1) forwards',
         }}
       >
@@ -61,7 +63,7 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 20,
+            marginBottom: lpx(20),
           }}
         >
           <Text size="18px" fw={800} c="#f0f0f0">
@@ -70,8 +72,8 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
           <Box
             onClick={onClose}
             style={{
-              width: 28,
-              height: 28,
+              width: lpx(28),
+              height: lpx(28),
               borderRadius: '50%',
               background: '#2a2a2a',
               display: 'flex',
@@ -80,7 +82,7 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
               cursor: 'pointer',
             }}
           >
-            <Icon icon="solar:close-circle-bold" width="14" height="14" />
+            <Icon icon="solar:close-circle-bold" style={{ width: lpx(14), height: lpx(14) }} />
           </Box>
         </Box>
 
@@ -88,35 +90,35 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            gap: lpx(12),
             background: '#242424',
-            borderRadius: 12,
-            padding: '12px 14px',
-            marginBottom: 20,
-            border: '1px solid #2e2e2e',
+            borderRadius: lpx(12),
+            padding: 'calc(12 * var(--lpx)) calc(14 * var(--lpx))',
+            marginBottom: lpx(20),
+            border: 'calc(1 * var(--lpx)) solid #2e2e2e',
           }}
         >
           <Box
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 10,
+              width: lpx(42),
+              height: lpx(42),
+              borderRadius: lpx(10),
               background: 'linear-gradient(135deg, #1e3a8a, #2563eb)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              gap: 2,
+              gap: lpx(2),
             }}
           >
-            <Icon icon="solar:map-point-add-bold" width="24" height="24" />
-            <Text size="6px" fw={900} c="white" style={{ letterSpacing: 1 }}>
+            <Icon icon="solar:map-point-add-bold" style={{ width: lpx(24), height: lpx(24) }} />
+            <Text size="6px" fw={900} c="white" style={{ letterSpacing: lpx(1) }}>
               LOCATE
             </Text>
           </Box>
           <Box>
-            <Text size="10px" c="#555" fw={600} tt="uppercase" style={{ letterSpacing: 1 }}>
+            <Text size="10px" c="#555" fw={600} tt="uppercase" style={{ letterSpacing: lpx(1) }}>
               {t('valet.trackingVehicle')}
             </Text>
             <Text size="14px" c="#f0f0f0" fw={700}>
@@ -128,8 +130,8 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
           </Box>
         </Box>
 
-        <Box style={{ marginBottom: 16 }}>
-          <Box style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
+        <Box style={{ marginBottom: lpx(16) }}>
+          <Box style={{ display: 'flex', justifyContent: 'space-between', marginBottom: lpx(10) }}>
             <Text size="13px" c="#888">
               {t('valet.status')}
             </Text>
@@ -137,7 +139,7 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
               {t('valet.outsideGarage')}
             </Text>
           </Box>
-          <Box style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
+          <Box style={{ display: 'flex', justifyContent: 'space-between', marginBottom: lpx(14) }}>
             <Text size="13px" c="#888">
               {t('valet.plate')}
             </Text>
@@ -146,7 +148,7 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
             </Text>
           </Box>
 
-          <Box style={{ height: 1, background: '#2a2a2a', marginBottom: 14 }} />
+          <Box style={{ height: lpx(1), background: '#2a2a2a', marginBottom: lpx(14) }} />
 
           <Box style={{ display: 'flex', justifyContent: 'space-between' }}>
             <Text size="15px" fw={800} c="#f0f0f0">
@@ -161,15 +163,17 @@ export default function TrackScreen({ plate, model, onClose }: TrackScreenProps)
         <Button
           fullWidth
           onClick={handleSetWaypoint}
-          leftSection={<Icon icon="solar:map-point-add-bold" width="24" height="24" />}
+          leftSection={
+            <Icon icon="solar:map-point-add-bold" style={{ width: lpx(24), height: lpx(24) }} />
+          }
           style={{
             background: '#2563eb',
-            borderRadius: 14,
-            height: 50,
-            fontSize: 15,
+            borderRadius: lpx(14),
+            height: lpx(50),
+            fontSize: lpx(15),
             fontWeight: 700,
             border: 'none',
-            boxShadow: '0 4px 20px rgba(37,99,235,0.35)',
+            boxShadow: '0 calc(4 * var(--lpx)) calc(20 * var(--lpx)) rgba(37,99,235,0.35)',
           }}
         >
           {t('valet.setWaypoint')}

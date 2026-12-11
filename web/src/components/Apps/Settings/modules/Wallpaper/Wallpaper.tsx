@@ -1,113 +1,138 @@
 import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
-import {
-  Badge,
-  Box,
-  Center,
-  Image,
-  Paper,
-  ScrollArea,
-  SimpleGrid,
-  Stack,
-  Text,
-  UnstyledButton,
-  useMantineColorScheme,
-} from '@mantine/core';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
+import { usePhoneTime } from '../../../../../hooks/usePhoneTime';
+import { useLocales } from '../../../../../providers/LocaleProvider';
+import { usePhoneDrawer } from '../../../../../providers/PhoneDrawerProvider';
+import { fetchPhotosLibrary, usePhotosStore } from '../../../../../stores/photosStore';
 import { useWallpaperStore } from '../../../../../stores/wallpaper';
-import SettingsModuleHeader from '../../SettingsModuleHeader';
+import { MediaGrid } from '../../../../MediaGrid/MediaGrid';
+import { SettingsPage, SettingsSection } from '../../SettingsList';
 import { WallpaperData } from './WallpaperData';
+import classes from '../../Settings.module.css';
 
-type WallpaperProps = {
-  onBack: () => void;
-};
-
-function Wallpaper({ onBack }: WallpaperProps) {
-  const { colorScheme } = useMantineColorScheme();
-  const { wallpaperSrc, setWallpaper } = useWallpaperStore();
-
-  const selectedId = WallpaperData.find((x) => x.src === wallpaperSrc)?.id ?? 1;
-
+/** The Photos source: the gallery's images in a sheet; a tap sets the wallpaper. */
+function GalleryPicker({ onPick }: { onPick: (src: string) => void }) {
+  const { t } = useLocales();
+  const { media } = usePhotosStore();
   useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+    void fetchPhotosLibrary();
+  }, []);
+  const images = media.filter((item) => item.type === 'image');
+  return images.length ? (
+    <MediaGrid items={images} onPick={(item) => onPick(item.src)} />
+  ) : (
+    <p className={classes.note}>{t('settings.noPhotos')}</p>
+  );
+}
+
+const SOURCES = [
+  { id: 'photos', labelKey: 'settings.wpPhotos', icon: 'solar:gallery-bold', color: '#ff9f43' },
+  {
+    id: 'emoji',
+    labelKey: 'settings.wpEmoji',
+    icon: 'solar:emoji-funny-circle-bold',
+    color: '#ffcc00',
+  },
+  { id: 'color', labelKey: 'settings.wpColor', icon: 'solar:pallete-2-bold', color: '#ff5cf0' },
+  { id: 'ai', labelKey: 'settings.wpAi', icon: 'solar:magic-stick-3-bold', color: '#0a84ff' },
+] as const;
+
+/** codem Wallpaper: the current wallpaper on a lock and a home screen, sources, then ours. */
+function Wallpaper({ onBack }: { onBack: () => void }) {
+  const { t } = useLocales();
+  const { timeLabel, dateLabel } = usePhoneTime();
+  const { wallpaperSrc, setWallpaper } = useWallpaperStore();
+  const { openDrawer, closeDrawer } = usePhoneDrawer();
+  const current = WallpaperData.find((w) => w.src === wallpaperSrc);
+
+  const openGallery = () =>
+    openDrawer({
+      icon: <Icon icon="solar:gallery-bold" aria-hidden="true" />,
+      title: t('settings.wpPhotos'),
+      description: t('settings.wpPhotosHint'),
+      children: (
+        <GalleryPicker
+          onPick={(src) => {
+            void setWallpaper(src);
+            closeDrawer();
+          }}
+        />
+      ),
+    });
+
+  const shot = (home: boolean) => (
+    <span className={classes.wpShot} style={{ backgroundImage: `url(${wallpaperSrc})` }}>
+      {home ? (
+        <span className={classes.wpHome}>
+          {Array.from({ length: 12 }, (_, i) => (
+            <i key={i} />
+          ))}
+        </span>
+      ) : (
+        <>
+          <small>{dateLabel}</small>
+          <b>{timeLabel}</b>
+        </>
+      )}
+    </span>
+  );
 
   return (
-    <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsModuleHeader title="Wallpaper" onBack={onBack} />
+    <SettingsPage title={t('settings.wallpaper')} onBack={onBack}>
+      <section className={`${classes.card} ${classes.wpCurrent}`}>
+        <div className={classes.wpShots}>
+          {shot(false)}
+          {shot(true)}
+        </div>
+        <small className={classes.dim}>{t('settings.currentWallpaper')}</small>
+        <b>
+          {current ? t('settings.wallpaperNumber', { number: current.id }) : t('settings.wpPhotos')}
+        </b>
+      </section>
 
-      <Paper p="sm" shadow="lg" withBorder>
-        <ScrollArea h={500}>
-          <SimpleGrid cols={2} spacing="sm">
-            {WallpaperData.map((w) => (
-              <WallpaperTile
-                key={w.id}
-                item={w}
-                selected={w.id === selectedId}
-                onSelect={() => setWallpaper(w.src)}
-              />
-            ))}
-          </SimpleGrid>
-        </ScrollArea>
-      </Paper>
+      <SettingsSection label={t('settings.sources')}>
+        <div className={classes.langGrid}>
+          {SOURCES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`${classes.lang} ${classes.wpSource}`}
+              disabled={s.id !== 'photos'}
+              onClick={openGallery}
+            >
+              <span className={classes.glyph} style={{ background: s.color }}>
+                <Icon icon={s.icon} aria-hidden="true" />
+              </span>
+              <span className={classes.rowLabel}>
+                <span>{t(s.labelKey)}</span>
+                <small>
+                  {t(s.id === 'photos' ? 'settings.wpPhotosHint' : 'settings.notAvailable')}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
+      </SettingsSection>
 
-      <Stack mt="sm" gap={4}>
-        <Text size="sm" c={colorScheme === 'dark' ? 'dimmed' : 'gray'}>
-          Selected: {WallpaperData.find((x) => x.id === selectedId)?.alt}
-        </Text>
-      </Stack>
-    </Box>
+      <SettingsSection label={t('settings.wallpapers')} aside={WallpaperData.length}>
+        <div className={classes.wpGrid}>
+          {WallpaperData.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              className={classes.wpTile}
+              data-on={w.src === wallpaperSrc || undefined}
+              style={{ backgroundImage: `url(${w.src})` }}
+              onClick={() => void setWallpaper(w.src)}
+              aria-label={t('settings.wallpaperNumber', { number: w.id })}
+            >
+              <b>{timeLabel}</b>
+            </button>
+          ))}
+        </div>
+      </SettingsSection>
+    </SettingsPage>
   );
 }
 
 export default Wallpaper;
-
-type WallpaperItem = {
-  id: number;
-  alt: string;
-  src: string;
-};
-
-function WallpaperTile({
-  item,
-  selected,
-  onSelect,
-}: {
-  item: WallpaperItem;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <UnstyledButton onClick={onSelect} style={{ width: '100%' }}>
-      <Paper
-        withBorder
-        radius="lg"
-        p={1}
-        style={{
-          position: 'relative',
-          overflow: 'hidden',
-          borderWidth: selected ? 2 : 1,
-          transform: selected ? 'scale(1.01)' : 'scale(1)',
-          transition: 'transform 120ms ease, border-color 120ms ease',
-        }}
-      >
-        <Image src={item.src} alt={item.alt} height={170} radius="lg" fit="cover" />
-
-        {selected && (
-          <Box style={{ position: 'absolute', top: 10, right: 10 }}>
-            <Badge
-              leftSection={
-                <Center>{<Icon icon="solar:check-circle-bold" width="12" height="12" />}</Center>
-              }
-              variant="filled"
-              radius="xl"
-            >
-              Selected
-            </Badge>
-          </Box>
-        )}
-      </Paper>
-    </UnstyledButton>
-  );
-}

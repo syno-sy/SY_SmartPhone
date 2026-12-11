@@ -1,70 +1,57 @@
-import { useEffect } from 'react';
-import { Icon } from '@iconify/react';
-import { Box, Group, Paper, Text, ThemeIcon, useMantineColorScheme } from '@mantine/core';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
-import SettingsModuleHeader from '../../SettingsModuleHeader';
+import { useLocales } from '../../../../../providers/LocaleProvider';
+import { useBattery } from '../../../../../stores/battery';
+import { usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
+import { SettingsGroup, SettingsItem, SettingsPage } from '../../SettingsList';
+import classes from '../../Settings.module.css';
 
-type AboutProps = {
-  onBack: () => void;
+export const PHONE_VERSION = '2.0';
+
+/** A stable serial from the phone number (codem leaves it as "---"). */
+const serialOf = (number: string) => {
+  const digits = number.replace(/\D/g, '');
+  return digits ? `SY${digits.padStart(8, '0').slice(-8)}` : '---';
 };
 
-function About({ onBack }: AboutProps) {
-  const { colorScheme } = useMantineColorScheme();
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, []);
+/** codem About: the phone with its wallpaper, four stat chips and the account details. */
+function About({ onBack }: { onBack: () => void }) {
+  const { t } = useLocales();
+  const { level } = useBattery();
+  const { phoneAccount, phoneLang, wallpaperSrc } = usePhoneUiConfigStore();
+
+  const stats = [
+    [t('settings.battery'), `${Math.round(level)}%`],
+    [t('settings.versionLabel'), PHONE_VERSION],
+    [t('settings.phoneCase'), t('settings.case.rose')],
+    [t('settings.language'), phoneLang.toUpperCase()],
+  ];
+
   return (
-    <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsModuleHeader title="About" onBack={onBack}></SettingsModuleHeader>
+    <SettingsPage title={t('settings.about')} onBack={onBack}>
+      <div className={classes.langHero}>
+        <span className={classes.aboutPhone} style={{ backgroundImage: `url(${wallpaperSrc})` }} />
+        <span className={classes.name}>{t('settings.phoneOf', { name: phoneAccount.name })}</span>
+        <span className={classes.dim}>{t('settings.deviceModel')}</span>
+      </div>
 
-      {/* App info */}
-      <Paper withBorder p="md" shadow="lg">
-        <Group mb="sm">
-          <ThemeIcon variant="light" radius="md">
-            <Icon icon="solar:smartphone-bold" width={20} />
-          </ThemeIcon>
-          <Text fw={500}>Phone OS</Text>
-        </Group>
+      <div className={classes.stats}>
+        {stats.map(([label, value]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <b>{value}</b>
+          </div>
+        ))}
+      </div>
 
-        <Text size="sm" c="dimmed" mt="xs">
-          SY_OS
-        </Text>
-        <Text size="sm" c="dimmed">
-          Version: 1.0.0
-        </Text>
-      </Paper>
-
-      {/* Developer info */}
-      <Paper withBorder p="md" mt="xs" shadow="lg">
-        <Group mb="sm">
-          <ThemeIcon variant="light" radius="md">
-            <Icon icon="solar:user-bold" width={20} />
-          </ThemeIcon>
-          <Text fw={500}>Developer</Text>
-        </Group>
-
-        <Text size="sm">SYNO</Text>
-        <Text size="sm" c="dimmed">
-          SY_Dev Scripts
-        </Text>
-      </Paper>
-
-      {/* Extra section */}
-      <Paper withBorder p="md" mt="xs" shadow="lg">
-        <Group mb="sm">
-          <ThemeIcon variant="light" radius="md">
-            <Icon icon="solar:shield-check-bold" width={20} />
-          </ThemeIcon>
-          <Text fw={500}>Legal</Text>
-        </Group>
-
-        <Text size="xs" c="dimmed">
-          This app is part of an in-game interface. No personal data is stored outside the game
-          environment.
-        </Text>
-      </Paper>
-    </Box>
+      <p className={classes.label} />
+      <SettingsGroup>
+        <SettingsItem label={t('settings.mId')} value={phoneAccount.mail || '---'} />
+        <SettingsItem label={t('contacts.phoneNumber')} value={phoneAccount.number || '---'} />
+        <SettingsItem label={t('settings.serialNumber')} value={serialOf(phoneAccount.number)} />
+      </SettingsGroup>
+      <p className={classes.note} style={{ textAlign: 'center' }}>
+        {t('settings.madeBy')}
+      </p>
+    </SettingsPage>
   );
 }
 

@@ -1,20 +1,33 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNuiEvent } from './useNuiEvent';
 import { usePhoneUiConfigStore } from '../stores/phoneUiConfig';
+import { useNuiEvent } from './useNuiEvent';
 
 type GameTimePayload = {
   hours?: number;
   minutes?: number;
-  seconds?: number;
   dayOfWeek?: number;
 };
 
+const timeFormats = {
+  '12': new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: true }),
+  '24': new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }),
+};
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+});
+
+/** Minute-precision key: the phone shows no seconds, so a new second must not re-render it. */
+const minuteOf = (date: Date) => Math.floor(date.getTime() / 60000);
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function formatGameTimeLabel(hours: number, minutes: number): string {
+function formatGameTimeLabel(hours: number, minutes: number, hour12: boolean): string {
   const h = Math.max(0, Math.min(23, Math.floor(hours)));
-  const m = Math.max(0, Math.min(59, Math.floor(minutes)));
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const m = String(Math.max(0, Math.min(59, Math.floor(minutes)))).padStart(2, '0');
+  if (hour12) return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${String(h).padStart(2, '0')}:${m}`;
 }
 
 function formatGameDateLabel(dayOfWeek: number): string {
@@ -23,45 +36,51 @@ function formatGameDateLabel(dayOfWeek: number): string {
 }
 
 export function usePhoneTime() {
-  const { timeDisplay } = usePhoneUiConfigStore();
+  const { timeDisplay, timeFormat } = usePhoneUiConfigStore();
+  const hour12 = timeFormat === '12';
   const [gameTime, setGameTime] = useState<GameTimePayload>({ hours: 0, minutes: 0, dayOfWeek: 0 });
   const [localDate, setLocalDate] = useState(() => new Date());
 
   useNuiEvent<GameTimePayload>('gameTimeUpdate', (data) => {
-    if (data && typeof data === 'object') {
-      setGameTime({
-        hours: typeof data.hours === 'number' ? data.hours : 0,
-        minutes: typeof data.minutes === 'number' ? data.minutes : 0,
-        seconds: typeof data.seconds === 'number' ? data.seconds : 0,
-        dayOfWeek: typeof data.dayOfWeek === 'number' ? data.dayOfWeek : 0,
-      });
-    }
+    if (!data || typeof data !== 'object') return;
+    const next = {
+      hours: typeof data.hours === 'number' ? data.hours : 0,
+      minutes: typeof data.minutes === 'number' ? data.minutes : 0,
+      dayOfWeek: typeof data.dayOfWeek === 'number' ? data.dayOfWeek : 0,
+    };
+    // Same state object keeps React from re-rendering every reader on each Lua tick.
+    setGameTime((prev) =>
+      prev.hours === next.hours &&
+      prev.minutes === next.minutes &&
+      prev.dayOfWeek === next.dayOfWeek
+        ? prev
+        : next
+    );
   });
 
   useEffect(() => {
     if (timeDisplay !== 'local') return;
-    const timer = window.setInterval(() => setLocalDate(new Date()), 1000);
+    const timer = window.setInterval(() => {
+      const now = new Date();
+      setLocalDate((prev) => (minuteOf(prev) === minuteOf(now) ? prev : now));
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [timeDisplay]);
 
   return useMemo(() => {
     if (timeDisplay === 'game') {
       return {
-        timeLabel: formatGameTimeLabel(gameTime.hours ?? 0, gameTime.minutes ?? 0),
+        timeLabel: formatGameTimeLabel(gameTime.hours ?? 0, gameTime.minutes ?? 0, hour12),
         dateLabel: formatGameDateLabel(gameTime.dayOfWeek ?? 0),
+        hours: gameTime.hours ?? 0,
+        minutes: gameTime.minutes ?? 0,
       };
     }
     return {
-      timeLabel: new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(localDate),
-      dateLabel: new Intl.DateTimeFormat(undefined, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      }).format(localDate),
+      timeLabel: timeFormats[hour12 ? '12' : '24'].format(localDate),
+      dateLabel: dateFormat.format(localDate),
+      hours: localDate.getHours(),
+      minutes: localDate.getMinutes(),
     };
-  }, [timeDisplay, gameTime.hours, gameTime.minutes, gameTime.dayOfWeek, localDate]);
+  }, [timeDisplay, hour12, gameTime.hours, gameTime.minutes, gameTime.dayOfWeek, localDate]);
 }

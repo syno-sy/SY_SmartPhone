@@ -1,0 +1,220 @@
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: calc(15 * var(--u));
+  color: var(--widget-text, #f5f8ff);
+  background: var(--widget-surface);
+  border: 1px solid var(--widget-border, #ffffff29);
+  box-shadow:
+    inset 0 1px 1px #ffffff20,
+    inset 0 -1px 1px #00000020;
+}
+
+.card[data-widget='weather'] {
+  --widget-surface:
+    radial-gradient(ellipse at top right, #3997cb, transparent 64%),
+    linear-gradient(135deg, #215b9b, #102f61);
+}
+
+.card[data-widget='clock'] {
+  --widget-surface: linear-gradient(150deg, #fafbff, #c9d1e3);
+  --widget-text: #202545;
+  padding: calc(8 * var(--u));
+}
+
+.card[data-widget='calendar'] {
+  --widget-surface: linear-gradient(145deg, #fbfaff, #e1e5fa);
+  --widget-text: #222644;
+}
+
+.card[data-widget='music'] {
+  --widget-surface: radial-gradient(ellipse at top right, #674697, transparent 72%), #241a45;
+}
+
+.card[data-widget='wallet'] {
+  --widget-surface:
+    radial-gradient(ellipse at top right, #287d64, transparent 74%),
+    linear-gradient(135deg, #17483e, #0c252b);
+}
+
+.card[data-widget='battery'] {
+  --widget-surface: linear-gradient(145deg, #263f43, #102c30);
+  padding: calc(8 * var(--u));
+}
+
+.heading {
+  font-size: calc(14 * var(--u));
+  font-weight: 650;
+}
+
+.heading svg {
+  flex: none;
+}
+
+.metric {
+  font-size: calc(30 * var(--u));
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.secondary {
+  opacity: 0.8;
+  font-size: calc(13 * var(--u));
+}
+
+.weatherCopy {
+  position: relative;
+  z-index: 1;
+  width: 64%;
+  height: 100%;
+}
+
+.weatherIcon {
+  position: absolute;
+  top: 50%;
+  right: 8%;
+  display: block;
+  width: 29%;
+  height: auto;
+  color: #fff1ba;
+  translate: 0 -50%;
+  filter: drop-shadow(0 5px 12px #08193673);
+}
+
+.clockButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  width: 100%;
+  height: 100%;
+  color: inherit;
+}
+
+.dial {
+  position: relative;
+  height: 78%;
+  aspect-ratio: 1;
+  max-width: 100%;
+  border-radius: 50%;
+  background: #f7f8ff;
+  border: 1px solid #ffffffb3;
+  box-shadow:
+    inset 0 1px 6px #2b315a15,
+    0 4px 10px #282f5426;
+}
+
+.tick {
+  position: absolute;
+  top: 6%;
+  bottom: 6%;
+  left: 50%;
+  width: calc(2 * var(--u));
+  translate: -50% 0;
+}
+
+.tick::before {
+  content: '';
+  display: block;
+  height: 6%;
+  border-radius: 1px;
+  background: #747d9c;
+}
+
+.tick:nth-child(3n + 1)::before {
+  height: 10%;
+  background: #252b4b;
+}
+
+.hand {
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  width: calc(2 * var(--u));
+  height: 39%;
+  background: #38355d;
+  border-radius: 2px;
+  transform-origin: bottom center;
+  translate: -50% 0;
+}
+
+.hand[data-hour] {
+  height: 27%;
+  width: calc(4 * var(--u));
+  background: #161b34;
+}
+
+.pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(8 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #7044d9;
+  translate: -50% -50%;
+}
+
+.clockTime {
+  font-size: calc(13 * var(--u));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.day {
+  min-width: 0;
+  padding: calc(6 * var(--u)) 0;
+  border-radius: var(--mantine-radius-md);
+}
+
+.day[aria-current='date'] {
+  color: white;
+  background: #6744b4;
+}
+
+.radioArtwork {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(49 * var(--u));
+  aspect-ratio: 1;
+  border-radius: var(--mantine-radius-md);
+  background:
+    radial-gradient(ellipse at 65% 25%, #e0a7ff, transparent 55%),
+    linear-gradient(148deg, #9359c3, #493c91);
+  font-size: calc(25 * var(--u));
+}
+
+.walletCopy {
+  padding: calc(9 * var(--u)) calc(11 * var(--u));
+  background: #00000028;
+  border-radius: var(--mantine-radius-inset);
+}
+
+.ring {
+  --ring-accent: #66ed91;
+  --ring-track: #59877f;
+  display: grid;
+  place-items: center;
+  height: 73%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--ring-accent);
+}
+
+.ring[data-low] {
+  --ring-accent: #ff8b85;
+}
+
+.batteryValue {
+  justify-content: center;
+  width: 87%;
+  height: 87%;
+  border-radius: 50%;
+  background: #193337;
+}

@@ -1,5 +1,14 @@
-import React, { Context, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  Context,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useNuiEvent } from '../hooks/useNuiEvent';
+import { getPhoneUiConfigSnapshot } from '../stores/phoneUiConfig';
 import { fetchNui } from '../utils/fetchNui';
 import { isEnvBrowser } from '../utils/misc';
 
@@ -96,8 +105,23 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   });
 
   useNuiEvent<any>('phoneNotification', (payload) => {
-    if (!payload || typeof payload !== 'object' || payload.visible === false) return;
+    // A phone's own notice (No Signal) only shows on an open phone.
+    if (!payload || typeof payload !== 'object' || payload.visible === false || payload.notice)
+      return;
+    // Peek only a closed phone; an open one shows the banner and must stay open.
+    if (visible) return;
+    // Notifications switched off in Settings do not wake the phone.
+    const { notificationsOff, appNotifications } = getPhoneUiConfigSnapshot();
+    const appId = String(payload.appId ?? payload.app ?? '')
+      .trim()
+      .toLowerCase();
+    if (notificationsOff || appNotifications[appId] === 'off') return;
     triggerPeek(payload.durationMs);
+  });
+
+  // An SDrop request shows on the island; a closed phone peeks for as long as it waits (Island SDROP_OFFER_MS).
+  useNuiEvent<unknown>('sdropOffer', () => {
+    if (!visible) triggerPeek(10000);
   });
 
   useNuiEvent<any>('IncomingCallAlert', (payload) => {
@@ -138,10 +162,10 @@ export const VisibilityProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (!visible) return undefined;
 
     const keyHandler = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        if (!isEnvBrowser()) fetchNui('hide-ui');
-        else setVisible(false);
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (document.querySelector('[data-phone-overlay] [aria-modal="true"]')) return;
+      if (isEnvBrowser()) setVisible(false);
+      else void fetchNui('hide-ui').catch(() => {});
     };
 
     window.addEventListener('keydown', keyHandler);

@@ -68,16 +68,6 @@ export function setMessageUnreadTotal(total: unknown) {
   emit();
 }
 
-export function clearMessageUnread() {
-  if (state.total === 0 && Object.keys(state.byChannel).length === 0) return;
-
-  state = {
-    total: 0,
-    byChannel: {},
-  };
-  emit();
-}
-
 export function useMessageUnread() {
   return useSyncExternalStore(
     (listener) => {

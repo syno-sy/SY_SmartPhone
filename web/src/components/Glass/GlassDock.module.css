@@ -1,0 +1,262 @@
+/* Sizes from codem's app docks: 312u bar + 10u gap + 58u round button, 58u tall. */
+.root {
+  --dock-height: calc(58 * var(--u));
+  --dock-bar-width: calc(312 * var(--u));
+  --dock-gap: calc(10 * var(--u));
+  --dock-accent: var(--app-accent, #3d9bff);
+  --dock-dim: #ffffff94;
+  --dock-pill-bg: #ffffff24;
+  --dock-round-color: var(--dock-accent);
+
+  display: flex;
+  align-items: center;
+  gap: var(--dock-gap);
+  height: var(--dock-height);
+  width: var(--dock-bar-width);
+  max-width: 100%;
+  margin: 0 auto;
+
+  @mixin light {
+    --dock-accent: var(--app-accent, #007aff);
+    --dock-dim: #0000008c;
+    --dock-pill-bg: #ffffff8c;
+  }
+
+  &[data-with-round] {
+    width: calc(var(--dock-bar-width) + var(--dock-gap) + var(--dock-height));
+  }
+}
+
+.bar {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(7 * var(--u));
+  --glass-radius: calc(29 * var(--u));
+
+  .root[data-searching] & {
+    padding: 0 calc(16 * var(--u));
+  }
+}
+
+.pill {
+  position: absolute;
+  top: calc(7 * var(--u));
+  left: 0;
+  height: calc(44 * var(--u));
+  border-radius: calc(22 * var(--u));
+  background: var(--dock-pill-bg);
+  pointer-events: none;
+  transition:
+    transform 0.42s cubic-bezier(0.32, 1.36, 0.42, 1),
+    width 0.42s cubic-bezier(0.32, 1.36, 0.42, 1);
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  height: calc(44 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: calc(22 * var(--u));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  animation: dockFade 0.22s ease both;
+  transition:
+    color 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.15s;
+
+  &[data-active] {
+    color: var(--dock-accent);
+  }
+
+  &[data-danger] {
+    color: var(--mantine-color-red-6);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  &:disabled {
+    opacity: 0.38;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: calc(2 * var(--u)) solid var(--dock-accent);
+    outline-offset: calc(-2 * var(--u));
+  }
+}
+
+.tabIcon {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+  flex: none;
+}
+
+.tabLabel {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(11 * var(--u));
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.badge {
+  position: absolute;
+  top: calc(2 * var(--u));
+  right: calc(14 * var(--u));
+  min-width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  padding: 0 calc(4 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(8 * var(--u));
+  background: #ff6b6b;
+  color: #fff;
+  font-size: calc(10 * var(--u));
+  font-weight: 500;
+}
+
+.round {
+  flex: none;
+  width: var(--dock-height);
+  height: var(--dock-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: var(--dock-round-color);
+  font-size: calc(26 * var(--u));
+
+  &[data-search] {
+    color: var(--dock-dim);
+  }
+
+  &[data-search]:hover {
+    color: inherit;
+  }
+
+  & svg {
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+  }
+}
+
+/* codem .ntx-tool: a pressable label in the bar. */
+.tool {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  height: calc(44 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: calc(22 * var(--u));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: calc(14 * var(--u));
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.15s;
+
+  & svg {
+    width: calc(20 * var(--u));
+    height: calc(20 * var(--u));
+    flex: none;
+  }
+
+  &[data-stacked] {
+    flex-direction: column;
+    gap: calc(2 * var(--u));
+    font-size: calc(10 * var(--u));
+  }
+
+  &[data-active] {
+    color: var(--dock-accent);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--dock-pill-bg);
+    transform: scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  color: var(--dock-dim);
+  cursor: text;
+  animation: dockFade 0.22s ease both;
+}
+
+.fieldIcon {
+  flex: none;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--glass-color);
+  font: inherit;
+  font-size: calc(17 * var(--u));
+
+  &::placeholder {
+    color: var(--dock-dim);
+  }
+}
+
+@keyframes dockFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .tab,
+  .field {
+    animation: none;
+    transition: none;
+  }
+}

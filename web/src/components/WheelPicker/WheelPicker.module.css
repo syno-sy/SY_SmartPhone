@@ -1,0 +1,48 @@
+/* codem .clk-wheel: a 3D drum of rows; the caller draws the highlight band behind it. */
+.wheel {
+  position: relative;
+  height: calc(214 * var(--u));
+  overflow: hidden;
+  perspective: calc(900 * var(--u));
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  outline: none;
+  -webkit-mask-image: linear-gradient(#0000, #000 30% 70%, #0000);
+  mask-image: linear-gradient(#0000, #000 30% 70%, #0000);
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.cell {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(38 * var(--u));
+  margin-top: calc(-19 * var(--u));
+  color: var(--wheel-dim, #ebebf599);
+  font-size: calc(23 * var(--u));
+  font-weight: 400;
+  backface-visibility: hidden;
+  pointer-events: none;
+
+  &[data-on] {
+    color: var(--wheel-text, #fff);
+  }
+}
+
+.suffix {
+  position: absolute;
+  top: 50%;
+  right: calc(6 * var(--u));
+  transform: translateY(-50%);
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  pointer-events: none;
+}

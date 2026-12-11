@@ -1,9 +1,15 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  closestCenter,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
   CollisionDetection,
   DndContext,
-  DragCancelEvent,
   DragEndEvent,
   DragMoveEvent,
   DragOverlay,
@@ -16,10 +22,21 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { snapCenterToCursor } from '@dnd-kit/modifiers';
-import { Box } from '@mantine/core';
-import { useStatusBarStyle } from '../../../hooks/useStatusBarStyle';
+import { createPortal } from 'react-dom';
+import { Box, useComputedColorScheme } from '@mantine/core';
+import { useReducedMotion } from '@mantine/hooks';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { APP_LIST } from '../../Apps/registry';
+import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { useVisibility } from '../../../providers/VisibilityProvider';
+import { usePhoneUiConfigStore, type PhoneUiConfig } from '../../../stores/phoneUiConfig';
+import { setStatusBarApp, useHomeBarStyle } from '../../../stores/statusBar';
+import { PHONE_LAYOUT_HEIGHT } from '../../../theme/theme';
+import { AppActiveContext } from '../../Apps/appActive';
+import { APP_LIST, appIcon } from '../../Apps/registry';
+import { HomeWidget } from '../../Widgets/HomeWidget';
+import { WIDGETS } from '../../Widgets/widgetCatalog';
+import { WidgetDataProvider } from '../../Widgets/WidgetData';
+import { phoneUnitVars } from '../phoneUnits';
 import { Dock } from './components/Dock';
 import { HomePager } from './components/HomePager';
 import { PageGrid } from './components/PageGrid';
@@ -30,6 +47,7 @@ import {
   moveToSlotSwapToward,
   normalizeWithRegistry,
   removePlacement,
+  repackAll,
   repackContainer,
 } from './engine/homeEngine';
 import { loadLayoutFromDB, saveLayoutDebounced } from './engine/homePersistence';
@@ -37,41 +55,48 @@ import type { HomeLayoutState, RegistryItem } from './engine/homeTypes';
 import { parseSlotId } from './engine/slotIds';
 import classes from './HomeLayout.module.css';
 
-const GRID_PADDING = 18;
-const GRID_GAP = 14;
-const GRID_ROW_HEIGHT = 86;
-const PAGES_TOP_PADDING = 18;
+const KEEP_APPS = 4;
+/** Camera drives the game camera while mounted. */
+const NOT_KEPT = new Set(['camera']);
+
 const HOLD_TO_EDIT_DELAY_MS = 5000;
 const HOLD_TO_EDIT_TOLERANCE = 36;
 const EDIT_TOUCH_DELAY_MS = 220;
-const APP_TRANSITION_MS = 240;
+const APP_WINDOW_BLEED = 1;
 type OpenAppIntentDetail = {
   appId?: string | null;
 };
 
+// codem's app window: a uniform scale from the icon's centre, 0.25 s ease-in-out both ways.
+const APP_WINDOW_MS = 250;
+const APP_WINDOW_EASE = 'ease-in-out';
+
+type AppScreen = {
+  id: string;
+  /** from = mounted at scale 0, open = growing or shown, closing = shrinking into the icon. */
+  phase: 'from' | 'open' | 'closing';
+  opened: boolean;
+  /** transform-origin: the icon's centre, as a percentage of the app window. */
+  origin: string;
+};
+
 const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
 
-function buildRegistry(t: (key: string) => string): RegistryItem[] {
+function buildRegistry(t: (key: string) => string, config: PhoneUiConfig): RegistryItem[] {
   return [
-    {
-      id: 'widget:weather',
-      title: t('settings.weather'),
-      kind: 'widget',
-      icon: (
-        <img
-          src="./img/app_details/widget1.png"
-          alt={t('settings.weather')}
-          style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-        />
-      ),
-      defaultSize: { w: 4, h: 2 },
-    },
+    ...WIDGETS.filter(({ id }) => config.widgets[id]).map(({ id, label, size }) => ({
+      id: `widget:${id}`,
+      title: t(label),
+      kind: 'widget' as const,
+      icon: <HomeWidget id={id} />,
+      defaultSize: size,
+    })),
     ...APP_LIST.map((app) => {
       const name = t('apps.' + app.id);
       return {
         id: app.id,
         title: name,
-        icon: <img src={app.icon} alt={name} style={{ width: 46, height: 46, borderRadius: 12 }} />,
+        icon: <img src={appIcon(app.id, config)} alt={name} />,
         kind: 'app' as const,
         defaultSize: { w: 1 as const, h: 1 as const },
       };
@@ -87,10 +112,11 @@ function withDefaultDockApps(state: HomeLayoutState): HomeLayoutState {
     state.placements.some((p) => p.id === id && p.kind === 'app')
   ).slice(0, state.dockCols);
 
-  return validDockIds.reduce(
+  const withDock = validDockIds.reduce(
     (next, id, x) => moveToSlotSwapToward(next, id, { type: 'dock' }, x, 0),
     state
   );
+  return repackAll(withDock);
 }
 
 function getPointFromEvent(event: Event | null): { x: number; y: number } | null {
@@ -112,18 +138,38 @@ function getPointFromEvent(event: Event | null): { x: number; y: number } | null
 }
 
 export default function HomeLayout({
+  layoutScale,
   isEditMode,
   onEditModeChange,
   forcedOpenAppId,
   onForcedOpenHandled,
 }: {
+  layoutScale: number;
   isEditMode: boolean;
   onEditModeChange: (next: boolean) => void;
   forcedOpenAppId?: string | null;
   onForcedOpenHandled?: (opened: boolean) => void;
 }) {
   const { t } = useLocales();
-  const REGISTRY = useMemo(() => buildRegistry(t), [t]);
+  const { openConfirmModal } = usePhoneModal();
+  const { visible } = useVisibility();
+  // The phone is laid out in real pixels now (no scale transform), so the bleed is used as-is.
+  const appInset = APP_WINDOW_BLEED;
+  // The drag preview is portaled to <body>, outside the phone root: give it the phone units.
+  const dragOverlayStyle = useMemo(
+    () => phoneUnitVars(layoutScale * PHONE_LAYOUT_HEIGHT),
+    [layoutScale]
+  );
+  const phoneUiConfig = usePhoneUiConfigStore();
+  const { iconSet, customIcons } = phoneUiConfig;
+  const enabledWidgets = WIDGETS.filter(({ id }) => phoneUiConfig.widgets[id])
+    .map(({ id }) => id)
+    .join(',');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- these choices are the registry's only config inputs
+  const REGISTRY = useMemo(
+    () => buildRegistry(t, phoneUiConfig),
+    [t, iconSet, customIcons, enabledWidgets]
+  );
   const registryMap = useMemo(() => new Map(REGISTRY.map((r) => [r.id, r])), [REGISTRY]);
 
   const sensors = useSensors(
@@ -142,47 +188,48 @@ export default function HomeLayout({
   const appMap = useMemo(() => new Map(APP_LIST.map((app) => [app.id, app])), []);
 
   const [state, setState] = useState(defaultState);
+  const [layoutReady, setLayoutReady] = useState(false);
   const [page, setPage] = useState(0);
-  const [renderedAppId, setRenderedAppId] = useState<string | null>(null);
-  const [appTransitionState, setAppTransitionState] = useState<
-    'closed' | 'opening' | 'open' | 'closing'
-  >('closed');
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [appScreen, setAppScreen] = useState<AppScreen | null>(null);
+  /** Apps kept mounted after closing, most recent first, so they reopen where they were left. */
+  const [keptApps, setKeptApps] = useState<string[]>([]);
+  const reduceMotion = useReducedMotion();
+  const [drag, setDrag] = useState<{ id: string; scale: number } | null>(null);
+  const dragging = drag !== null;
 
+  const homeRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef(0);
   const swipeRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
   const blockOpenUntilRef = useRef(0);
   const lastAutoPageTurnRef = useRef(0);
-  const dragStartPointerRef = useRef<{ x: number; y: number } | null>(null);
-  const dragPointerRef = useRef<{ x: number; y: number } | null>(null);
-  const appTransitionTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       const loaded = await loadLayoutFromDB();
+      if (!active) return;
       let normalized = normalizeWithRegistry(loaded, REGISTRY);
       if (loaded.placements.length === 0) {
         normalized = withDefaultDockApps(normalized);
       }
       setState(normalized);
+      setLayoutReady(true);
       setPage(0);
     })();
-  }, [REGISTRY]);
-
-  useEffect(() => {
-    saveLayoutDebounced(state);
-  }, [state]);
-
-  useEffect(() => {
     return () => {
-      if (appTransitionTimerRef.current) {
-        window.clearTimeout(appTransitionTimerRef.current);
-        appTransitionTimerRef.current = null;
-      }
+      active = false;
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (layoutReady) setState((current) => normalizeWithRegistry(current, REGISTRY));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- icons and locale do not change placements
+  }, [enabledWidgets, layoutReady]);
+
+  useEffect(() => {
+    if (layoutReady) saveLayoutDebounced(state);
+  }, [layoutReady, state]);
 
   useEffect(() => {
     pageRef.current = page;
@@ -193,15 +240,8 @@ export default function HomeLayout({
   }, [state.pages]);
 
   useEffect(() => {
-    if (isEditMode) return;
-    if (!dragging && !activeId) return;
-
-    blockOpenUntilRef.current = performance.now() + 120;
-    dragStartPointerRef.current = null;
-    dragPointerRef.current = null;
-    setDragging(false);
-    setActiveId(null);
-  }, [isEditMode, dragging, activeId]);
+    if (!isEditMode && dragging) finishDrag();
+  }, [isEditMode, dragging]);
 
   function onDragStart(e: DragStartEvent) {
     if (!isEditMode) {
@@ -211,128 +251,23 @@ export default function HomeLayout({
     blockOpenUntilRef.current = performance.now() + 250;
     lastAutoPageTurnRef.current = 0;
 
-    const dragStartPoint = getPointFromEvent(e.activatorEvent);
-    dragStartPointerRef.current = dragStartPoint;
-    dragPointerRef.current = dragStartPoint;
-
-    setActiveId(String(e.active.id));
-    setDragging(true);
-  }
-
-  function onDragCancel(_: DragCancelEvent) {
-    blockOpenUntilRef.current = performance.now() + 120;
-    dragStartPointerRef.current = null;
-    dragPointerRef.current = null;
-    setDragging(false);
-    setActiveId(null);
-  }
-
-  function getGridSlotFromPointer(pointerX: number, pointerY: number) {
     const pagesEl = pagesRef.current;
-    if (!pagesEl) return null;
+    const scale = pagesEl?.offsetWidth
+      ? pagesEl.getBoundingClientRect().width / pagesEl.offsetWidth
+      : 1;
+    setDrag({ id: String(e.active.id), scale });
+  }
 
-    const rect = pagesEl.getBoundingClientRect();
-    const gridLeft = rect.left + GRID_PADDING;
-    const gridRight = rect.right - GRID_PADDING;
-    const gridTop = rect.top + PAGES_TOP_PADDING + GRID_PADDING;
-    const gridBottom = gridTop + state.rows * GRID_ROW_HEIGHT + (state.rows - 1) * GRID_GAP;
-
-    if (
-      pointerX < gridLeft ||
-      pointerX > gridRight ||
-      pointerY < gridTop ||
-      pointerY > gridBottom
-    ) {
-      return null;
-    }
-
-    const gridWidth = gridRight - gridLeft;
-    const cellWidth = (gridWidth - GRID_GAP * (state.cols - 1)) / state.cols;
-    const rawX = (pointerX - gridLeft) / (cellWidth + GRID_GAP);
-    const rawY = (pointerY - gridTop) / (GRID_ROW_HEIGHT + GRID_GAP);
-    const x = Math.max(0, Math.min(state.cols - 1, Math.floor(rawX)));
-    const y = Math.max(0, Math.min(state.rows - 1, Math.floor(rawY)));
-    return { x, y };
+  function finishDrag() {
+    blockOpenUntilRef.current = performance.now() + 120;
+    setDrag(null);
   }
 
   function onDragEnd(e: DragEndEvent) {
-    const { active, over } = e;
-    blockOpenUntilRef.current = performance.now() + 120;
-    setDragging(false);
-
-    const activeId = String(active.id);
-
-    setState((prev) => {
-      const pointer = dragPointerRef.current;
-      const pointerSlot = pointer ? getGridSlotFromPointer(pointer.x, pointer.y) : null;
-
-      if (!over) {
-        if (!pointerSlot) return prev;
-        return moveToSlotSwapToward(
-          prev,
-          activeId,
-          { type: 'page', pageIndex: pageRef.current },
-          pointerSlot.x,
-          pointerSlot.y
-        );
-      }
-
-      const overId = String(over.id);
-      const slot = parseSlotId(overId);
-
-      if (slot) {
-        if (slot.type === 'dock') {
-          return moveToSlotSwapToward(prev, activeId, { type: 'dock' }, slot.x, 0);
-        }
-
-        if (pointerSlot) {
-          return moveToSlotSwapToward(
-            prev,
-            activeId,
-            { type: 'page', pageIndex: pageRef.current },
-            pointerSlot.x,
-            pointerSlot.y
-          );
-        }
-
-        return moveToSlotSwapToward(
-          prev,
-          activeId,
-          { type: 'page', pageIndex: slot.pageIndex },
-          slot.x,
-          slot.y
-        );
-      }
-
-      const overPlacement = findPlacement(prev, overId);
-      if (!overPlacement) return prev;
-
-      if (overPlacement.container === 'dock') {
-        return moveToSlotSwapToward(prev, activeId, { type: 'dock' }, overPlacement.x, 0);
-      }
-
-      if (pointerSlot) {
-        return moveToSlotSwapToward(
-          prev,
-          activeId,
-          { type: 'page', pageIndex: pageRef.current },
-          pointerSlot.x,
-          pointerSlot.y
-        );
-      }
-
-      return moveToSlotSwapToward(
-        prev,
-        activeId,
-        { type: 'page', pageIndex: overPlacement.pageIndex ?? 0 },
-        overPlacement.x,
-        overPlacement.y
-      );
-    });
-
-    dragStartPointerRef.current = null;
-    dragPointerRef.current = null;
-    setActiveId(null);
+    finishDrag();
+    const slot = e.over ? parseSlotId(String(e.over.id)) : null;
+    if (!slot) return;
+    setState((prev) => moveToSlotSwapToward(prev, String(e.active.id), slot, slot.x, slot.y));
   }
 
   function onDragMove(e: DragMoveEvent) {
@@ -341,27 +276,14 @@ export default function HomeLayout({
     if (!pagesEl) return;
     const pageRect = pagesEl.getBoundingClientRect();
 
-    const startPointer = dragStartPointerRef.current;
-    if (startPointer) {
-      dragPointerRef.current = {
-        x: startPointer.x + e.delta.x,
-        y: startPointer.y + e.delta.y,
-      };
-    } else {
-      const activeRect = e.active.rect.current.translated ?? e.active.rect.current.initial;
-      if (activeRect) {
-        dragPointerRef.current = {
-          x: activeRect.left + activeRect.width / 2,
-          y: activeRect.top + activeRect.height / 2,
-        };
-      }
-    }
+    const startPointer = getPointFromEvent(e.activatorEvent);
+    if (!startPointer) return;
 
     const now = performance.now();
-    if (now - lastAutoPageTurnRef.current < 260) return;
+    // One page per hold: the slide (0.45 s) ends before the next turn.
+    if (now - lastAutoPageTurnRef.current < 700) return;
 
-    const pointerX = dragPointerRef.current?.x;
-    if (pointerX === undefined) return;
+    const pointerX = startPointer.x + e.delta.x;
 
     const edgeThreshold = Math.max(28, Math.min(56, pageRect.width * 0.14));
 
@@ -389,35 +311,47 @@ export default function HomeLayout({
     }
   }
 
-  const clearAppTransitionTimer = () => {
-    if (!appTransitionTimerRef.current) return;
-    window.clearTimeout(appTransitionTimerRef.current);
-    appTransitionTimerRef.current = null;
-  };
+  const startOpenApp = useCallback(
+    (id: string, icon?: DOMRect) => {
+      if (!appMap.has(id)) return false;
+      if (!NOT_KEPT.has(id)) {
+        setKeptApps((list) =>
+          list[0] === id ? list : [id, ...list.filter((k) => k !== id)].slice(0, KEEP_APPS)
+        );
+      }
 
-  const startOpenApp = (id: string) => {
-    if (!appMap.has(id)) return false;
+      // Opened without a tap (notification, intent): use the app's icon if it is on screen.
+      const rect =
+        icon ??
+        homeRef.current
+          ?.querySelector<HTMLElement>(`[data-app-icon="${CSS.escape(id)}"]`)
+          ?.getBoundingClientRect();
+      const home = homeRef.current?.getBoundingClientRect();
+      let origin = '50% 50%';
+      if (rect && rect.width > 0 && home?.width && home.height) {
+        const width = home.width + 2 * APP_WINDOW_BLEED;
+        const height = home.height + 2 * APP_WINDOW_BLEED;
+        const x = ((rect.left + rect.width / 2 - home.left + APP_WINDOW_BLEED) / width) * 100;
+        const y = ((rect.top + rect.height / 2 - home.top + APP_WINDOW_BLEED) / height) * 100;
+        origin = `${Math.round(x * 10) / 10}% ${Math.round(y * 10) / 10}%`;
+      }
 
-    clearAppTransitionTimer();
-    setRenderedAppId(id);
-    setAppTransitionState('opening');
+      setAppScreen((current) =>
+        current?.id === id && current.opened ? current : { id, phase: 'from', opened: true, origin }
+      );
+      return true;
+    },
+    [appMap]
+  );
 
-    appTransitionTimerRef.current = window.setTimeout(() => {
-      setAppTransitionState('open');
-      appTransitionTimerRef.current = null;
-    }, APP_TRANSITION_MS);
+  const hasAppOverlay = appScreen !== null;
 
-    return true;
-  };
-
-  const hasAppOverlay = renderedAppId !== null;
-
-  function handleOpen(id: string) {
+  function handleOpen(id: string, icon: DOMRect) {
     if (performance.now() < blockOpenUntilRef.current) return;
     if (isEditMode) return;
     if (hasAppOverlay) return;
-    if (dragging || activeId) return;
-    startOpenApp(id);
+    if (dragging) return;
+    startOpenApp(id, icon);
   }
 
   function handleHoldToEdit() {
@@ -427,19 +361,42 @@ export default function HomeLayout({
   }
 
   function closeOpenedApp() {
-    if (!renderedAppId) return;
-
-    clearAppTransitionTimer();
-    setAppTransitionState('closing');
-    appTransitionTimerRef.current = window.setTimeout(() => {
-      setRenderedAppId(null);
-      setAppTransitionState('closed');
-      appTransitionTimerRef.current = null;
-    }, APP_TRANSITION_MS);
+    setAppScreen((current) =>
+      current?.opened ? { ...current, phase: 'closing', opened: false } : current
+    );
   }
 
-  function deleteApp(id: string) {
+  // Start growing right after the window is mounted at scale 0: reading its size
+  // makes the browser apply the scale-0 style first, so the change animates.
+  const appWindowRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (appScreen?.phase !== 'from') return;
+    void appWindowRef.current?.offsetWidth;
+    setAppScreen((current) =>
+      current?.phase === 'from' ? { ...current, phase: 'open' } : current
+    );
+  }, [appScreen?.phase]);
+
+  // Unmount once the window has shrunk away (the timer covers a missed transitionend).
+  const closingDone = useCallback(() => {
+    setAppScreen((current) => (current?.phase === 'closing' ? null : current));
+  }, []);
+  useEffect(() => {
+    if (appScreen?.phase !== 'closing') return;
+    const id = window.setTimeout(closingDone, reduceMotion ? 0 : APP_WINDOW_MS + 500);
+    return () => window.clearTimeout(id);
+  }, [appScreen?.phase, closingDone, reduceMotion]);
+
+  async function deleteApp(id: string) {
     if (!isEditMode) return;
+    const name = registryMap.get(id)?.title ?? '';
+    const confirmed = await openConfirmModal({
+      title: t('home.removeAppTitle', { name }),
+      description: t('home.removeAppConfirm'),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    });
+    if (!confirmed) return;
 
     setState((prev) => {
       const placement = findPlacement(prev, id);
@@ -504,42 +461,41 @@ export default function HomeLayout({
   }
 
   const translateX = `translateX(-${page * 100}%)`;
-  const overlayItem = activeId ? registryMap.get(activeId) : null;
-  const renderedApp = renderedAppId ? appMap.get(renderedAppId) : null;
-  const RenderedAppComponent = renderedApp?.component;
+  const overlayItem = drag ? registryMap.get(drag.id) : null;
+  // Sorted, not most-recent-first: moving a kept app's node would reset its scroll positions.
+  const mountedApps = [...new Set([...(appScreen ? [appScreen.id] : []), ...keptApps])].sort();
 
   const collisionDetection: CollisionDetection = (args) => {
-    const currentPage = pageRef.current;
-
-    const filteredDroppables = args.droppableContainers.filter((c) => {
-      const id = String(c.id);
-      const slot = parseSlotId(id);
-
-      // Allow sortable tiles (non-slot ids) to still work
-      if (!slot) return true;
-
-      if (slot.type === 'dock') return true;
-      if (slot.type === 'page') return slot.pageIndex === currentPage;
-
-      return true;
+    const isWidget = registryMap.get(String(args.active.id))?.kind === 'widget';
+    const droppableContainers = args.droppableContainers.filter((container) => {
+      const slot = parseSlotId(String(container.id));
+      return slot?.type === 'dock' ? !isWidget : slot?.pageIndex === pageRef.current;
     });
-
-    const filteredArgs = { ...args, droppableContainers: filteredDroppables };
-
-    const pointer = pointerWithin(filteredArgs);
-    if (pointer?.length) return pointer;
-
-    return closestCenter(filteredArgs);
+    // Measured now: the rects dnd-kit keeps are from when the page turn began, mid-slide.
+    const droppableRects = new Map(args.droppableRects);
+    for (const container of droppableContainers) {
+      const node = container.node.current;
+      if (node) droppableRects.set(container.id, node.getBoundingClientRect());
+    }
+    return pointerWithin({ ...args, droppableContainers, droppableRects });
   };
 
-  const statusBarStyle = useStatusBarStyle();
+  const homeBarStyle = useHomeBarStyle();
+  const colorScheme = useComputedColorScheme('light');
+  const appOpen = !!appScreen?.opened;
+
+  // An open app covers the wallpaper: follow the theme until the app sets its own style.
+  useEffect(() => {
+    setStatusBarApp(appOpen ? (colorScheme === 'dark' ? 'light' : 'dark') : null);
+    return () => setStatusBarApp(null);
+  }, [appOpen, colorScheme]);
 
   useEffect(() => {
     if (!forcedOpenAppId) return;
 
     const opened = startOpenApp(forcedOpenAppId);
     onForcedOpenHandled?.(opened);
-  }, [forcedOpenAppId, onForcedOpenHandled]);
+  }, [forcedOpenAppId, onForcedOpenHandled, startOpenApp]);
 
   useEffect(() => {
     const onOpenAppIntent = (event: Event) => {
@@ -557,92 +513,136 @@ export default function HomeLayout({
     return () => window.removeEventListener('syphone:open-app', onOpenAppIntent as EventListener);
   }, [startOpenApp]);
 
-  const appScreenClassName = `${classes.appScreen} ${
-    appTransitionState === 'opening'
-      ? classes.appScreenOpening
-      : appTransitionState === 'closing'
-        ? classes.appScreenClosing
-        : ''
-  }`.trim();
-
   return (
-    <Box className={classes.root}>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collisionDetection}
-        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-        onDragStart={onDragStart}
-        onDragMove={onDragMove}
-        onDragCancel={onDragCancel}
-        onDragEnd={onDragEnd}
-      >
-        <Box
-          ref={pagesRef}
-          className={classes.pages}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
+    <Box ref={homeRef} className={classes.root}>
+      <WidgetDataProvider active={visible && !hasAppOverlay}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collisionDetection}
+          measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+          onDragStart={onDragStart}
+          onDragMove={onDragMove}
+          onDragCancel={finishDrag}
+          onDragEnd={onDragEnd}
         >
           <Box
-            className={`${classes.pagesInner} ${dragging ? classes.pagesInnerDragging : ''}`}
-            style={{ transform: translateX }}
+            ref={pagesRef}
+            className={classes.pages}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
           >
-            {Array.from({ length: state.pages }).map((_, i) => (
-              <div key={i} className={classes.pageSlide}>
-                <PageGrid
-                  state={state}
-                  registryMap={registryMap}
-                  pageIndex={i}
-                  showSlots={dragging && page === i}
-                  onOpen={handleOpen}
-                  editMode={isEditMode}
-                  onDeleteApp={deleteApp}
-                  onHoldToEdit={handleHoldToEdit}
-                />
-              </div>
-            ))}
+            <Box
+              className={`${classes.pagesInner} ${dragging ? classes.pagesInnerDragging : ''}`}
+              style={{ transform: translateX }}
+            >
+              {Array.from({ length: state.pages }).map((_, i) => (
+                <div key={i} className={classes.pageSlide}>
+                  <PageGrid
+                    state={state}
+                    registryMap={registryMap}
+                    pageIndex={i}
+                    showSlots={dragging && page === i}
+                    onOpen={handleOpen}
+                    editMode={isEditMode}
+                    onDeleteApp={deleteApp}
+                    onHoldToEdit={handleHoldToEdit}
+                  />
+                </div>
+              ))}
+            </Box>
+
+            <HomePager page={page} pages={state.pages} onChange={setPage} />
           </Box>
 
-          <HomePager page={page} pages={state.pages} onChange={setPage} />
-        </Box>
-
-        <Dock
-          state={state}
-          registryMap={registryMap}
-          showSlots={dragging}
-          onOpen={handleOpen}
-          editMode={isEditMode}
-          onDeleteApp={deleteApp}
-          onHoldToEdit={handleHoldToEdit}
-        />
-
-        <DragOverlay dropAnimation={null} adjustScale={false} modifiers={[snapCenterToCursor]}>
-          {overlayItem ? (
-            <Box className={classes.dragOverlay}>
-              <TilePreview item={overlayItem} />
-            </Box>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
-
-      {RenderedAppComponent ? (
-        <Box className={appScreenClassName}>
-          <div
-            className={classes.homeButton}
-            style={{
-              backgroundColor: statusBarStyle === 'dark' ? '#000' : '#fff',
-              left: '50%',
-            }}
-            onClick={() => closeOpenedApp()}
+          <Dock
+            state={state}
+            registryMap={registryMap}
+            showSlots={dragging}
+            onOpen={handleOpen}
+            editMode={isEditMode}
+            onDeleteApp={deleteApp}
+            onHoldToEdit={handleHoldToEdit}
           />
 
-          <Box className={classes.appContent}>
-            <Suspense fallback={null}>
-              <RenderedAppComponent />
-            </Suspense>
+          {createPortal(
+            <DragOverlay
+              className={classes.dragOverlay}
+              style={dragOverlayStyle}
+              dropAnimation={null}
+              adjustScale={false}
+              modifiers={[snapCenterToCursor]}
+            >
+              {overlayItem && drag ? <TilePreview item={overlayItem} scale={drag.scale} /> : null}
+            </DragOverlay>,
+            document.body
+          )}
+        </DndContext>
+      </WidgetDataProvider>
+
+      {mountedApps.map((id) => {
+        const App = appMap.get(id)?.component;
+        if (!App) return null;
+        if (appScreen?.id !== id) {
+          return (
+            <Box
+              key={id}
+              className={classes.appKept}
+              style={{ inset: -appInset, padding: appInset }}
+            >
+              <Box className={classes.appContent}>
+                <AppActiveContext value={false}>
+                  <Suspense fallback={null}>
+                    <App />
+                  </Suspense>
+                </AppActiveContext>
+              </Box>
+            </Box>
+          );
+        }
+        return (
+          <Box
+            key={id}
+            ref={appWindowRef}
+            className={classes.appScreen}
+            data-closing={appScreen.phase === 'closing' || undefined}
+            style={{
+              inset: -appInset,
+              padding: appInset,
+              pointerEvents: appScreen.opened ? undefined : 'none',
+              transformOrigin: appScreen.origin,
+              transform: appScreen.phase === 'open' ? 'scale(1)' : 'scale(0)',
+              opacity: appScreen.phase === 'from' ? 0 : 1,
+              transition:
+                reduceMotion || appScreen.phase === 'from'
+                  ? 'none'
+                  : `transform ${APP_WINDOW_MS}ms ${APP_WINDOW_EASE}, opacity ${APP_WINDOW_MS}ms ${APP_WINDOW_EASE}`,
+            }}
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget && event.propertyName === 'transform') {
+                closingDone();
+              }
+            }}
+          >
+            <Box className={classes.appContent}>
+              <AppActiveContext value={appScreen.opened}>
+                <Suspense fallback={null}>
+                  <App />
+                </Suspense>
+              </AppActiveContext>
+            </Box>
           </Box>
-        </Box>
-      ) : null}
+        );
+      })}
+      <button
+        type="button"
+        className={classes.homeButton}
+        aria-label={t('common.close')}
+        aria-hidden={!appScreen?.opened}
+        disabled={!appScreen?.opened}
+        data-dark={homeBarStyle === 'dark' || undefined}
+        onClick={closeOpenedApp}
+      />
     </Box>
   );
 }

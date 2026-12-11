@@ -1,10 +1,10 @@
-import { defaultState } from './homeEngine';
-import type { HomeLayoutState } from './homeTypes';
 import {
   getPhoneUiConfigSnapshot,
   hydratePhoneUiConfigFromLua,
   updatePhoneUiConfig,
 } from '../../../../stores/phoneUiConfig';
+import { defaultState } from './homeEngine';
+import type { HomeLayoutState } from './homeTypes';
 
 function isLayoutState(data: unknown): data is HomeLayoutState {
   if (!data || typeof data !== 'object') return false;

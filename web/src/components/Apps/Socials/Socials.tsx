@@ -1,5 +1,11 @@
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+
 function Socials() {
-  return <div>Socials</div>;
+  return (
+    <PhoneAppPage>
+      <div>Socials</div>
+    </PhoneAppPage>
+  );
 }
 
 export default Socials;

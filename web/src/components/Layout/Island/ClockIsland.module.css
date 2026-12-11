@@ -1,0 +1,280 @@
+/* codem di-clockmini: the running timer as a 236u pill over the island. */
+.mini {
+  position: absolute;
+  z-index: 160;
+  top: 0;
+  left: 50%;
+  width: calc(236 * var(--u));
+  height: var(--island-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(14 * var(--u)) 0 calc(13 * var(--u));
+  border: 0;
+  border-radius: 999px;
+  background: #000;
+  color: #ff9f0a;
+  font-size: calc(17 * var(--u));
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+  /* Grows out of the island like the silent-mode flash. */
+  animation: pillGrow 0.4s cubic-bezier(0.3, 1.32, 0.5, 1);
+
+  & > * {
+    animation: fadeIn 0.2s 0.12s both;
+  }
+
+  /* Back from the card, which already shrank to this size. */
+  &[data-shrunk],
+  &[data-shrunk] > * {
+    animation: none;
+  }
+
+  &[data-tone='white'] {
+    color: #fff;
+  }
+
+  & span {
+    font-size: calc(14 * var(--u));
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &[data-paused] span {
+    opacity: 0.55;
+  }
+}
+
+/* codem di-ring / di-timer: a 392 x 72 card, like the incoming call. */
+.card {
+  position: absolute;
+  z-index: 160;
+  top: 0;
+  left: 50%;
+  width: calc(392 * var(--u));
+  height: calc(72 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  border-radius: calc(36 * var(--u));
+  background: #000;
+  color: #fff;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+  overflow: hidden;
+  animation: cardGrow 0.5s cubic-bezier(0.3, 1.32, 0.5, 1);
+
+  & > * {
+    animation: fadeIn 0.22s 0.15s both;
+  }
+
+  &[data-leaving] {
+    animation: cardShrink 0.3s cubic-bezier(0.5, 0, 0.1, 1) forwards;
+  }
+
+  &[data-leaving] > * {
+    animation: fadeOut 0.12s forwards;
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+}
+
+.sub {
+  overflow: hidden;
+  font-size: calc(12 * var(--u));
+  color: #ff9f0a;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name {
+  overflow: hidden;
+  font-size: calc(16 * var(--u));
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.time {
+  font-size: calc(22 * var(--u));
+  font-variant-numeric: tabular-nums;
+  color: #ff9f0a;
+}
+
+.round {
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff29;
+  color: #fff;
+  font-size: calc(20 * var(--u));
+  cursor: pointer;
+  transition: transform 0.15s;
+  animation: pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.28s both;
+
+  &:active {
+    transform: scale(0.9);
+  }
+  &[data-tone='orange'] {
+    background: #ff9f0a;
+    color: #000;
+    animation-delay: 0.36s;
+  }
+  &[data-tone='soft'] {
+    background: #ff9f0a38;
+    color: #ff9f0a;
+  }
+}
+
+.ripple {
+  position: relative;
+  flex: none;
+  display: flex;
+
+  & i {
+    position: absolute;
+    inset: 0;
+    border: calc(1.5 * var(--u)) solid #ff9f0ab3;
+    border-radius: 50%;
+    opacity: 0;
+    animation: ripple 2s ease-out 0.6s infinite;
+  }
+  & i:nth-child(2) {
+    animation-delay: 1.3s;
+  }
+}
+
+.ringIcon {
+  position: relative;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ff9f0a;
+  color: #000;
+  font-size: calc(24 * var(--u));
+
+  & svg {
+    animation: shake 1.2s ease-in-out infinite;
+  }
+}
+
+.timerIcon {
+  position: relative;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ff9f0a;
+  font-size: calc(18 * var(--u));
+}
+
+.timerRing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.track,
+.fill {
+  fill: none;
+  stroke-width: 3.5px;
+}
+
+.track {
+  stroke: #ff9f0a38;
+}
+
+.fill {
+  stroke: #ff9f0a;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s linear;
+}
+
+@keyframes pillGrow {
+  from {
+    width: calc(121 * var(--u));
+  }
+}
+
+@keyframes cardGrow {
+  from {
+    width: calc(236 * var(--u));
+    height: var(--island-height);
+    border-radius: calc(var(--island-height) / 2);
+  }
+}
+
+@keyframes cardShrink {
+  to {
+    width: calc(236 * var(--u));
+    height: var(--island-height);
+    border-radius: calc(var(--island-height) / 2);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes shake {
+  0%,
+  50%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30% {
+    transform: rotate(-14deg);
+  }
+  20%,
+  40% {
+    transform: rotate(14deg);
+  }
+}

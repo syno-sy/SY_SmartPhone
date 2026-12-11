@@ -17,13 +17,14 @@ shared_scripts {
 }
 
 client_scripts {
-  'modules/Frameworks/esx/client.lua',
-  'modules/Frameworks/qbcore/client.lua',
-  'modules/Frameworks/qbox/client.lua',
   'client/functions.lua',
+  'client/sound.lua',
+  'client/battery.lua',
   'client/client.lua',
   'client/init.lua',
+  'client/signal.lua',
   'client/gameTime.lua',
+  'client/widgets.lua',
   'client/animation.lua',
   'client/ui/ui.lua',
   'client/apps/camera.lua',
@@ -38,10 +39,14 @@ server_scripts {
   'modules/Frameworks/esx/server.lua',
   'modules/Frameworks/qbcore/server.lua',
   'modules/Frameworks/qbox/server.lua',
+  'server/config.lua',
   'server/functions.lua',
-  'server/server.lua',
+  'server/sound.lua',
+  'server/gif.lua',
+  'server/battery.lua',
   'server/apps/camera.lua',
   'server/apps/message.lua',
+  'server/apps/notes.lua',
   'server/apps/phone.lua',
   'server/apps/photos.lua',
   'server/apps/valet.lua',
@@ -56,5 +61,4 @@ files {
 dependencies {
   'ox_lib',
   'oxmysql',
-  'fivecdn-sdk'
 }

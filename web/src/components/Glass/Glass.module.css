@@ -1,0 +1,65 @@
+/*
+ * Frosted glass surface. Tint follows codem's --glass-tint (0.51) chrome recipe, plus a real
+ * backdrop blur so content scrolling underneath reads through it.
+ */
+.root {
+  --glass-tint: 0.51;
+  --glass-radius: calc(999 * var(--u));
+  --glass-blur: calc(16 * var(--u));
+
+  --glass-bg: linear-gradient(
+    180deg,
+    rgba(14, 14, 22, calc(var(--glass-tint) * 0.7)),
+    rgba(14, 14, 22, var(--glass-tint))
+  );
+  --glass-shadow:
+    0 calc(24 * var(--u)) calc(60 * var(--u)) #00000073, inset 0 1px 1px #ffffff80,
+    inset 0 calc(-8 * var(--u)) calc(20 * var(--u)) #ffffff0f, inset 0 0 0 1px #ffffff21;
+  --glass-color: #fffffff5;
+
+  position: relative;
+  border-radius: var(--glass-radius);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-color);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+
+  @mixin light {
+    --glass-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, calc(0.06 + var(--glass-tint) * 0.34)),
+      rgba(255, 255, 255, calc(0.02 + var(--glass-tint) * 0.26))
+    );
+    --glass-shadow:
+      0 calc(10 * var(--u)) calc(34 * var(--u)) #00000024, inset 0 1px 1px #ffffffe6,
+      inset 0 calc(-8 * var(--u)) calc(20 * var(--u)) #ffffff4d, inset 0 0 0 1px #00000014;
+    --glass-color: #000000e0;
+  }
+
+  &[data-variant='tinted'] {
+    --glass-tint: 0.82;
+  }
+
+  &[data-variant='clear'] {
+    --glass-tint: 0.28;
+  }
+
+  &[data-interactive] {
+    cursor: pointer;
+    transition:
+      transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.2s,
+      color 0.2s;
+  }
+
+  &[data-interactive]:active:not(:disabled, [data-disabled]) {
+    transform: scale(0.92);
+  }
+
+  &[data-interactive]:disabled,
+  &[data-interactive][data-disabled] {
+    opacity: 0.45;
+    cursor: default;
+  }
+}

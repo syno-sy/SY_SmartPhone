@@ -1,519 +1,414 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocales } from '../../../providers/LocaleProvider';
-import { Alert, Stack, Text } from '@mantine/core';
+import { useCallback, useEffect, useState } from 'react';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
+import { useLocales } from '../../../providers/LocaleProvider';
+import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { clearMissedCalls, useMissedCalls } from '../../../stores/missedCalls';
 import { fetchNui } from '../../../utils/fetchNui';
-import { isEnvBrowser } from '../../../utils/misc';
+import { notifyAction } from '../../../utils/notify';
 import AppTemplate, { createAppTabs } from '../AppTemplate';
-import type { PhoneContact, RecentCall } from './phone.types';
+import { openMessageComposer } from '../Message/composeIntent';
+import ContactCard from './ContactCard';
+import { mockContacts } from './phone.mock';
+import type { PhoneContact, RecentCall, Voicemail } from './phone.types';
+import PhoneCalls from './PhoneCalls';
 import PhoneContacts from './PhoneContacts';
-import PhoneDebug from './PhoneDebug';
+import {
+  digitsOnly,
+  findContact,
+  normalizeContacts,
+  normalizeRecentCalls,
+  normalizeVoicemails,
+} from './phoneFormat';
 import PhoneKeyPad from './PhoneKeyPad';
-import PhoneRecent from './PhoneRecent';
+import PhoneSearch from './PhoneSearch';
+import PhoneVoicemail from './PhoneVoicemail';
+import classes from './Phone.module.css';
 
-type CallStateResponse = {
-  CanCall?: boolean;
-  IsOnline?: boolean;
-  InCall?: boolean;
-};
+type ContactsReply = { ok?: boolean; error?: string; contacts?: unknown };
+type CallReply = { CanCall?: boolean; IsOnline?: boolean; InCall?: boolean };
 
-type AddContactResponse = {
-  ok?: boolean;
-  error?: string;
-  contact?: PhoneContact;
-  contacts?: PhoneContact[];
-};
-
-type UpdateContactPayload = {
-  currentNumber: string;
-  name?: string;
-  number?: string;
-  favorite?: boolean;
-  blocked?: boolean;
-};
-
-type DeleteContactPayload = {
-  number: string;
-};
-
-const RECENT_CALL_MOCK: RecentCall[] = [
-  { name: 'Alex', number: '5550101', type: 'incoming', time: '12:42', anonymous: false },
-  { name: 'Unknown', number: '5556621', type: 'missed', time: '11:20', anonymous: true },
+const now = Math.floor(Date.now() / 1000);
+const MOCK_CALLS: RecentCall[] = [
+  {
+    id: 4,
+    name: 'Alex Morgan',
+    number: '5550101',
+    type: 'incoming',
+    time: '12:42',
+    date: now - 600,
+    anonymous: false,
+  },
+  {
+    id: 3,
+    name: '5556621',
+    number: '5556621',
+    type: 'missed',
+    time: '11:20',
+    date: now - 4000,
+    anonymous: false,
+  },
+  {
+    id: 2,
+    name: '5556621',
+    number: '5556621',
+    type: 'missed',
+    time: '11:02',
+    date: now - 5000,
+    anonymous: false,
+  },
+  {
+    id: 1,
+    name: 'Riya Patel',
+    number: '5550001',
+    type: 'outgoing',
+    time: '18:10',
+    date: now - 90000,
+    anonymous: false,
+  },
+];
+// 1 s of silence, so the player has something to play in the browser.
+const SILENCE =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const MOCK_VOICEMAILS: Voicemail[] = [
+  {
+    id: 1,
+    phone: '5550133',
+    hidden: false,
+    url: SILENCE,
+    duration: 14,
+    read: false,
+    date: now - 3600,
+  },
+  { id: 2, hidden: true, url: SILENCE, duration: 6, read: true, date: now - 200000 },
 ];
 
-const CONTACTS_MOCK: PhoneContact[] = [
-  { name: 'Alex', number: '5550101' },
-  { name: 'Taylor', number: '5550133' },
-];
-
-function digitsOnly(value: string) {
-  return value.replace(/\D/g, '');
-}
-
-function toBooleanFlag(value: unknown) {
-  if (value === true) return true;
-  if (typeof value === 'number') return value >= 1;
-  if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    return (
-      normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on'
-    );
-  }
-
-  return false;
-}
-
-function normalizeRecentCalls(value: unknown): RecentCall[] {
-  if (!Array.isArray(value)) return [];
-
-  const normalized: RecentCall[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== 'object') continue;
-    const entry = item as Record<string, unknown>;
-    const number = typeof entry.number === 'string' ? entry.number.trim() : '';
-    if (!number) continue;
-
-    const typeValue = typeof entry.type === 'string' ? entry.type.toLowerCase() : 'outgoing';
-    const type: RecentCall['type'] =
-      typeValue === 'incoming' || typeValue === 'missed' ? typeValue : 'outgoing';
-
-    normalized.push({
-      name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : number,
-      number,
-      type,
-      time: typeof entry.time === 'string' && entry.time.trim() ? entry.time.trim() : '--:--',
-      anonymous: entry.anonymous === true,
-    });
-  }
-
-  return normalized;
-}
-
-function normalizeContacts(value: unknown): PhoneContact[] {
-  if (!Array.isArray(value)) return [];
-
-  const normalized: PhoneContact[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== 'object') continue;
-    const entry = item as Record<string, unknown>;
-    const number = typeof entry.number === 'string' ? entry.number.trim() : '';
-    if (!number) continue;
-
-    normalized.push({
-      name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : number,
-      number,
-      anonymous: toBooleanFlag(entry.anonymous),
-      favorite: toBooleanFlag(entry.favorite ?? entry.fav),
-      blocked: toBooleanFlag(entry.blocked ?? entry.block),
-    });
-  }
-
-  return normalized;
-}
+export type PhoneActions = {
+  call: (number: string, name?: string, anonymous?: boolean) => void;
+  message: (number: string) => void;
+  open: (number: string, name?: string) => void;
+  save: (number: string) => void;
+};
 
 export default function Phone() {
   const { t } = useLocales();
-  const [recentCalls, setRecentCalls] = useState<RecentCall[]>([]);
+  const { openFormModal, openConfirmModal } = usePhoneModal();
+  const missed = useMissedCalls();
+  // createAppTabs numbers the tabs: '1' is Calls.
+  const [tab, setTab] = useState<string | null>(null);
+  const [calls, setCalls] = useState<RecentCall[]>([]);
   const [contacts, setContacts] = useState<PhoneContact[]>([]);
-  const [dialNumber, setDialNumber] = useState('');
-  const [anonymousCall, setAnonymousCall] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  const [voicemails, setVoicemails] = useState<Voicemail[]>([]);
+  const [profile, setProfile] = useState<{ name?: string; number?: string }>({});
+  const [card, setCard] = useState<{ number: string; name?: string } | null>(null);
+  const [search, setSearch] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-
-    const load = async () => {
-      const [recent, people] = await Promise.all([
-        fetchNui<RecentCall[]>('phone:getRecentCalls', { limit: 30 }, RECENT_CALL_MOCK).catch(
-          () => []
-        ),
-        fetchNui<PhoneContact[]>('phone:getContacts', {}, CONTACTS_MOCK).catch(() => []),
-      ]);
-
-      if (!active) return;
-
-      setRecentCalls(normalizeRecentCalls(recent));
-      setContacts(normalizeContacts(people));
-    };
-
-    void load();
-
-    return () => {
-      active = false;
-    };
+    void fetchNui('phone:getRecentCalls', { limit: 50 }, MOCK_CALLS)
+      .then((list) => setCalls(normalizeRecentCalls(list)))
+      .catch(() => {});
+    void fetchNui('phone:getContacts', {}, mockContacts)
+      .then((list) => setContacts(normalizeContacts(list)))
+      .catch(() => {});
+    void fetchNui('phone:getVoicemails', {}, MOCK_VOICEMAILS)
+      .then((list) => setVoicemails(normalizeVoicemails(list)))
+      .catch(() => {});
+    void fetchNui<{ name?: string; number?: string }>(
+      'phone:getProfile',
+      {},
+      { name: 'Me', number: '5550000' }
+    )
+      .then((value) => setProfile(value ?? {}))
+      .catch(() => {});
   }, []);
 
-  useNuiEvent<unknown>('phone:recentCallsUpdate', (payload) => {
-    setRecentCalls(normalizeRecentCalls(payload));
-  });
+  useNuiEvent<unknown>('phone:recentCallsUpdate', (list) => setCalls(normalizeRecentCalls(list)));
+  useNuiEvent<unknown>('phone:contactsUpdate', (list) => setContacts(normalizeContacts(list)));
+  useNuiEvent<unknown>('phone:voicemailsUpdate', (list) =>
+    setVoicemails(normalizeVoicemails(list))
+  );
 
-  useNuiEvent<unknown>('phone:contactsUpdate', (payload) => {
-    setContacts(normalizeContacts(payload));
-  });
+  // Looking at the call list clears the missed-call badge.
+  useEffect(() => {
+    if (tab === '1') clearMissedCalls();
+  }, [tab, missed]);
 
-  const showDebugTab = import.meta.env.MODE === 'development' && isEnvBrowser();
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
-  const quickDialContacts = useMemo(() => {
-    if (contacts.length > 0) {
-      return contacts.slice(0, 8);
-    }
+  const call = useCallback(
+    async (number: string, name?: string, anonymous = false) => {
+      const digits = digitsOnly(number);
+      if (!digits) return;
+      const reply = await fetchNui<CallReply>(
+        'CallContact',
+        { ContactData: { name: name ?? digits, number: digits }, Anonymous: anonymous },
+        { CanCall: true, IsOnline: true, InCall: false }
+      ).catch((): CallReply => ({}));
+      if (reply.InCall) setToast(t('phone.alreadyInCall'));
+      else if (!reply.IsOnline) setToast(t('phone.numberOffline'));
+      else if (!reply.CanCall) setToast(t('phone.unableToCall'));
+    },
+    [t]
+  );
 
-    const deduped = new Map<string, PhoneContact>();
-    for (const call of recentCalls) {
-      if (!deduped.has(call.number)) {
-        deduped.set(call.number, {
-          name: call.name,
-          number: call.number,
-          anonymous: call.anonymous,
-        });
-      }
-      if (deduped.size >= 8) break;
-    }
+  const notify = (message: string) => notifyAction('phone', t('apps.phone'), message);
 
-    return Array.from(deduped.values());
-  }, [contacts, recentCalls]);
-
-  const startCall = useCallback(async (contact: PhoneContact, asAnonymous: boolean) => {
-    const number = digitsOnly(contact.number);
-    if (!number) return;
-
-    setErrorMessage('');
-
-    const status = await fetchNui<CallStateResponse>(
-      'CallContact',
-      {
-        ContactData: {
-          name: contact.name,
-          number,
-        },
-        Anonymous: asAnonymous,
-      },
-      { CanCall: true, IsOnline: true, InCall: false }
-    ).catch(() => ({ CanCall: false, IsOnline: false, InCall: false }));
-
-    if (status.InCall) {
-      setErrorMessage(t('phone.alreadyInCall'));
-      return;
-    }
-
-    if (!status.IsOnline) {
-      setErrorMessage(t('phone.numberOffline'));
-      return;
-    }
-
-    if (!status.CanCall) {
-      setErrorMessage(t('phone.unableToCall'));
-      return;
-    }
-  }, []);
-
-  const appendDialDigit = useCallback((digit: string) => {
-    setDialNumber((current) => {
-      if (current.length >= 15) return current;
-      return `${current}${digit}`;
-    });
-  }, []);
-
-  const backspaceDial = useCallback(() => {
-    setDialNumber((current) => current.slice(0, -1));
-  }, []);
-
-  const clearDial = useCallback(() => {
-    setDialNumber('');
-  }, []);
-
-  const callFromDial = useCallback(async () => {
-    const number = digitsOnly(dialNumber);
-    if (!number) return;
-
-    await startCall({ name: number, number }, anonymousCall);
-  }, [anonymousCall, dialNumber, startCall]);
-
-  const createContact = useCallback(async (name: string, rawNumber: string) => {
-    const number = digitsOnly(rawNumber);
-    if (!number) {
-      setErrorMessage(t('errors.enterPhoneFirst'));
-      return false;
-    }
-
-    const displayName = name.trim() || number;
-    setErrorMessage('');
-
-    const response: AddContactResponse = await fetchNui<AddContactResponse>(
-      'phone:addContact',
-      {
-        name: displayName,
-        number,
-      },
-      {
-        ok: true,
-        contact: {
-          name: displayName,
-          number,
-        },
-      }
-    ).catch(
-      (): AddContactResponse => ({
-        ok: false,
-        error: t('errors.failedSaveContact'),
-      })
+  /** Sends a contacts change; `next` is the browser mock of the list Lua returns. */
+  const changeContacts = async (
+    event: string,
+    data: object,
+    next: PhoneContact[],
+    failKey: string,
+    done: string
+  ) => {
+    const reply = await fetchNui<ContactsReply>(event, data, { ok: true, contacts: next }).catch(
+      (): ContactsReply => ({ ok: false })
     );
-
-    if (response.ok !== true) {
-      setErrorMessage(response.error ?? t('errors.failedSaveContact'));
+    if (reply.ok !== true) {
+      setToast(reply.error ?? t(failKey));
       return false;
     }
-
-    if (Array.isArray(response.contacts)) {
-      setContacts(normalizeContacts(response.contacts));
-    } else {
-      setContacts((current) => {
-        const next = normalizeContacts(current);
-        let updated = false;
-        for (let i = 0; i < next.length; i += 1) {
-          if (digitsOnly(next[i].number) === number) {
-            next[i] = {
-              ...next[i],
-              name: displayName,
-              number,
-            };
-            updated = true;
-            break;
-          }
-        }
-
-        if (!updated) {
-          next.push({
-            name: displayName,
-            number,
-            favorite: false,
-            blocked: false,
-          });
-        }
-
-        return normalizeContacts(next);
-      });
-    }
-
+    if (Array.isArray(reply.contacts)) setContacts(normalizeContacts(reply.contacts));
+    notify(done);
     return true;
-  }, []);
+  };
 
-  const updateContact = useCallback(async (payload: UpdateContactPayload) => {
-    const currentNumber = digitsOnly(payload.currentNumber);
-    if (!currentNumber) {
-      setErrorMessage(t('errors.invalidContactNumber'));
-      return false;
-    }
+  const save = async (number: string, current?: PhoneContact) => {
+    const values = await openFormModal({
+      title: t(current ? 'contacts.editContact' : 'contacts.newContact'),
+      fields: [
+        {
+          key: 'name',
+          label: t('contacts.contactName'),
+          initialValue: current?.name ?? '',
+          required: true,
+        },
+        {
+          key: 'number',
+          label: t('contacts.phoneNumber'),
+          initialValue: number,
+          required: true,
+          type: 'tel',
+        },
+      ],
+    });
+    if (!values) return;
+    const name = values.name.trim();
+    const digits = digitsOnly(values.number);
+    if (!name || !digits) return setToast(t('errors.invalidPhoneNumber'));
 
-    const nextNumber = payload.number ? digitsOnly(payload.number) : undefined;
-    if (payload.number && !nextNumber) {
-      setErrorMessage(t('errors.invalidPhoneNumber'));
-      return false;
-    }
-
-    const nextName = payload.name?.trim();
-    const nameForUpdate = nextName && nextName.length > 0 ? nextName : undefined;
-    setErrorMessage('');
-
-    const response: AddContactResponse = await fetchNui<AddContactResponse>(
-      'phone:updateContact',
-      {
-        currentNumber,
-        name: nameForUpdate,
-        number: nextNumber,
-        favorite: payload.favorite,
-        blocked: payload.blocked,
-      },
-      {
-        ok: true,
-      }
-    ).catch(
-      (): AddContactResponse => ({
-        ok: false,
-        error: t('errors.failedUpdateContact'),
-      })
-    );
-
-    if (response.ok !== true) {
-      setErrorMessage(response.error ?? t('errors.failedUpdateContact'));
-      return false;
-    }
-
-    if (Array.isArray(response.contacts)) {
-      setContacts(normalizeContacts(response.contacts));
-      return true;
-    }
-
-    setContacts((current) => {
-      const next = normalizeContacts(current);
-      const index = next.findIndex((contact) => digitsOnly(contact.number) === currentNumber);
-      if (index < 0) return next;
-
-      const targetNumber = nextNumber ?? next[index].number;
-      const duplicateIndex = next.findIndex(
-        (contact, contactIndex) =>
-          contactIndex !== index && digitsOnly(contact.number) === digitsOnly(targetNumber)
+    if (current) {
+      const next = contacts.map((c) => (c === current ? { ...c, name, number: digits } : c));
+      const ok = await changeContacts(
+        'phone:updateContact',
+        { currentNumber: digitsOnly(current.number), name, number: digits },
+        next,
+        'errors.failedUpdateContact',
+        t('notify.savedName', { name })
       );
-      if (duplicateIndex >= 0) {
-        return next;
-      }
-
-      next[index] = {
-        ...next[index],
-        name: nameForUpdate ?? next[index].name,
-        number: targetNumber,
-        favorite: payload.favorite === undefined ? next[index].favorite : payload.favorite === true,
-        blocked: payload.blocked === undefined ? next[index].blocked : payload.blocked === true,
-      };
-
-      return normalizeContacts(next);
-    });
-
-    return true;
-  }, []);
-
-  const deleteContact = useCallback(async (payload: DeleteContactPayload) => {
-    const number = digitsOnly(payload.number);
-    if (!number) {
-      setErrorMessage(t('errors.invalidContactNumber'));
-      return false;
+      if (ok && card) setCard({ number: digits, name });
+      return;
     }
-
-    setErrorMessage('');
-
-    const response: AddContactResponse = await fetchNui<AddContactResponse>(
-      'phone:deleteContact',
-      {
-        number,
-      },
-      {
-        ok: true,
-      }
-    ).catch(
-      (): AddContactResponse => ({
-        ok: false,
-        error: t('errors.failedDeleteContact'),
-      })
+    await changeContacts(
+      'phone:addContact',
+      { name, number: digits },
+      [...contacts, { name, number: digits }],
+      'errors.failedSaveContact',
+      t('notify.savedName', { name })
     );
+  };
 
-    if (response.ok !== true) {
-      setErrorMessage(response.error ?? t('errors.failedDeleteContact'));
-      return false;
-    }
-
-    if (Array.isArray(response.contacts)) {
-      setContacts(normalizeContacts(response.contacts));
-      return true;
-    }
-
-    setContacts((current) =>
-      normalizeContacts(current.filter((contact) => digitsOnly(contact.number) !== number))
-    );
-
-    return true;
-  }, []);
-
-  const callFromRecent = useCallback(
-    (call: RecentCall) => {
-      void startCall({ name: call.name, number: call.number, anonymous: call.anonymous }, false);
-    },
-    [startCall]
-  );
-
-  const callFromContact = useCallback(
-    (contact: PhoneContact, asAnonymous: boolean) => {
-      void startCall(contact, asAnonymous);
-    },
-    [startCall]
-  );
-
-  const header = useMemo(() => {
-    if (errorMessage.length === 0) return null;
-
-    return (
-      <Stack gap={6}>
-        <Alert variant="light" color="red" p={8}>
-          <Text size="xs">{errorMessage}</Text>
-        </Alert>
-      </Stack>
-    );
-  }, [errorMessage]);
-
-  const tabs = useMemo(() => {
-    const tabItems = [
-      {
-        label: t('phone.recent'),
-        icon: 'solar:clock-circle-broken',
-        panel: <PhoneRecent recentCalls={recentCalls} onCallRecent={callFromRecent} />,
-      },
-      {
-        label: t('phone.contacts'),
-        icon: 'solar:user-bold',
-        panel: (
-          <PhoneContacts
-            contacts={contacts}
-            onCallContact={callFromContact}
-            onCreateContact={createContact}
-            onUpdateContact={updateContact}
-            onDeleteContact={deleteContact}
-          />
-        ),
-      },
-      {
-        label: t('phone.keypad'),
-        icon: 'eva:keypad-fill',
-        panel: (
-          <PhoneKeyPad
-            dialNumber={dialNumber}
-            anonymousCall={anonymousCall}
-            quickDialContacts={quickDialContacts}
-            onAppendDigit={appendDialDigit}
-            onBackspace={backspaceDial}
-            onClear={clearDial}
-            onCall={() => void callFromDial()}
-            onAnonymousCallChange={setAnonymousCall}
-            onQuickCall={callFromContact}
-            onCreateContact={createContact}
-          />
-        ),
-      },
-    ];
-
-    if (showDebugTab) {
-      tabItems.push({
-        label: t('phone.debug'),
-        icon: 'solar:bug-bold',
-        panel: <PhoneDebug />,
+  const setFlag = async (contact: PhoneContact, key: 'favorite' | 'blocked', value: boolean) => {
+    if (key === 'blocked' && value) {
+      const sure = await openConfirmModal({
+        title: t('phone.blockTitle', { name: contact.name }),
+        description: t('phone.blockConfirm'),
+        confirmLabel: t('contacts.block'),
+        danger: true,
       });
+      if (!sure) return;
     }
+    await changeContacts(
+      'phone:updateContact',
+      { currentNumber: digitsOnly(contact.number), [key]: value },
+      contacts.map((c) => (c === contact ? { ...c, [key]: value } : c)),
+      'errors.failedUpdateContact',
+      key === 'favorite'
+        ? t(value ? 'notify.addedToFavourites' : 'notify.removedFromFavourites')
+        : t(value ? 'notify.blocked' : 'notify.unblocked', { name: contact.name })
+    );
+  };
 
-    return createAppTabs(tabItems);
-  }, [
-    anonymousCall,
-    appendDialDigit,
-    backspaceDial,
-    callFromContact,
-    callFromDial,
-    callFromRecent,
-    clearDial,
-    contacts,
-    createContact,
-    deleteContact,
-    dialNumber,
-    quickDialContacts,
-    recentCalls,
-    showDebugTab,
-    t,
-    updateContact,
+  const remove = async (contact: PhoneContact) => {
+    const sure = await openConfirmModal({
+      title: t('contacts.deleteContact'),
+      description: t('phone.deleteContactConfirm', { name: contact.name }),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    });
+    if (!sure) return;
+    const ok = await changeContacts(
+      'phone:deleteContact',
+      { number: digitsOnly(contact.number) },
+      contacts.filter((c) => c !== contact),
+      'errors.failedDeleteContact',
+      t('notify.deletedName', { name: contact.name })
+    );
+    if (ok) setCard(null);
+  };
+
+  const deleteCalls = async (ids: number[] | 'all') => {
+    if (ids === 'all') {
+      const sure = await openConfirmModal({
+        title: t('phone.clearAll'),
+        description: t('phone.clearAllConfirm'),
+        confirmLabel: t('common.delete'),
+        danger: true,
+      });
+      if (!sure) return;
+    }
+    const reply = await fetchNui<{ ok?: boolean }>(
+      'phone:deleteRecentCalls',
+      { ids },
+      { ok: true }
+    ).catch(() => ({ ok: false }));
+    if (!reply.ok) return setToast(t('phone.actionUnavailable'));
+    notify(t('notify.deletedCount', { count: ids === 'all' ? calls.length : ids.length }));
+    setCalls((list) =>
+      ids === 'all' ? [] : list.filter((c) => c.id == null || !ids.includes(c.id))
+    );
+  };
+
+  const updateVoicemail = async (id: number, action: 'read' | 'delete') => {
+    setVoicemails((list) =>
+      action === 'delete'
+        ? list.filter((v) => v.id !== id)
+        : list.map((v) => (v.id === id ? { ...v, read: true } : v))
+    );
+    await fetchNui('phone:updateVoicemail', { id, action }, { ok: true }).catch(() => {});
+    if (action === 'delete') notify(t('notify.deletedCount', { count: 1 }));
+  };
+
+  const sendLocation = async (number: string) => {
+    const reply = await fetchNui<{ ok?: boolean; error?: string }>(
+      'message:sendLocation',
+      { targetPhone: digitsOnly(number) },
+      { ok: true }
+    ).catch(() => ({ ok: false, error: undefined }));
+    if (reply.ok) notify(t('phone.locationSent'));
+    else setToast(reply.error ?? t('message.failedToSend'));
+  };
+
+  const actions: PhoneActions = {
+    call: (number, name, anonymous) => void call(number, name, anonymous),
+    message: (number) => openMessageComposer({ targetPhone: digitsOnly(number) }),
+    open: (number, name) => setCard({ number, name }),
+    save: (number) => void save(number),
+  };
+
+  const unreadVoicemail = voicemails.filter((v) => !v.read).length;
+  const cardContact = card ? findContact(contacts, card.number) : undefined;
+
+  const tabs = createAppTabs([
+    {
+      label: t('phone.calls'),
+      icon: 'solar:clock-circle-bold',
+      badge: missed || undefined,
+      fullHeight: true,
+      panel: (
+        <PhoneCalls
+          calls={calls}
+          contacts={contacts}
+          actions={actions}
+          onDelete={(ids) => void deleteCalls(ids)}
+        />
+      ),
+    },
+    {
+      label: t('phone.contacts'),
+      icon: 'solar:user-rounded-bold',
+      fullHeight: true,
+      panel: (
+        <PhoneContacts
+          contacts={contacts}
+          profile={profile}
+          actions={actions}
+          onAdd={() => void save('')}
+        />
+      ),
+    },
+    {
+      label: t('phone.keypad'),
+      icon: 'solar:keyboard-bold',
+      fullHeight: true,
+      panel: <PhoneKeyPad contacts={contacts} actions={actions} />,
+    },
+    {
+      label: t('phone.voicemail'),
+      icon: 'solar:microphone-3-bold',
+      badge: unreadVoicemail || undefined,
+      fullHeight: true,
+      panel: (
+        <PhoneVoicemail
+          voicemails={voicemails}
+          contacts={contacts}
+          actions={actions}
+          onUpdate={(id, action) => void updateVoicemail(id, action)}
+        />
+      ),
+    },
   ]);
 
   return (
     <AppTemplate
       tabs={tabs}
-      persistKey="phone"
-      header={header}
-      paddingBottom={110}
-      storagePrefix="app-template:last-tab:"
-    />
+      hideDock={!!card}
+      onTabChange={(value) => {
+        setTab(value);
+        setSearching(false);
+      }}
+      dockSearch={{
+        value: search,
+        onChange: setSearch,
+        opened: searching,
+        onOpenChange: setSearching,
+        placeholder: t('common.search'),
+      }}
+      pageProps={{
+        className: classes.app,
+        inlinePadding: 0,
+        bottomInset: 0,
+        // The dock sits above the list headers and search results (codem z-order).
+        styles: { root: { paddingTop: 0 }, content: { padding: 0 }, footer: { zIndex: 5 } },
+      }}
+    >
+      {searching && (
+        <PhoneSearch query={search} calls={calls} contacts={contacts} actions={actions} />
+      )}
+      {card && (
+        <ContactCard
+          number={card.number}
+          name={cardContact?.name ?? card.name}
+          contact={cardContact}
+          calls={calls}
+          actions={actions}
+          onBack={() => setCard(null)}
+          onEdit={(contact) => void save(contact.number, contact)}
+          onFlag={(contact, key, value) => void setFlag(contact, key, value)}
+          onDelete={(contact) => void remove(contact)}
+          onLocation={(number) => void sendLocation(number)}
+        />
+      )}
+      {toast && (
+        <p className={classes.toast} role="status">
+          {toast}
+        </p>
+      )}
+    </AppTemplate>
   );
 }

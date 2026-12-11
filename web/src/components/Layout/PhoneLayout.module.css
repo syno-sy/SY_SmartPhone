@@ -1,13 +1,6 @@
 .container {
   position: relative;
-  --phone-frame-height: 680px;
-  --phone-frame-width: calc(var(--phone-frame-height) * 0.48373);
-  --phone-screen-top: calc(var(--phone-frame-height) * 0.02347);
-  --phone-screen-left: calc(var(--phone-frame-height) * 0.02409);
-  --phone-screen-width: calc(var(--phone-frame-height) * 0.43492);
-  --phone-screen-height: calc(var(--phone-frame-height) * 0.95275);
-  width: var(--phone-frame-width);
-  height: var(--phone-frame-height);
+  transform-origin: top left;
   user-select: none;
 }
 
@@ -17,11 +10,10 @@
   transition:
     transform 320ms ease,
     opacity 320ms ease;
-  will-change: transform, opacity;
 }
 
 .phonePopIn {
-  animation: phonePopIn 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: phonePopIn 350ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .phonePopOut {
@@ -31,16 +23,12 @@
 /* Peek mode: show only lock screen area when notification/call arrives */
 .phonePeek {
   overflow: hidden;
-  height: calc(var(--phone-frame-height) * 0.42);
-  min-height: 200px;
-  animation: phonePeekIn 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: phonePeekIn 350ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Peek exit: keep peek dimensions during hide animation */
 .phonePeekOut {
   overflow: hidden;
-  height: calc(var(--phone-frame-height) * 0.42);
-  min-height: 200px;
   animation: phonePeekOut 280ms cubic-bezier(0.55, 0, 1, 0.45) both;
 }
 
@@ -106,32 +94,63 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
-  --phone-frame-height: 680px;
+}
+
+.devicePlate {
+  position: absolute;
+  inset: calc(13 * var(--phone-unit)) calc(15 * var(--phone-unit)) calc(12 * var(--phone-unit));
+  border-radius: calc(48 * var(--phone-unit));
+  background: #000;
+  /* The phone's shadow. A filter on .container would repaint the whole phone on every change. */
+  box-shadow: 0 calc(16 * var(--phone-unit)) calc(26 * var(--phone-unit))
+    calc(13 * var(--phone-unit)) rgb(0 0 0 / 35%);
+}
+
+/* Screen brightness: a black veil, not filter: brightness() on the whole screen. */
+.dim {
+  position: absolute;
+  inset: 0;
+  z-index: 2147483647;
+  background: #000;
+  pointer-events: none;
 }
 
 .phoneFrame {
   position: absolute;
   inset: 0;
-  width: var(--phone-frame-width);
-  height: var(--phone-frame-height);
-  z-index: 999999999;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
   pointer-events: none;
-  transition: all 0.7s;
 }
 
 .phoneContainer {
+  --phone-screen-radius: calc(48 * var(--phone-unit));
+  --phone-chrome-top: calc(15.137 * var(--phone-unit));
+  --phone-home-bar-width: calc(144 * var(--phone-unit));
+  --phone-home-bar-height: calc(5 * var(--phone-unit));
+  --phone-home-bar-bottom: calc(10 * var(--phone-unit));
+  /* How far this layer runs under the bezel (visible hole is 17/15/17/14.25). */
+  --phone-screen-bleed: calc(2 * var(--phone-unit));
+  /* App safe areas: below the status bar, above the home indicator. */
+  --phone-safe-top: calc(var(--phone-chrome-top) + 38 * var(--phone-unit));
+  --phone-safe-bottom: calc(34 * var(--phone-unit));
+  /* Where codem places the first line of app content (e.g. the large title). */
+  --phone-content-top: calc(62 * var(--phone-unit));
+
   position: absolute;
-  top: calc(var(--phone-screen-top) - 2px);
-  left: calc(var(--phone-screen-left) - 2px);
-  width: calc(var(--phone-screen-width) + 4px);
-  height: calc(var(--phone-screen-height) + 4px);
-  border-radius: 40px;
+  /* Visible screen = the frame PNG's hole (17/15/17/14 of 460x956, same as codem).
+     The screen bleeds 2 units under the frame's opaque bezel so its anti-aliased
+     edge (wallpaper peeking past the app layer) is hidden behind the frame. */
+  inset: calc(13 * var(--phone-unit)) calc(15 * var(--phone-unit)) calc(12 * var(--phone-unit));
+  z-index: 2;
+  isolation: isolate;
+  border-radius: var(--phone-screen-radius);
   overflow: hidden;
+  background-color: #000;
   background-size: cover;
   background-repeat: no-repeat;
   background-position: center;
-  transform: translateZ(0);
-  backface-visibility: hidden;
 }
 
 .appLayer {
@@ -142,11 +161,51 @@
   overflow: hidden;
 }
 
+.homeIndicator {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 21;
+  width: var(--phone-home-bar-width);
+  height: calc(22 * var(--phone-unit));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+
+.homeIndicator[data-dark] {
+  color: #151518;
+}
+
+.homeIndicator:disabled {
+  pointer-events: none;
+}
+
+.homeIndicator::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 var(--phone-home-bar-bottom);
+  height: var(--phone-home-bar-height);
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Lock screen layer: stays above home while it slides away. */
+.lockLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: center / cover;
+}
+
 .unlockedWrap {
   position: relative;
   width: 100%;
   height: 100%;
-  animation: unlockedSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: unlockedSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes unlockedSlideUp {
@@ -164,97 +223,4 @@
   .unlockedWrap {
     animation: none;
   }
-}
-
-.bgImg {
-  position: relative;
-  border-radius: 30px;
-  height: 666px;
-  width: 300px;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-
-.phoneLine {
-  position: relative;
-  left: 5px;
-  top: 21px;
-  float: left;
-  width: 100px;
-  text-align: center;
-  font-size: 13px;
-  transition: ease-in-out all 0.4s;
-}
-
-.phoneNotificationContainer {
-  position: relative;
-  height: 65px;
-  width: 280px;
-  background: black;
-  border-radius: 40px;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  right: 0;
-  margin: auto;
-  box-shadow: rgba(0, 0, 0, 0.2) 0 3px 12px;
-}
-
-.notificationIcon {
-  position: absolute;
-  padding: 12px;
-  z-index: 140;
-  color: 'white';
-}
-
-.notificationImg {
-  height: 40px;
-  width: 40px;
-  border-radius: 50%;
-  z-index: 140;
-  position: absolute;
-  top: 12px;
-  left: 10px;
-}
-
-.notificationTitle {
-  position: absolute;
-  top: 26px;
-  left: 60px;
-  font-size: 11px;
-  color: darkgray !important;
-  z-index: 140;
-  width: 155px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.notificationText {
-  position: absolute;
-  top: 40px;
-  left: 60px;
-  font-size: 12px;
-  color: white;
-  width: 195px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  z-index: 140;
-}
-
-.dragdown {
-  cursor: pointer;
-  background-color: black;
-  border-radius: 8px;
-  position: absolute;
-  left: 200px;
-  top: 19px;
-  height: 25px;
-  z-index: 999999999;
-  width: 92px;
-}
-
-.musicText {
-  font-family: 'Rubik', sans-serif;
 }

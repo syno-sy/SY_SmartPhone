@@ -1,14 +1,29 @@
-import { useCallback, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { Icon } from '@iconify/react';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
+import { useVisibility } from '../../../providers/VisibilityProvider';
+import {
+  FLASH_LEAVE_MS,
+  FLASH_MS,
+  flashIsland,
+  setIslandPill,
+  useIslandFlash,
+  type IslandFlash,
+} from '../../../stores/islandFlash';
+import {
+  getPhoneUiConfigSnapshot,
+  getPhoneVolume,
+  usePhoneUiConfigStore,
+} from '../../../stores/phoneUiConfig';
 import { fetchNui } from '../../../utils/fetchNui';
+import { playVibrate } from '../../../utils/vibrate';
+import MessageAvatar from '../../Apps/Message/MessageAvatar';
+import type { LiveCallState } from '../../Apps/Phone/phone.types';
+import { seconds } from '../../Apps/Phone/phoneFormat';
+import { CallWave } from './CallWave';
+import { ClockIsland } from './ClockIsland';
 import classes from './Island.module.css';
-
-const callAlertTopValue = -10;
-const callAlert = true;
-const callAlert_url = './img/app_details/default.png';
 
 type IncomingAlertPayload = {
   CallData?: { name?: string; number?: string; anonymous?: boolean };
@@ -16,9 +31,29 @@ type IncomingAlertPayload = {
   AnonymousCall?: boolean;
 };
 
+/** An SDrop share from a nearby player, waiting for Accept or Decline (codem di-offer). */
+type SDropOffer = {
+  kind: 'photo' | 'contact' | 'note';
+  name: string;
+  items: { url?: string; type?: string; title?: string }[];
+};
+
+const OFFER_ICONS: Record<SDropOffer['kind'], string> = {
+  photo: 'reicon:airdrop-filled',
+  contact: 'solar:user-bold',
+  note: 'solar:notes-bold',
+};
+
+/** codem MR: an offer the player ignores folds back into the island after 10 s. */
+const SDROP_OFFER_MS = 10000;
+/** Matches .offer[data-leave] in Island.module.css (codem di--shrink, 0.42 s). */
+const OFFER_LEAVE_MS = 420;
+
 type IslandProps = {
   hideCallAlert?: boolean;
   onExpandCall?: () => void;
+  /** A call shrunk out of the way: shown as a small live pill. */
+  minimizedCall?: LiveCallState | null;
 };
 
 function getDisplayName(
@@ -32,15 +67,86 @@ function getDisplayName(
   return typeof data.number === 'string' ? data.number : t('common.unknown');
 }
 
-function Island({ hideCallAlert = false, onExpandCall }: IslandProps) {
+/** Icon, label key and tone for each flash, as codem's BR. */
+function flashContent({ kind, on }: IslandFlash) {
+  if (kind === 'sdrop') return { icon: '', label: 'island.accepted', tone: 'green' };
+  if (kind === 'silent') {
+    return on
+      ? { icon: 'solar:bell-off-bold', label: 'island.silent', tone: 'red' }
+      : { icon: 'solar:bell-bold', label: 'island.ring', tone: 'white' };
+  }
+  if (kind === 'volume') {
+    return on
+      ? { icon: 'solar:volume-loud-bold', label: 'island.sound', tone: 'white' }
+      : { icon: 'solar:volume-cross-bold', label: 'island.muted', tone: 'red' };
+  }
+  return on
+    ? { icon: 'solar:moon-bold', label: 'settings.dark', tone: 'white' }
+    : { icon: 'solar:sun-bold', label: 'settings.light', tone: 'amber' };
+}
+
+function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandProps) {
   const { t } = useLocales();
   const { islandZoo, islandZooAnimal } = usePhoneUiConfigStore();
   const islandZooUrl = `./img/zoo/${islandZooAnimal || 'cat'}.gif`;
-  const [notif, setNotif] = useState({
-    visible: false,
-    title: '',
-    message: '',
+  const [notif, setNotif] = useState({ visible: false, name: '' });
+  const flash = useIslandFlash();
+  const [offer, setOffer] = useState<SDropOffer | null>(null);
+  const [offerLeave, setOfferLeave] = useState<'accept' | 'decline' | null>(null);
+  const { isPeekMode, clearPeek } = useVisibility();
+
+  useNuiEvent<SDropOffer>('sdropOffer', (data) => {
+    if (!data || !Array.isArray(data.items)) return;
+    setOfferLeave(null);
+    setOffer({ ...data, kind: data.kind === 'contact' ? 'contact' : 'photo' });
+    // Chime at the phone volume; silent mode buzzes once instead, like a notification.
+    if (getPhoneUiConfigSnapshot().quickControls.silentMode) {
+      playVibrate(1);
+    } else {
+      const chime = new Audio('./sounds/sdrop.wav');
+      chime.volume = getPhoneVolume();
+      void chime.play().catch(() => {});
+    }
   });
+
+  // Each new item restarts the wait, so a growing photo offer stays up.
+  // An ignored offer folds away like a decline; the server drops it after its own wait.
+  useEffect(() => {
+    if (!offer || offerLeave) return;
+    const timer = window.setTimeout(() => setOfferLeave('decline'), SDROP_OFFER_MS);
+    return () => window.clearTimeout(timer);
+  }, [offer, offerLeave]);
+
+  // The card shrinks back into the island; an accept then flashes the green check.
+  useEffect(() => {
+    if (!offerLeave) return;
+    const timer = window.setTimeout(() => {
+      setOffer(null);
+      setOfferLeave(null);
+      if (offerLeave === 'accept') flashIsland('sdrop', true);
+      // A peek shown only for this request slides away once it is answered (after the check).
+      if (isPeekMode) {
+        window.setTimeout(clearPeek, offerLeave === 'accept' ? FLASH_MS + FLASH_LEAVE_MS : 0);
+      }
+    }, OFFER_LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [offerLeave]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per answer
+
+  const callPill = !!minimizedCall;
+  useEffect(() => {
+    setIslandPill('call', callPill);
+    return () => setIslandPill('call', false);
+  }, [callPill]);
+
+  const respondToOffer = (accept: boolean) => {
+    if (offerLeave) return;
+    setOfferLeave(accept ? 'accept' : 'decline');
+    void fetchNui('sdrop:respond', { accept }, { ok: false }).catch(() => null);
+  };
+  const callCardShown = notif.visible && !hideCallAlert;
+  const offerPhotos =
+    offer?.items.filter((item) => item.url && item.type !== 'video').slice(0, 3) ?? [];
+  const flashView = flash && flashContent(flash);
 
   useNuiEvent<IncomingAlertPayload>('IncomingCallAlert', (data) => {
     if (!data || typeof data !== 'object') return;
@@ -48,21 +154,7 @@ function Island({ hideCallAlert = false, onExpandCall }: IslandProps) {
       setNotif((prev) => ({ ...prev, visible: false }));
       return;
     }
-    const displayName = getDisplayName(data, t);
-    setNotif({
-      visible: true,
-      title: t('phone.title'),
-      message: displayName ? t('phone.isCalling', { name: displayName }) : t('phone.incomingCall'),
-    });
-  });
-
-  useNuiEvent<{ title?: string; message?: string }>('islandNotification', (data) => {
-    if (!data || typeof data !== 'object') return;
-    setNotif({
-      visible: true,
-      title: typeof data.title === 'string' ? data.title : t('common.notification'),
-      message: typeof data.message === 'string' ? data.message : '',
-    });
+    setNotif({ visible: true, name: getDisplayName(data, t) });
   });
 
   const handleOpenCallContainer = useCallback(() => {
@@ -70,7 +162,7 @@ function Island({ hideCallAlert = false, onExpandCall }: IslandProps) {
   }, [notif.visible, onExpandCall]);
 
   const handleCallAcceptClick = useCallback(
-    (e: MouseEvent<HTMLDivElement>) => {
+    (e: MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
       setNotif((prev) => ({ ...prev, visible: false }));
       onExpandCall?.();
@@ -79,7 +171,7 @@ function Island({ hideCallAlert = false, onExpandCall }: IslandProps) {
     [onExpandCall]
   );
 
-  const handleCallDeclineClick = useCallback((e: MouseEvent<HTMLDivElement>) => {
+  const handleCallDeclineClick = useCallback((e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     setNotif((prev) => ({ ...prev, visible: false }));
     void fetchNui('DenyIncomingCall', {}, 'ok').catch(() => null);
@@ -93,27 +185,130 @@ function Island({ hideCallAlert = false, onExpandCall }: IslandProps) {
           </div>
         )}
       </div>
-      <div
-        className={classes.islandCallAlert}
-        style={{
-          transform: `scale(${notif.visible && callAlert && !hideCallAlert ? 1 : 0})`,
-          top: `${callAlertTopValue}px`,
-          display: notif.visible && callAlert && !hideCallAlert ? 'flex' : 'none',
-        }}
-      >
-        <div className={classes.islandCallAlertContainer} onClick={handleOpenCallContainer}>
-          <img className={classes.phoneCurrentcallImage} src={callAlert_url} alt="" />
-
-          <div className={classes.phoneCurrentcallTitle}>{notif.title}</div>
-          <div className={classes.phoneCurrentcallContact}>{notif.message}</div>
-          <div className={classes.phoneCurrentcallIcon} onClick={handleCallAcceptClick}>
-            <Icon icon="solar:phone-rounded-bold" width="0.9rem" height="0.9rem" />
-          </div>
-          <div className={classes.phoneCurrentcallCancel} onClick={handleCallDeclineClick}>
-            <Icon icon="solar:close-circle-bold" width="0.9rem" height="0.9rem" />
+      {notif.visible && !hideCallAlert && (
+        <div className={classes.callCard} onClick={handleOpenCallContainer}>
+          <MessageAvatar name={notif.name || '#'} size={48} />
+          <span className={classes.callText}>
+            <span className={classes.callSub}>{t('phone.incomingCall')}</span>
+            <span className={classes.callName}>{notif.name}</span>
+          </span>
+          <button
+            type="button"
+            className={classes.callRound}
+            data-kind="decline"
+            aria-label={t('phone.decline')}
+            onClick={handleCallDeclineClick}
+          >
+            <Icon icon="solar:end-call-bold" />
+          </button>
+          <button
+            type="button"
+            className={classes.callRound}
+            data-kind="accept"
+            aria-label={t('phone.answer')}
+            onClick={handleCallAcceptClick}
+          >
+            <Icon icon="solar:phone-bold" />
+          </button>
+        </div>
+      )}
+      {offer && !callCardShown && !minimizedCall && (
+        <div
+          className={classes.offer}
+          data-leave={offerLeave ?? undefined}
+          role="alertdialog"
+          aria-label={t('settings.sdrop')}
+        >
+          <div className={classes.offerBody}>
+            <div className={classes.offerTop}>
+              <span className={classes.offerApp} data-kind={offer.kind}>
+                <Icon icon={OFFER_ICONS[offer.kind]} />
+              </span>
+              <span className={classes.offerText}>
+                <span className={classes.offerTitle}>
+                  {t(offer.kind === 'photo' ? 'settings.sdrop' : `island.${offer.kind}`)}
+                </span>
+                <span className={classes.offerDesc}>
+                  {offer.kind === 'contact'
+                    ? t('island.shareContact', { name: offer.name })
+                    : offer.kind === 'note'
+                      ? t('island.shareNote', {
+                          name: offer.name,
+                          title: offer.items[0]?.title || t('notes.untitled'),
+                        })
+                      : t(offer.items.length === 1 ? 'island.shareItem' : 'island.shareItems', {
+                          name: offer.name,
+                          count: offer.items.length,
+                        })}
+                </span>
+              </span>
+              {offerPhotos.length > 0 ? (
+                <span className={classes.offerStack} data-count={offerPhotos.length}>
+                  {offerPhotos.map((item) => (
+                    <img key={item.url} src={item.url} alt="" />
+                  ))}
+                </span>
+              ) : (
+                <MessageAvatar name={offer.name || '#'} size={52} />
+              )}
+            </div>
+            <div className={classes.offerActions}>
+              <button
+                type="button"
+                className={classes.offerPill}
+                onClick={() => respondToOffer(false)}
+              >
+                {t('phone.decline')}
+              </button>
+              <button
+                type="button"
+                className={classes.offerPill}
+                data-kind="accept"
+                onClick={() => respondToOffer(true)}
+              >
+                {t('island.accept')}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+      {flash && flashView && !minimizedCall && !callCardShown && !offer && (
+        <div
+          key={flash.id}
+          className={classes.flash}
+          data-kind={flash.kind}
+          data-tone={flashView.tone}
+          data-leaving={flash.leaving || undefined}
+          role="status"
+        >
+          {flash.kind === 'sdrop' ? (
+            <svg className={classes.flashIcon} viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" fill="#30d158" />
+              <path className={classes.flashCheck} d="M7 12.5l3.2 3.2L17 9" />
+            </svg>
+          ) : (
+            <Icon icon={flashView.icon} className={classes.flashIcon} />
+          )}
+          <span>{t(flashView.label)}</span>
+        </div>
+      )}
+      {!minimizedCall && !callCardShown && !offer && !flash && (
+        <ClockIsland ringOnly={isPeekMode} />
+      )}
+      {minimizedCall && (
+        <button
+          type="button"
+          className={classes.callMini}
+          onClick={onExpandCall}
+          aria-label={t('phone.openCall')}
+        >
+          <span className={classes.callMiniTime}>
+            <Icon icon="solar:phone-bold" />
+            {minimizedCall.mode === 'outgoing' ? t('phone.calling') : seconds(minimizedCall.time)}
+          </span>
+          <CallWave />
+        </button>
+      )}
     </div>
   );
 }

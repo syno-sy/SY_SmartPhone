@@ -12,7 +12,7 @@ function SettingsModulePaper({ title, children }: SettingsPaperProps) {
         {title}
       </Text>
 
-      <Paper withBorder p="sm" shadow="lg">
+      <Paper withBorder p="sm" shadow="lg" radius="card">
         <Center>{children}</Center>
       </Paper>
     </>

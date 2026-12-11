@@ -17,12 +17,7 @@ function Framework.GetPlayerIdentifier(src)
             end
         end
     end
-    for _, identifier in ipairs(GetPlayerIdentifiers(src)) do
-        if identifier:find('license:', 1, true) == 1 then
-            return identifier
-        end
-    end
-    return nil
+    return GetLicenseIdentifier(src)
 end
 
 function Framework.GetPlayerName(src, fallback)
@@ -48,15 +43,7 @@ end
 local invalidPhoneColumns = {}
 local disableDbPhoneLookup = false
 
-local function toOptionalString(value, maxLen)
-    if type(value) ~= 'string' then return nil end
-    local trimmed = value:gsub('^%s+', ''):gsub('%s+$', '')
-    if trimmed == '' then return nil end
-    if type(maxLen) == 'number' and maxLen > 0 and #trimmed > maxLen then
-        trimmed = trimmed:sub(1, maxLen)
-    end
-    return trimmed
-end
+local toOptionalString = ToStrictString
 
 local function getPhoneColumnCandidates()
     local seen, columns = {}, {}
@@ -130,6 +117,8 @@ local function ensurePhoneInUsers(identifier)
     return newPhone
 end
 
+local dbPhoneByIdentifier = {}
+
 local function readPhoneFromPlayer(src, xPlayer)
     if not xPlayer then return nil end
     for _, v in ipairs({ xPlayer.phone, xPlayer.phoneNumber, xPlayer.phone_number }) do
@@ -144,9 +133,13 @@ local function readPhoneFromPlayer(src, xPlayer)
     end
     local identifier = Framework.GetPlayerIdentifier(src)
     if not identifier then return nil end
-    local dbPhone = readPhoneFromDatabase(identifier)
-    if dbPhone then return dbPhone end
-    return ensurePhoneInUsers(identifier)
+    -- Stock ESX keeps no phone on xPlayer, so without this every phone callback ran a `users`
+    -- query. shortcut: a number another resource changes in `users` mid-session shows once this
+    -- resource restarts; clear the entry from that resource's event if one ever does.
+    if dbPhoneByIdentifier[identifier] then return dbPhoneByIdentifier[identifier] end
+    local phone = readPhoneFromDatabase(identifier) or ensurePhoneInUsers(identifier)
+    dbPhoneByIdentifier[identifier] = phone
+    return phone
 end
 
 function Framework.GetPhoneBySource(src)
@@ -154,4 +147,49 @@ function Framework.GetPhoneBySource(src)
     local phone = readPhoneFromPlayer(src, xPlayer)
     if phone then return phone end
     return tostring(src)
+end
+
+-- Bank helpers used by the Messages money transfer.
+function Framework.GetBankBalance(src)
+    local xPlayer = ESX.GetPlayerFromId(src)
+    local account = xPlayer and xPlayer.getAccount and xPlayer.getAccount('bank')
+    return account and math.floor(tonumber(account.money) or 0) or nil
+end
+
+function Framework.RemoveBankMoney(src, amount, reason)
+    local xPlayer = ESX.GetPlayerFromId(src)
+    if not xPlayer or not xPlayer.removeAccountMoney then return false end
+    xPlayer.removeAccountMoney('bank', amount, reason)
+    return true
+end
+
+function Framework.AddBankMoney(src, amount, reason)
+    local xPlayer = ESX.GetPlayerFromId(src)
+    if not xPlayer or not xPlayer.addAccountMoney then return false end
+    xPlayer.addAccountMoney('bank', amount, reason)
+    return true
+end
+
+-- An offline player's bank is `users`.`accounts` (JSON) until they log in again.
+function Framework.AddOfflineBankMoney(phone, amount)
+    local col = SanitizeTableName(Config.PhoneNumberColumn, 'phone_number')
+    local changed = MySQL.update.await(([[
+        UPDATE `users` SET `accounts` = JSON_SET(`accounts`, '$.bank', COALESCE(JSON_EXTRACT(`accounts`, '$.bank'), 0) + ?)
+        WHERE `%s` = ? LIMIT 1
+    ]]):format(col), { amount, phone })
+    return (tonumber(changed) or 0) > 0
+end
+
+-- Usable items (the phone power bank).
+function Framework.RegisterUsableItem(name, onUse)
+    ESX.RegisterUsableItem(name, function(src) onUse(src) end)
+end
+
+function Framework.RemoveItem(src, name, count)
+    local xPlayer = ESX.GetPlayerFromId(src)
+    if not xPlayer then return false end
+    local item = xPlayer.getInventoryItem and xPlayer.getInventoryItem(name)
+    if item and (tonumber(item.count) or 0) < (count or 1) then return false end
+    xPlayer.removeInventoryItem(name, count or 1)
+    return true
 end

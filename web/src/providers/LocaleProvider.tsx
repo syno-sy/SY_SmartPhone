@@ -1,66 +1,64 @@
-import { Context, createContext, useContext, useEffect, useState } from 'react';
-import { useNuiEvent } from '../hooks/useNuiEvent';
-import { debugData } from '../utils/debugData';
-import { fetchNui } from '../utils/fetchNui';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import enLocale from '../../../locales/en.json';
+import { usePhoneUiConfigStore } from '../stores/phoneUiConfig';
+import { fetchNui } from '../utils/fetchNui';
 
-debugData(
-  [
-    {
-      action: 'setLocale',
-      data: enLocale as Record<string, string>,
-    },
-  ],
-  2000
-);
-
-export type Locale = Record<string, string>;
-
-interface LocaleContextValue {
-  locale: Locale;
-  setLocale: (locales: Locale) => void;
+type Locale = Record<string, string>;
+type LocaleResponse = { translations: Locale; languages: string[] };
+type LocaleContextValue = {
   t: (key: string, vars?: Record<string, string | number>) => string;
-}
+  languages: string[];
+  setPreviewLanguage: (language: string | null) => void;
+};
 
-const LocaleCtx = createContext<LocaleContextValue | null>(null);
+const english: LocaleResponse = { translations: enLocale, languages: ['en'] };
+const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-function interpolate(text: string, vars?: Record<string, string | number>): string {
-  if (!vars) return text;
-  return text.replace(/\{\{(\w+)\}\}/g, (_, k) => String(vars[k] ?? `{{${k}}}`));
-}
-
-const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [locale, setLocale] = useState<Locale>({});
-
-  const t = (key: string, vars?: Record<string, string | number>): string => {
-    const value = locale[key];
-    if (typeof value !== 'string') return key;
-    return interpolate(value, vars);
-  };
+export default function LocaleProvider({ children }: { children: ReactNode }) {
+  const { phoneLang } = usePhoneUiConfigStore();
+  const [previewLanguage, setPreviewLanguage] = useState<string | null>(null);
+  const [locale, setLocale] = useState(english);
+  const language = previewLanguage ?? phoneLang;
 
   useEffect(() => {
-    fetchNui('loadLocale');
-  }, []);
+    let active = true;
+    void fetchNui<LocaleResponse>('loadLocale', { language }, english)
+      .then((response) => {
+        if (active && response?.translations && Array.isArray(response.languages)) {
+          setLocale(response);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
-  useNuiEvent<Locale>('setLocale', (data) => (data && typeof data === 'object' ? setLocale(data) : undefined));
+  const t = useCallback<LocaleContextValue['t']>(
+    (key, vars) => {
+      // "<key>_one" holds the singular form, used when count is 1.
+      const one = vars?.count === 1 ? key + '_one' : undefined;
+      const text =
+        (one && (locale.translations[one] ?? english.translations[one])) ??
+        locale.translations[key] ??
+        english.translations[key] ??
+        key;
+      return vars
+        ? text.replace(/\{\{(\w+)\}\}/g, (match, name) => String(vars[name] ?? match))
+        : text;
+    },
+    [locale]
+  );
 
   return (
-    <LocaleCtx.Provider value={{ locale, setLocale, t }}>
+    <LocaleContext.Provider value={{ t, languages: locale.languages, setPreviewLanguage }}>
       {children}
-    </LocaleCtx.Provider>
+    </LocaleContext.Provider>
   );
-};
+}
 
-export default LocaleProvider;
-
-export const useLocales = (): LocaleContextValue => {
-  const ctx = useContext(LocaleCtx as Context<LocaleContextValue | null>);
-  if (!ctx) {
-    return {
-      locale: {},
-      setLocale: () => {},
-      t: (key: string) => key,
-    };
-  }
-  return ctx;
-};
+export function useLocales() {
+  const context = useContext(LocaleContext);
+  if (!context) throw new Error('useLocales must be used within LocaleProvider');
+  return context;
+}

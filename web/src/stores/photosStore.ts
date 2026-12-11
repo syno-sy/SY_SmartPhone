@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { fetchNui } from '../utils/fetchNui';
 import { useNuiEvent } from '../hooks/useNuiEvent';
+import { fetchNui } from '../utils/fetchNui';
 
 export type MediaType = 'image' | 'video';
 export type MediaSource = 'camera' | 'messages' | 'instagram' | 'other';
@@ -11,6 +11,7 @@ export type MediaItem = {
   type: MediaType;
   createdAt: string;
   source?: MediaSource;
+  favourite?: boolean;
 };
 
 export type Album = {
@@ -41,25 +42,24 @@ function setStateFromBackend(payload: { media?: MediaItem[]; albums?: Album[] })
   emit();
 }
 
-export async function fetchPhotosLibrary(): Promise<PhotosState> {
+export async function fetchPhotosLibrary(
+  preview: PhotosState = DEFAULT_STATE
+): Promise<PhotosState> {
   const result = await fetchNui<{ media?: MediaItem[]; albums?: Album[] }>(
     'photos:getLibrary',
     {},
-    { media: [], albums: [] }
+    preview
   );
   setStateFromBackend(result);
   return state;
 }
 
 export function usePhotosStore() {
-  useNuiEvent<{ media?: MediaItem[]; albums?: Album[] }>(
-    'photos:libraryUpdate',
-    (data) => {
-      if (data && typeof data === 'object') {
-        setStateFromBackend(data);
-      }
+  useNuiEvent<{ media?: MediaItem[]; albums?: Album[] }>('photos:libraryUpdate', (data) => {
+    if (data && typeof data === 'object') {
+      setStateFromBackend(data);
     }
-  );
+  });
 
   return useSyncExternalStore(
     (cb) => {
@@ -80,10 +80,7 @@ export async function createAlbum(name: string): Promise<string | null> {
   return result?.ok ? (result.albumId ?? null) : null;
 }
 
-export async function addPhotosToAlbum(
-  albumId: string,
-  photoIds: string[]
-): Promise<boolean> {
+export async function addPhotosToAlbum(albumId: string, photoIds: string[]): Promise<boolean> {
   const result = await fetchNui<{ ok?: boolean }>(
     'photos:addPhotosToAlbum',
     { albumId, photoIds },
@@ -92,10 +89,7 @@ export async function addPhotosToAlbum(
   return result?.ok === true;
 }
 
-export async function removePhotoFromAlbum(
-  albumId: string,
-  photoId: string
-): Promise<boolean> {
+export async function removePhotoFromAlbum(albumId: string, photoId: string): Promise<boolean> {
   const result = await fetchNui<{ ok?: boolean }>(
     'photos:removePhotoFromAlbum',
     { albumId, photoId },
@@ -105,20 +99,27 @@ export async function removePhotoFromAlbum(
 }
 
 export async function deleteAlbum(albumId: string): Promise<boolean> {
-  const result = await fetchNui<{ ok?: boolean }>(
-    'photos:deleteAlbum',
-    { albumId },
-    { ok: false }
-  );
+  const result = await fetchNui<{ ok?: boolean }>('photos:deleteAlbum', { albumId }, { ok: false });
   return result?.ok === true;
 }
 
-export async function deleteMedia(mediaId: string): Promise<boolean> {
+export async function setFavourite(mediaIds: string[], favourite: boolean): Promise<boolean> {
   const result = await fetchNui<{ ok?: boolean }>(
-    'photos:deleteMedia',
-    { mediaId },
-    { ok: false }
+    'photos:setFavourite',
+    { mediaIds, favourite },
+    { ok: import.meta.env.DEV }
   );
+  if (result?.ok !== true) return false;
+  // Lua also pushes the library; this updates the screen at once (and in the browser preview).
+  const ids = new Set(mediaIds);
+  setStateFromBackend({
+    media: state.media.map((item) => (ids.has(item.id) ? { ...item, favourite } : item)),
+  });
+  return true;
+}
+
+export async function deleteMedia(mediaId: string): Promise<boolean> {
+  const result = await fetchNui<{ ok?: boolean }>('photos:deleteMedia', { mediaId }, { ok: false });
   return result?.ok === true;
 }
 
@@ -133,12 +134,8 @@ export async function addMediaByUrl(url: string, type: MediaType): Promise<boole
 
 export type NearbyPlayer = { serverId: number; name: string };
 
-export async function getNearbyPlayers(): Promise<NearbyPlayer[]> {
-  const result = await fetchNui<NearbyPlayer[]>(
-    'photos:getNearbyPlayers',
-    {},
-    []
-  );
+export async function getNearbyPlayers(mockPlayers: NearbyPlayer[] = []): Promise<NearbyPlayer[]> {
+  const result = await fetchNui<NearbyPlayer[]>('photos:getNearbyPlayers', {}, mockPlayers);
   return Array.isArray(result) ? result : [];
 }
 
@@ -150,23 +147,6 @@ export async function shareMediaToNearby(
   const result = await fetchNui<{ ok?: boolean }>(
     'photos:shareToNearby',
     { targetServerId, mediaUrl: mediaUrl.trim(), mediaType },
-    { ok: false }
-  );
-  return result?.ok === true;
-}
-
-export async function sendMediaToContact(
-  targetPhone: string,
-  mediaUrl: string,
-  _mediaType: MediaType
-): Promise<boolean> {
-  const result = await fetchNui<{ ok?: boolean }>(
-    'message:send',
-    {
-      targetPhone: targetPhone.trim(),
-      content: mediaUrl.trim(),
-      type: 'media',
-    },
     { ok: false }
   );
   return result?.ok === true;

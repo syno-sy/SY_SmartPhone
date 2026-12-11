@@ -1,0 +1,624 @@
+/* Clock app. Values follow codem's ClockApp (iOS, .clk-*), with iOS light colours in light mode. */
+
+.app,
+.editor {
+  --clk-bg: #000;
+  --clk-card: #1c1c1e;
+  --clk-text: #fff;
+  --clk-dim: #ebebf599;
+  --clk-faint: #ebebf54d;
+  --clk-hair: #5454588c;
+  --clk-accent: #ff9f0a;
+  --clk-accent-soft: #ff9f0a33;
+  --clk-green: #30d158;
+  --clk-green-soft: #30d15833;
+  --clk-red: #ff453a;
+  --clk-red-soft: #ff453a33;
+  --clk-gray: #7676803d;
+  --clk-gray-strong: #7676805c;
+  --clk-lap: #64d2ff;
+  --app-accent: var(--clk-accent);
+  --pill-accent: var(--clk-accent);
+  /* SettingsGroup rows (codem .clk-group / .clk-row). */
+  --settings-card: var(--clk-card);
+  --settings-text: var(--clk-text);
+  --settings-dim: var(--clk-dim);
+  --settings-hair: var(--clk-hair);
+  --settings-accent: var(--clk-accent);
+  /* WheelPicker digits. */
+  --wheel-text: var(--clk-text);
+  --wheel-dim: var(--clk-dim);
+
+  @mixin light {
+    --clk-bg: #fff;
+    --clk-card: #f2f2f7;
+    --clk-text: #000;
+    --clk-dim: #3c3c4399;
+    --clk-faint: #3c3c434d;
+    --clk-hair: #3c3c434a;
+    --clk-gray: #7676801f;
+    --clk-gray-strong: #78788029;
+  }
+
+  color: var(--clk-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.app {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--clk-bg);
+}
+
+/* ---- page ---- */
+
+.head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  padding: calc(56 * var(--u)) calc(20 * var(--u)) calc(12 * var(--u));
+  background: linear-gradient(180deg, var(--clk-bg) 0%, var(--clk-bg) 76%, transparent);
+
+  & h1 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: calc(34 * var(--u));
+    font-weight: 500;
+    line-height: calc(44 * var(--u));
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.headActions {
+  display: flex;
+  flex: none;
+  gap: calc(10 * var(--u));
+}
+
+.scroll {
+  position: absolute;
+  inset: 0;
+}
+
+.viewport {
+  padding: calc(116 * var(--u)) calc(20 * var(--u)) calc(132 * var(--u));
+}
+
+.sub {
+  margin: calc(-2 * var(--u)) 0 calc(6 * var(--u));
+  font-size: calc(15 * var(--u));
+  color: var(--clk-accent);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  margin-top: calc(150 * var(--u));
+  text-align: center;
+
+  & b {
+    font-size: calc(22 * var(--u));
+    font-weight: 500;
+  }
+
+  & p {
+    margin: 0;
+    font-size: calc(15 * var(--u));
+    color: var(--clk-dim);
+  }
+}
+
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(84 * var(--u));
+  height: calc(84 * var(--u));
+  margin-bottom: calc(8 * var(--u));
+  border-radius: 50%;
+  background: var(--clk-accent-soft);
+  color: var(--clk-accent);
+  font-size: calc(40 * var(--u));
+}
+
+/* ---- alarms ---- */
+
+.alarms {
+  display: flex;
+  flex-direction: column;
+}
+
+.alarm {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: calc(96 * var(--u));
+  padding: calc(8 * var(--u)) 0 calc(10 * var(--u));
+  border-bottom: 1px solid var(--clk-hair);
+
+  [data-editing] > & {
+    cursor: pointer;
+  }
+}
+
+.remove {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  height: calc(24 * var(--u));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: var(--clk-red);
+  color: #fff;
+  font-size: calc(16 * var(--u));
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    width 0.28s ease,
+    margin-right 0.28s ease,
+    opacity 0.2s ease;
+
+  [data-editing] & {
+    width: calc(24 * var(--u));
+    margin-right: calc(14 * var(--u));
+    opacity: 1;
+  }
+}
+
+.alarmBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.alarmTime {
+  display: flex;
+  align-items: baseline;
+  font-size: calc(60 * var(--u));
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  transition: color 0.25s;
+
+  & small {
+    margin-left: calc(5 * var(--u));
+    font-size: calc(26 * var(--u));
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+}
+
+.alarmMeta {
+  overflow: hidden;
+  font-size: calc(15 * var(--u));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: color 0.25s;
+}
+
+.alarm[data-off] .alarmTime,
+.alarm[data-off] .alarmMeta {
+  color: var(--clk-dim);
+}
+
+.chevron {
+  flex: none;
+  margin-left: calc(12 * var(--u));
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  color: var(--clk-faint);
+}
+
+/* ---- alarm sheet (rendered in the drawer layer) ---- */
+
+.editor {
+  padding: 0 calc(4 * var(--u)) calc(20 * var(--u));
+  --clk-card: #2c2c2e;
+
+  /* Space between the sheet's groups (the Sound label brings its own). */
+  & > section + section {
+    margin-top: calc(20 * var(--u));
+  }
+}
+
+.editorBar {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: calc(8 * var(--u));
+}
+
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: calc(4 * var(--u)) 0 calc(20 * var(--u));
+}
+
+.band {
+  position: absolute;
+  top: 50%;
+  left: calc(8 * var(--u));
+  right: calc(8 * var(--u));
+  height: calc(38 * var(--u));
+  transform: translateY(-50%);
+  border-radius: calc(10 * var(--u));
+  background: var(--clk-gray);
+  pointer-events: none;
+}
+
+.col {
+  width: calc(96 * var(--u));
+
+  [data-timer] > & {
+    width: calc(122 * var(--u));
+
+    & > span:not(:last-child) {
+      justify-content: flex-end;
+      padding-right: calc(58 * var(--u));
+    }
+  }
+}
+
+.period {
+  width: calc(80 * var(--u));
+  margin-left: calc(6 * var(--u));
+}
+
+.colon {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(-3 * var(--u));
+  font-size: calc(24 * var(--u));
+}
+
+.repeat {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+  padding: calc(14 * var(--u));
+  font-size: calc(17 * var(--u));
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: calc(6 * var(--u));
+}
+
+.day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(40 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: calc(20 * var(--u));
+  background: var(--clk-gray-strong);
+  color: var(--clk-text);
+  font: inherit;
+  font-size: calc(13 * var(--u));
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.15s;
+
+  &:active {
+    transform: scale(0.92);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--clk-accent);
+    color: #000;
+  }
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--clk-dim);
+  font: inherit;
+  font-size: calc(17 * var(--u));
+  text-align: right;
+
+  &::placeholder {
+    color: var(--clk-faint);
+  }
+}
+
+.danger {
+  flex: 1;
+  color: var(--clk-red);
+  text-align: center;
+}
+
+/* ---- stopwatch ---- */
+
+.dial {
+  position: relative;
+  width: calc(318 * var(--u));
+  height: calc(318 * var(--u));
+  margin: calc(8 * var(--u)) auto calc(22 * var(--u));
+}
+
+.dialFace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tick {
+  stroke: var(--clk-faint);
+  stroke-width: 1.2px;
+
+  &[data-major] {
+    stroke: var(--clk-text);
+    stroke-width: 2.2px;
+    stroke-linecap: round;
+  }
+}
+
+.dialNum {
+  fill: var(--clk-dim);
+  text-anchor: middle;
+  /* SVG user units: the dial scales with its box. */
+  font-size: 15px;
+}
+
+.hand {
+  stroke: var(--clk-accent);
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+
+  &[data-lap] {
+    stroke: var(--clk-lap);
+    stroke-width: 2px;
+  }
+}
+
+.pin {
+  fill: var(--clk-bg);
+  stroke: var(--clk-accent);
+  stroke-width: 2.6px;
+}
+
+.digits {
+  position: absolute;
+  top: 64%;
+  left: 0;
+  right: 0;
+  font-size: calc(30 * var(--u));
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  margin: calc(4 * var(--u)) calc(4 * var(--u)) calc(26 * var(--u));
+}
+
+.round {
+  width: calc(86 * var(--u));
+  height: calc(86 * var(--u));
+  padding: calc(3 * var(--u));
+  border: 0;
+  border-radius: 50%;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    transform 0.15s,
+    background-color 0.25s;
+
+  & span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: inherit;
+    box-shadow: inset 0 0 0 calc(2.5 * var(--u)) var(--clk-bg);
+    font-size: calc(17 * var(--u));
+    font-weight: 500;
+  }
+
+  &:not(:disabled):active {
+    transform: scale(0.94);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &[data-tone='gray'] {
+    background: var(--clk-gray-strong);
+    color: var(--clk-text);
+  }
+
+  &[data-tone='green'] {
+    background: var(--clk-green-soft);
+    color: var(--clk-green);
+  }
+
+  &[data-tone='red'] {
+    background: var(--clk-red-soft);
+    color: var(--clk-red);
+  }
+}
+
+.laps {
+  border-top: 1px solid var(--clk-hair);
+}
+
+.lap {
+  display: flex;
+  justify-content: space-between;
+  padding: calc(13 * var(--u)) calc(4 * var(--u));
+  border-bottom: 1px solid var(--clk-hair);
+  font-size: calc(17 * var(--u));
+
+  &[data-rank='best'] {
+    color: var(--clk-green);
+  }
+
+  &[data-rank='worst'] {
+    color: var(--clk-red);
+  }
+}
+
+.lapsEmpty {
+  margin: 0;
+  padding: calc(22 * var(--u)) 0;
+  font-size: calc(14 * var(--u));
+  color: var(--clk-dim);
+  text-align: center;
+}
+
+/* ---- timers ---- */
+
+.section {
+  margin: calc(20 * var(--u)) 0 calc(14 * var(--u));
+  font-size: calc(20 * var(--u));
+  font-weight: 500;
+  line-height: 1;
+
+  &:first-child {
+    margin-top: calc(4 * var(--u));
+  }
+}
+
+.timers {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(16 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: var(--clk-card);
+}
+
+.timerText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  & b {
+    font-size: calc(42 * var(--u));
+    font-weight: 300;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  & small {
+    overflow: hidden;
+    font-size: calc(14 * var(--u));
+    color: var(--clk-dim);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  [data-paused] > & b {
+    color: var(--clk-dim);
+  }
+}
+
+.mini,
+.ring {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: calc(20 * var(--u));
+  cursor: pointer;
+  transition: transform 0.15s;
+
+  &:active {
+    transform: scale(0.9);
+  }
+}
+
+.mini {
+  background: var(--clk-gray-strong);
+  color: var(--clk-text);
+
+  &[data-tone='green'] {
+    background: var(--clk-green-soft);
+    color: var(--clk-green);
+  }
+}
+
+.ring {
+  background: none;
+  color: var(--clk-accent);
+
+  & svg:first-child {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+}
+
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 3.5px;
+}
+
+.ringTrack {
+  stroke: var(--clk-accent-soft);
+}
+
+.ringFill {
+  stroke: var(--clk-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+.recent {
+  font-size: calc(28 * var(--u));
+  font-weight: 300;
+  line-height: 1.1;
+}

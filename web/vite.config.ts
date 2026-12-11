@@ -37,16 +37,22 @@ function copyStaticResourceFolders(): Plugin {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      const folderCopies: Array<{ source: string; target: string }> = [
+      const staticCopies = [
         { source: 'img', target: 'img' },
         { source: 'sounds', target: 'sounds' },
+        { source: 'sy-assets/CREDITS.txt', target: 'CREDITS.txt' },
       ];
 
-      for (const { source, target } of folderCopies) {
+      for (const { source, target } of staticCopies) {
         const sourcePath = path.resolve(root, source);
         if (!existsSync(sourcePath)) continue;
         const targetPath = path.resolve(root, outDir, target);
-        cpSync(sourcePath, targetPath, { recursive: true, force: true });
+        cpSync(sourcePath, targetPath, {
+          recursive: true,
+          filter: (filePath) =>
+            filePath !== path.join(root, 'img', 'garage') &&
+            path.extname(filePath).toLowerCase() !== '.psd',
+        });
       }
     },
   };
@@ -64,7 +70,7 @@ export default defineConfig(() => {
     },
     build: {
       outDir: 'build',
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           entryFileNames: 'assets/[name]-[hash].js',
           chunkFileNames: (chunkInfo) => {

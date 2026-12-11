@@ -5,6 +5,8 @@ local TOTAL_COST = DELIVERY_FEE + VAT
 RegisterNetEvent('valet:getVehicles')
 AddEventHandler('valet:getVehicles', function()
   local src = source
+  if Config.Framework ~= 'esx' then return end
+
   if not Framework or not Framework.GetPlayerIdentifier then
     return
   end
@@ -14,7 +16,9 @@ AddEventHandler('valet:getVehicles', function()
     return
   end
 
-  local result = MySQL.query.await('SELECT * FROM owned_vehicles WHERE owner = ?', { identifier })
+  local result = MySQL.query.await('SELECT plate, vehicle, stored FROM owned_vehicles WHERE owner = ?', { identifier })
+  if Framework.GetPlayerIdentifier(src) ~= identifier then return end
+
   if not result or #result == 0 then
     TriggerClientEvent('valet:showUI', src, {})
     return
@@ -22,60 +26,72 @@ AddEventHandler('valet:getVehicles', function()
 
   local vehicles = {}
   for _, v in ipairs(result) do
-    local vehicleProps = json.decode(v.vehicle)
-    vehicles[#vehicles + 1] = {
-      plate = v.plate,
-      vehicle = vehicleProps,
-      stored = v.stored,
-    }
+    local decoded, props = pcall(json.decode, v.vehicle)
+    if decoded and type(props) == 'table' and props.model then
+      vehicles[#vehicles + 1] = { plate = v.plate, vehicle = props, stored = v.stored }
+    end
   end
 
   TriggerClientEvent('valet:showUI', src, vehicles)
 end)
 
-RegisterNetEvent('valet:requestVehicle')
-AddEventHandler('valet:requestVehicle', function(plate)
-  local src = source
-  if not Framework or not Framework.GetPlayerObject or not Framework.GetPlayerIdentifier then
-    return
+lib.callback.register('valet:requestVehicle', function(src, plate)
+  if Config.Framework ~= 'esx' or type(plate) ~= 'string' or not plate:find('%S') then
+    return { ok = false }
   end
-  if not plate or type(plate) ~= 'string' or plate == '' then
-    return
+
+  if not Framework or not Framework.GetPlayerObject or not Framework.GetPlayerIdentifier then
+    return { ok = false }
   end
 
   local xPlayer = Framework.GetPlayerObject(src)
   local identifier = Framework.GetPlayerIdentifier(src)
-  if not xPlayer or not identifier then
-    return
+  if not xPlayer or not identifier or not xPlayer.getAccount or not xPlayer.removeAccountMoney then
+    return { ok = false }
   end
 
-  local result = MySQL.query.await('SELECT * FROM owned_vehicles WHERE owner = ? AND plate = ? LIMIT 1', { identifier, plate })
-  if not result or #result == 0 then
-    TriggerClientEvent('valet:notify', src, '~r~Vehicle not found.')
-    return
+  local vehicle = MySQL.single.await(
+    'SELECT vehicle, stored FROM owned_vehicles WHERE owner = ? AND plate = ? LIMIT 1',
+    { identifier, plate }
+  )
+  if not vehicle then
+    return { ok = false, error = 'Vehicle not found.' }
   end
 
-  local v = result[1]
-  if v.stored ~= 1 then
-    TriggerClientEvent('valet:notify', src, '~r~That vehicle is not in the garage.')
-    return
+  if vehicle.stored ~= 1 then
+    return { ok = false, error = 'That vehicle is not in the garage.' }
   end
 
-  local vehicleProps = json.decode(v.vehicle)
-  if not vehicleProps then
-    TriggerClientEvent('valet:notify', src, '~r~Could not load vehicle data.')
-    return
+  local decoded, vehicleProps = pcall(json.decode, vehicle.vehicle)
+  if not decoded or type(vehicleProps) ~= 'table' or not vehicleProps.model then
+    return { ok = false, error = 'Could not load vehicle data.' }
   end
 
-  local bankBalance = xPlayer.getAccount and xPlayer.getAccount('bank') and xPlayer.getAccount('bank').money or 0
-  if bankBalance < TOTAL_COST then
-    TriggerClientEvent('valet:notify', src, '~r~Insufficient funds. Need $' .. TOTAL_COST .. ' in bank.')
-    return
+  local bank = xPlayer.getAccount('bank')
+  local insufficientFunds = 'Insufficient funds. Need $' .. TOTAL_COST .. ' in bank.'
+  if not bank or (tonumber(bank.money) or 0) < TOTAL_COST then
+    return { ok = false, error = insufficientFunds }
+  end
+
+  local updated = MySQL.update.await(
+    'UPDATE owned_vehicles SET stored = 0 WHERE owner = ? AND plate = ? AND stored = 1 LIMIT 1',
+    { identifier, plate }
+  )
+  if updated ~= 1 then
+    return { ok = false, error = 'That vehicle is no longer in the garage.' }
+  end
+
+  local currentPlayer = Framework.GetPlayerObject(src)
+  local currentBank = currentPlayer == xPlayer and currentPlayer.getAccount('bank')
+  if not currentBank or (tonumber(currentBank.money) or 0) < TOTAL_COST then
+    MySQL.update.await(
+      'UPDATE owned_vehicles SET stored = 1 WHERE owner = ? AND plate = ? AND stored = 0 LIMIT 1',
+      { identifier, plate }
+    )
+    return { ok = false, error = insufficientFunds }
   end
 
   xPlayer.removeAccountMoney('bank', TOTAL_COST)
-
-  MySQL.update.await('UPDATE owned_vehicles SET stored = 0 WHERE owner = ? AND plate = ?', { identifier, plate })
 
   TriggerClientEvent('valet:spawnVehicle', src, {
     plate = plate,
@@ -83,4 +99,5 @@ AddEventHandler('valet:requestVehicle', function(plate)
   })
 
   TriggerClientEvent('valet:notify', src, '~g~$' .. TOTAL_COST .. ' deducted from bank.')
+  return { ok = true }
 end)

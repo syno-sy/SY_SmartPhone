@@ -1,5 +1,5 @@
-import { Icon } from '@iconify/react';
-import { ActionIcon, Group, Text } from '@mantine/core';
+import { Group, Text } from '@mantine/core';
+import { BackButton } from '../../PillButton/PillButton';
 
 type SettingsHeaderProps = {
   title: string;
@@ -8,12 +8,8 @@ type SettingsHeaderProps = {
 
 function SettingsModuleHeader({ title, onBack }: SettingsHeaderProps) {
   return (
-    <Group mb="md" w="100%" h={28} justify="center" pos="relative">
-      {onBack && (
-        <ActionIcon variant="light" onClick={onBack} pos="absolute" left={0}>
-          <Icon icon="solar:alt-arrow-left-linear" width={24} height={24} />
-        </ActionIcon>
-      )}
+    <Group mb="md" w="100%" mih={44} justify="center" pos="relative">
+      {onBack && <BackButton onClick={onBack} style={{ position: 'absolute', left: 0 }} />}
 
       <Text size="sm" fw={400} ta="center">
         {title}

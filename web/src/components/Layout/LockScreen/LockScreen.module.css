@@ -6,18 +6,16 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background:
-    linear-gradient(180deg, rgba(7, 8, 11, 0.12) 0%, rgba(7, 8, 11, 0.72) 100%),
-    radial-gradient(circle at 50% 14%, rgba(255, 255, 255, 0.2), transparent 48%);
-  backdrop-filter: blur(4px);
   color: #fff;
-  animation: lockScreenSlideUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  touch-action: none;
+  animation: lockScreenIn 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-@keyframes lockScreenSlideUp {
+/* codem lsIn: the lock screen drops in from the top. */
+@keyframes lockScreenIn {
   0% {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(-100%);
   }
   100% {
     opacity: 1;
@@ -38,30 +36,28 @@
   min-height: 0;
 }
 
+/* codem .ls-datetime: date 22u and time 86u, 80u from the top. */
 .clockBlock {
-  text-align: center;
-  margin-top: 2px;
-}
-
-.time {
-  font-size: 62px;
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: -1px;
+  position: absolute;
+  top: calc(80 * var(--u));
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .date {
-  margin-top: 6px;
-  font-size: 13px;
-  opacity: 0.9;
+  font-size: calc(22 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(-0.43 * var(--u));
 }
 
-.helperText {
-  min-height: 16px;
-  margin-top: 10px;
-  font-size: 12px;
-  color: #ffd3d3;
-  text-align: center;
+.time {
+  font-size: calc(86 * var(--u));
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: calc(-0.43 * var(--u));
 }
 
 .bottomBlock {
@@ -71,237 +67,311 @@
   align-items: center;
 }
 
-.notificationsWrap {
+/* codem .ls-nc: Notification Center under the clock, above the torch and camera buttons. */
+.nc {
+  position: absolute;
+  top: calc(212 * var(--u));
+  left: 0;
+  right: 0;
+  bottom: calc(110 * var(--u));
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  max-height: 410px;
 }
 
-.notificationsHeader {
+.ncHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 2px;
+  min-height: calc(34 * var(--u));
+  padding: 0 calc(24 * var(--u)) calc(10 * var(--u)) calc(26 * var(--u));
 }
 
-.notificationsLabel {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.clearAllButton {
-  border: 0;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.notificationsList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.notificationCard {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  border-radius: var(--mantine-radius-lg);
-  padding: 9px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(17, 17, 18, 0.48);
-  backdrop-filter: blur(10px);
-}
-
-.notificationCardClickable {
-  cursor: pointer;
-}
-
-.notificationCardClickable:active {
-  transform: scale(0.99);
-}
-
-.notificationBody {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  min-width: 0;
-  flex: 1;
-}
-
-.notificationIcon {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex: 0 0 24px;
-}
-
-.notificationTextBlock {
-  min-width: 0;
-  flex: 1;
-}
-
-.notificationTitle {
-  font-size: 12px;
-  font-weight: 700;
+.ncTitle {
+  font-size: calc(20 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(-0.45 * var(--u));
   color: #fff;
+  text-shadow: 0 1px calc(6 * var(--u)) #0000002e;
 }
 
-.notificationMessage {
-  margin-top: 1px;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.notificationClearButton {
-  width: 20px;
-  height: 20px;
+.ncClear {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  overflow: hidden;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.06);
   color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  background: #12121870;
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    inset 0 0 0 1px #ffffff0d;
+  backdrop-filter: blur(calc(20 * var(--u))) saturate(180%);
+  transition: width 0.32s cubic-bezier(0.3, 1.25, 0.5, 1);
+
+  &[data-armed] {
+    width: calc(68 * var(--u));
+  }
 }
 
-.promptWrap {
-  min-height: 32px;
+.ncX,
+.ncClearLabel {
+  transition:
+    opacity 0.18s,
+    transform 0.25s;
+}
+
+.ncX {
+  position: absolute;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+
+  [data-armed] > & {
+    opacity: 0;
+    transform: rotate(90deg) scale(0.6);
+  }
+}
+
+.ncClearLabel {
+  font-size: calc(14 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(-0.15 * var(--u));
+  opacity: 0;
+  transform: scale(0.8);
+
+  [data-armed] > & {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ncScroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.ncList {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: calc(8 * var(--u));
+  padding: 0 calc(10 * var(--u)) calc(24 * var(--u));
 }
 
-.promptText {
-  font-size: 14px;
-  text-align: center;
-  opacity: 0.92;
+.ncSlot {
+  position: relative;
+  flex-shrink: 0;
+  will-change: transform;
+
+  /* A tucked card shows only its frosted edge. */
+  &[data-pile] > * > * {
+    opacity: 0;
+  }
 }
 
+.ncCard {
+  animation: ncCardIn 0.45s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+}
+
+@keyframes ncCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(calc(18 * var(--u))) scale(0.96);
+  }
+}
+
+/* codem .ls-bottom / .ls-btn: 64u glass circles, 40u from the edges. */
 .quickActions {
-  width: 100%;
-  margin-top: 8px;
+  position: absolute;
+  bottom: calc(40 * var(--u));
+  left: calc(40 * var(--u));
+  right: calc(40 * var(--u));
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 0 8px;
 }
 
 .quickActionButton {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.36);
-  background: rgba(18, 18, 18, 0.38);
-  color: #fff;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff26;
+  color: #ffffffd9;
   cursor: pointer;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(calc(10 * var(--u)));
+  transition: background 0.2s;
+
+  &:active {
+    background: #ffffff40;
+  }
+
+  &[data-active] {
+    background: #fff;
+    color: #000;
+  }
 }
 
-.quickActionButton:active {
-  transform: scale(0.97);
+.torchIcon {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
 }
 
-.quickActionButtonActive {
-  background: rgba(255, 233, 120, 0.35);
-  border-color: rgba(255, 240, 170, 0.78);
+.cameraIcon {
+  width: calc(29 * var(--u));
+  height: calc(29 * var(--u));
 }
 
-.passcodePanel {
+/* Passcode (codem .ps-*): blurred wallpaper, 80u keys, dots that shake red on a wrong PIN. */
+.passcode {
   position: absolute;
-  top: 110px;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(#0000006b 0%, #0000004d 45%, #00000080 100%);
+  backdrop-filter: blur(calc(28 * var(--u))) saturate(1.3);
+  animation: passcodeIn 0.25s both;
+}
+
+@keyframes passcodeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.passcodeHead {
+  position: absolute;
+  top: calc(118 * var(--u));
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
+.passcodeLock {
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
+  margin-bottom: calc(14 * var(--u));
+  opacity: 0.9;
+}
+
 .passcodeTitle {
-  margin-top: 8px;
-  font-size: 46px;
-  font-weight: 500;
-  line-height: 1;
-  text-align: center;
+  font-size: calc(20 * var(--u));
+  letter-spacing: calc(-0.2 * var(--u));
 }
 
 .passcodeDots {
-  margin-top: 18px;
   display: flex;
-  gap: 12px;
+  gap: calc(22 * var(--u));
+  margin-top: calc(22 * var(--u));
+
+  &[data-wrong] {
+    animation: passcodeShake 0.4s;
+  }
 }
 
 .passcodeDot {
-  width: 14px;
-  height: 14px;
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  border: calc(1.5 * var(--u)) solid #ffffffd9;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.96);
-  background: transparent;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+
+  &[data-filled] {
+    background: #fff;
+    border-color: #fff;
+  }
+
+  [data-wrong] > & {
+    background: #ff453a;
+    border-color: #ff453a;
+  }
 }
 
-.passcodeDotFilled {
-  background: #ffffff;
+@keyframes passcodeShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(calc(-12 * var(--u)));
+  }
+  40% {
+    transform: translateX(calc(10 * var(--u)));
+  }
+  60% {
+    transform: translateX(calc(-7 * var(--u)));
+  }
+  80% {
+    transform: translateX(calc(4 * var(--u)));
+  }
 }
 
 .keypad {
-  margin-top: 26px;
-  width: 100%;
-  max-width: 280px;
+  position: absolute;
+  bottom: calc(150 * var(--u));
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(3, calc(80 * var(--u)));
+  column-gap: calc(26 * var(--u));
+  row-gap: calc(18 * var(--u));
+  place-items: center;
+  transform: translateX(-50%);
 }
 
-.keypadButton {
-  width: 62px;
-  height: 62px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.18);
+.key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  border-radius: 50%;
+  background: #ffffff29;
   color: #fff;
-  backdrop-filter: blur(8px);
+  transition: background 0.35s;
+
+  &:active {
+    background: #ffffff73;
+    transition: none;
+  }
 }
 
-.keypadButton:active {
-  transform: scale(0.97);
-}
-
-.keypadButtonGhost {
-  width: 62px;
-  height: 62px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.keypadNumber {
-  font-size: 36px;
-  font-weight: 400;
+.keyNumber {
+  font-size: calc(36 * var(--u));
+  font-weight: 300;
   line-height: 1;
 }
 
-.cancelText {
-  margin-top: 4px;
-  font-size: 16px;
-  opacity: 0.95;
-  cursor: pointer;
+.keyLetters {
+  margin-top: calc(2 * var(--u));
+  font-size: calc(10 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(1.6 * var(--u));
+  line-height: 1;
+  color: #ffffffd9;
+}
+
+.keyAction {
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  font-size: calc(17 * var(--u));
+  color: #fff;
+  text-align: center;
+
+  &:active {
+    opacity: 0.5;
+  }
 }
 
 .lockScreenHomeButton {
-  cursor: pointer;
-  width: 95px;
-  height: 5px;
-  border-radius: 10px;
-  position: absolute;
-  bottom: 8px;
-  transform: translateX(-50%);
-  z-index: 999999999;
-  transition: all 0.4s;
+  composes: homeIndicator from '../PhoneLayout.module.css';
 }

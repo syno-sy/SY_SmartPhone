@@ -12,12 +12,7 @@ function Framework.GetPlayerIdentifier(src)
             return license
         end
     end
-    for _, identifier in ipairs(GetPlayerIdentifiers(src)) do
-        if identifier:find('license:', 1, true) == 1 then
-            return identifier
-        end
-    end
-    return nil
+    return GetLicenseIdentifier(src)
 end
 
 function Framework.GetPlayerName(src, fallback)
@@ -47,4 +42,40 @@ function Framework.GetPhoneBySource(src)
         end
     end
     return tostring(src)
+end
+
+-- Bank helpers used by the Messages money transfer.
+function Framework.GetBankBalance(src)
+    local Player = QBCore.Functions.GetPlayer(src)
+    local money = Player and Player.PlayerData and Player.PlayerData.money
+    return money and math.floor(tonumber(money.bank) or 0) or nil
+end
+
+function Framework.RemoveBankMoney(src, amount, reason)
+    local Player = QBCore.Functions.GetPlayer(src)
+    return Player and Player.Functions.RemoveMoney('bank', amount, reason) == true or false
+end
+
+function Framework.AddBankMoney(src, amount, reason)
+    local Player = QBCore.Functions.GetPlayer(src)
+    return Player and Player.Functions.AddMoney('bank', amount, reason) == true or false
+end
+
+-- An offline player's bank is `players`.`money` (JSON) until they log in again.
+function Framework.AddOfflineBankMoney(phone, amount)
+    local changed = MySQL.update.await([[
+        UPDATE `players` SET `money` = JSON_SET(`money`, '$.bank', COALESCE(JSON_EXTRACT(`money`, '$.bank'), 0) + ?)
+        WHERE JSON_UNQUOTE(JSON_EXTRACT(`charinfo`, '$.phone')) = ? LIMIT 1
+    ]], { amount, phone })
+    return (tonumber(changed) or 0) > 0
+end
+
+-- Usable items (the phone power bank).
+function Framework.RegisterUsableItem(name, onUse)
+    QBCore.Functions.CreateUseableItem(name, function(src) onUse(src) end)
+end
+
+function Framework.RemoveItem(src, name, count)
+    local Player = QBCore.Functions.GetPlayer(src)
+    return Player ~= nil and Player.Functions.RemoveItem(name, count or 1) == true
 end

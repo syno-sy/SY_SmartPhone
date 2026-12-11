@@ -1,11 +1,30 @@
 .phoneHeader {
   position: absolute;
-  top: 10px;
+  top: var(--phone-chrome-top);
   left: 0;
   right: 0;
-  height: 27.5px;
+  height: calc(38 * var(--phone-unit));
+  padding-inline: calc(56 * var(--phone-unit)) calc(37 * var(--phone-unit));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   z-index: 1000;
-  background: transparent;
+  pointer-events: none;
+
+  /* While the island pill is wide, the time and icons slide out of its way, and back after. */
+  & > * {
+    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  &[data-island-wide] > :first-child {
+    transform: translateX(calc(-16 * var(--u)));
+  }
+
+  /* Shrinks from its right edge too, so it clears the pill without reaching the corner. */
+  &[data-island-wide] > :last-child {
+    transform: translateX(calc(18 * var(--u))) scale(0.92);
+    transform-origin: right center;
+  }
 }
 
 .phoneHeaderLight {
@@ -15,81 +34,56 @@
 .phoneHeaderDark {
   color: black;
 }
-.headerContent {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  color: white;
-  mix-blend-mode: difference;
-}
-.headerContent svg {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+.headerText {
+  font-size: calc(17 * var(--phone-unit));
+  line-height: 1.2;
 }
 
-.batteryWrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  transform: translateY(0.5px);
-}
-.batteryBody {
+.statusSignals {
   position: relative;
-  width: 18px;
-  height: 12px;
-  border-radius: 4px;
-  overflow: hidden;
-
-  background: transparent;
-  border: 1px solid currentColor;
-}
-.batteryFill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-
-  background: currentColor;
-  transition: width 220ms ease;
-}
-.batteryCap {
-  width: 2px;
-  height: 5px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.batteryText {
-  position: absolute;
-  inset: 0;
+  /* The status bar ignores taps; only this Control Center trigger takes them. */
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: calc(7 * var(--phone-unit));
+  color: inherit;
 
-  font-size: 7px;
-  font-weight: 800;
-  line-height: 1;
+  /* codem .cc-trigger: a short bar under the icons hints at the Control Center. */
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: calc(-10 * var(--u));
+    width: calc(50 * var(--u));
+    height: calc(2 * var(--u));
+    border-radius: calc(2 * var(--u));
+    background: currentColor;
+    opacity: 0.5;
+    transform: translateX(-50%);
+    transition: opacity 0.15s;
+  }
 
-  color: white;
-  mix-blend-mode: difference;
-
-  pointer-events: none;
-  user-select: none;
+  &:hover::after {
+    opacity: 1;
+  }
 }
-.batteryBolt {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 
-  color: white;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+/* codem .lv--*: exact glyph sizes in phone units. */
+.cellIcon {
+  width: calc(19.2 * var(--phone-unit));
+  height: calc(12.2264 * var(--phone-unit));
 }
-.batteryLow {
-  color: rgb(255, 80, 80);
+.wifiIcon {
+  width: calc(17.1417 * var(--phone-unit));
+  height: calc(12.3283 * var(--phone-unit));
 }
-.batteryCharging {
-  color: rgb(34, 197, 94);
+.batteryIcon {
+  width: calc(27.328 * var(--phone-unit));
+  height: calc(13 * var(--phone-unit));
+}
+.planeIcon {
+  width: calc(17 * var(--phone-unit));
+  height: calc(17 * var(--phone-unit));
 }
 
 .doneButton {
@@ -101,6 +95,7 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  pointer-events: auto;
   backdrop-filter: blur(10px);
   z-index: 9999999999;
 }

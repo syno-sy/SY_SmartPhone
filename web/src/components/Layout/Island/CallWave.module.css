@@ -1,0 +1,45 @@
+/* Twelve thin bars; still and short until someone talks. */
+.bars {
+  display: flex;
+  align-items: center;
+  gap: calc(1.5 * var(--u));
+  height: calc(16 * var(--u));
+
+  & i {
+    width: calc(2 * var(--u));
+    height: 100%;
+    border-radius: calc(1 * var(--u));
+    background: #30d158;
+    transform: scaleY(0.22);
+    transition:
+      transform 0.3s,
+      background-color 0.2s;
+  }
+
+  &[data-me] i,
+  &[data-peer] i {
+    animation: bar 0.8s ease-in-out infinite alternate;
+  }
+
+  &[data-me] i {
+    background: #ff9f0a;
+  }
+
+  &[data-peer] i {
+    background: #30d158;
+  }
+
+  /* Both talking: the bars take turns in each colour. */
+  &[data-me][data-peer] i:nth-child(odd) {
+    background: #ff9f0a;
+  }
+}
+
+@keyframes bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}

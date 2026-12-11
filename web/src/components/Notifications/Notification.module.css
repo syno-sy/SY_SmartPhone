@@ -1,21 +1,142 @@
-.stackRoot {
-  position: absolute;
-  top: 40px;
-  left: 0;
-  width: 100%;
-  z-index: 40;
-  pointer-events: none;
+/* Values follow codem's notifications (.ntf, .notif-wrapper). */
+.card {
+  --ntf-fill: linear-gradient(180deg, #28282eb8, #18181ccc);
+  --ntf-frost: #12121870;
+  --ntf-rim: inset 0 1px 0 #ffffff24, inset 0 0 0 1px #ffffff0d;
+  --ntf-lift: 0 calc(12 * var(--u)) calc(34 * var(--u)) #00000052;
+  --ntf-title: #fff;
+  --ntf-text: #ffffffeb;
+  --ntf-meta: #ffffff80;
+
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(11 * var(--u));
+  padding: calc(13 * var(--u)) calc(16 * var(--u)) calc(13 * var(--u)) calc(13 * var(--u));
+  border-radius: calc(24 * var(--u));
+  box-shadow: var(--ntf-rim);
+  text-align: left;
+  user-select: none;
+  cursor: pointer;
 }
 
-.notificationContainer {
-  background: rgba(20, 20, 20, 0.45);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow:
-    0 8px 30px rgba(0, 0, 0, 0.45),
-    inset 0 0 0.5px rgba(255, 255, 255, 0.2);
-  position: relative;
-  z-index: 1;
-  pointer-events: auto;
+:global([data-mantine-color-scheme='light']) .card {
+  --ntf-fill: linear-gradient(180deg, #ffffffc7, #f6f6fadb);
+  --ntf-frost: #ffffff94;
+  --ntf-rim:
+    inset 0 1px 0.5px #fffffff2, inset 0 0 0 1px #ffffff80,
+    inset 0 calc(-10 * var(--u)) calc(24 * var(--u)) #ffffff40;
+  --ntf-lift: 0 calc(12 * var(--u)) calc(34 * var(--u)) #00000024;
+  --ntf-title: #000;
+  --ntf-text: #000000e0;
+  --ntf-meta: #00000073;
+}
+
+.banner {
+  background: var(--ntf-fill);
+  box-shadow: var(--ntf-rim), var(--ntf-lift);
+  backdrop-filter: blur(calc(30 * var(--u))) saturate(150%);
+}
+
+.frost {
+  flex-shrink: 0;
+  background: var(--ntf-frost);
+  backdrop-filter: blur(calc(30 * var(--u))) saturate(150%);
+  transition: transform 0.2s cubic-bezier(0.3, 1.2, 0.5, 1);
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.icon {
+  flex-shrink: 0;
+  width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  border-radius: calc(9.5 * var(--u));
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: calc(0.5 * var(--u));
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: calc(10 * var(--u));
+}
+
+.title,
+.desc {
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  letter-spacing: calc(-0.24 * var(--u));
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--ntf-title);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.time {
+  flex-shrink: 0;
+  font-size: calc(13 * var(--u));
+  line-height: calc(20 * var(--u));
+  color: var(--ntf-meta);
+  white-space: nowrap;
+}
+
+.desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ntf-text);
+  word-break: break-word;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+/* codem .notif-wrapper: drops in from above the screen, springs, and lifts away. */
+.bannerWrap {
+  position: absolute;
+  top: calc(56 * var(--u));
+  left: 50%;
+  z-index: 40;
+  width: calc(406 * var(--u));
+  transform: translate(-50%);
+  transition:
+    transform 0.55s cubic-bezier(0.3, 1.32, 0.52, 1),
+    opacity 0.22s;
+  touch-action: none;
+
+  /* While a finger drags it, the banner follows without easing (codem .dragging). */
+  &[data-dragging] {
+    transition: none;
+  }
+
+  &[data-state='enter'] {
+    opacity: 0;
+    transform: translate(-50%, calc(-150 * var(--u))) scale(0.94);
+    transition: none;
+  }
+
+  &[data-state='leave'] {
+    opacity: 0.01;
+    pointer-events: none;
+    transform: translate(-50%, calc(-150 * var(--u))) scale(0.96);
+    transition:
+      transform 0.32s cubic-bezier(0.4, 0, 0.9, 0.6),
+      opacity 0.28s;
+  }
 }

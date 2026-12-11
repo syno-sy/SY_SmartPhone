@@ -6,10 +6,7 @@ local function getPlayerIdentifier(src)
     if Framework and Framework.GetPlayerIdentifier then
         return Framework.GetPlayerIdentifier(src)
     end
-    for _, id in ipairs(GetPlayerIdentifiers(src)) do
-        if id:find('license:', 1, true) == 1 then return id end
-    end
-    return nil
+    return GetLicenseIdentifier(src)
 end
 
 local function getPlayerName(src, fallback)
@@ -33,9 +30,20 @@ local PIN_LENGTH = 4
 local BASE_DEFAULT_CONFIG = {
     wallpaperSrc = './img/backgrounds/b7.png',
     brightness = 100,
-    phoneScale = 1.0,
-    phoneLang = 'en',
+    volume = 100,
+    phoneScale = 0.9,
+    phoneLang = Config.language or 'en',
     timeDisplay = 'local',
+    timeFormat = '24',
+    appearanceAuto = false,
+    notificationSound = true,
+    notificationsOff = false,
+    appNotifications = {},
+    iconSet = 'prism',
+    actionButton = 'silent',
+    customIcons = {},
+    alarms = {},
+    widgets = { weather = true, clock = false, calendar = false, music = false, wallet = false, battery = false },
     phonePosition = { x = 1, y = 1 },
     islandZoo = true,
     islandZooAnimal = 'cat',
@@ -47,6 +55,13 @@ local BASE_DEFAULT_CONFIG = {
     setupFinished = false,
     setupHasCredentials = false,
     setupEmail = '',
+    quickControls = {
+        airplaneMode = false,
+        sdrop = true,
+        silentMode = false,
+        streamerMode = false,
+        hideNumber = false,
+    },
     phoneAccount = {
         avatar = './img/app_details/default.png',
         name = 'SY User',
@@ -82,35 +97,8 @@ local function deepCopy(value)
     return out
 end
 
-local function sanitizeTableName(value, fallback)
-    if type(value) ~= 'string' or value == '' then
-        return fallback
-    end
-
-    if value:match('^[%w_]+$') then
-        return value
-    end
-
-    print(('[SY_SmartPhone] Invalid table name "%s". Using fallback "%s".'):format(value, fallback))
-    return fallback
-end
-
-local function toOptionalString(value, maxLen)
-    if type(value) ~= 'string' then
-        return nil
-    end
-
-    local trimmed = value:gsub('^%s+', ''):gsub('%s+$', '')
-    if trimmed == '' then
-        return nil
-    end
-
-    if type(maxLen) == 'number' and maxLen > 0 and #trimmed > maxLen then
-        trimmed = trimmed:sub(1, maxLen)
-    end
-
-    return trimmed
-end
+local sanitizeTableName = SanitizeTableName
+local toOptionalString = ToStrictString
 
 local function toRequiredString(value, fallback, maxLen)
     local result = toOptionalString(value, maxLen)
@@ -126,29 +114,7 @@ local function toRequiredString(value, fallback, maxLen)
     return safeFallback
 end
 
-local function toBoolean(value, fallback)
-    if type(value) == 'boolean' then
-        return value
-    end
-
-    if type(value) == 'number' then
-        return value ~= 0
-    end
-
-    if type(value) == 'string' then
-        local lowered = value:lower()
-        if lowered == 'true' or lowered == '1' then
-            return true
-        end
-
-        if lowered == 'false' or lowered == '0' then
-            return false
-        end
-    end
-
-    return fallback == true
-end
-
+local toBoolean = ToBoolean
 
 
 local function normalizePhoneScale(value, fallback)
@@ -193,29 +159,6 @@ local function normalizePhonePosition(value, fallback)
     return { x = clamp(xVal, 0, 1), y = clamp(yVal, 0, 1) }
 end
 
-local function normalizeDarkMode(value, fallback)
-    if type(value) == 'boolean' then
-        return value
-    end
-
-    if type(value) == 'number' then
-        return value ~= 0
-    end
-
-    if type(value) == 'string' then
-        local lowered = value:lower()
-        if lowered == 'true' or lowered == '1' then
-            return true
-        end
-
-        if lowered == 'false' or lowered == '0' then
-            return false
-        end
-    end
-
-    return fallback == true
-end
-
 local function normalizeHomePassword(value, fallback)
     local base = type(fallback) == 'string' and fallback or ''
 
@@ -247,15 +190,103 @@ local function normalizePhoneAccount(value, fallback)
 
     return account
 end
+local function normalizeToggles(value, fallback, defaults)
+    local base = type(fallback) == 'table' and fallback or defaults
+    local source = type(value) == 'table' and value or {}
+    local out = {}
+    for key, default in pairs(defaults) do
+        out[key] = toBoolean(source[key], toBoolean(base[key], default))
+    end
+    return out
+end
+
+local ICON_STYLES = { prism = true, frost = true, onyx = true }
+local APP_NOTIFICATION_MODES = { silent = true, off = true }
+local ACTION_MODES = { silent = true, screenshot = true, fastshare = true, flashlight = true, flightmode = true, camera = true }
+
+--- A map of app id -> choice, keeping only allowed choices (Settings: icons, notifications).
+local function normalizeChoiceMap(value, fallback, allowed)
+    if type(value) ~= 'table' then return fallback or {} end
+
+    local out = {}
+    for key, choice in pairs(value) do
+        if type(key) == 'string' and #key <= 32 and allowed[choice] then
+            out[key] = choice
+        end
+    end
+    return out
+end
+
+local MAX_ALARMS = 20
+
+local function toIntIn(value, min, max)
+    local number = math.tointeger(tonumber(value))
+    if number and number >= min and number <= max then return number end
+end
+
+--- Clock alarms: { id, hour, minute, label, days (0 = Sunday), enabled }; bad entries are dropped.
+local function normalizeAlarms(value, fallback)
+    if type(value) ~= 'table' then return fallback or {} end
+
+    local out = {}
+    for _, alarm in ipairs(value) do
+        if #out >= MAX_ALARMS then break end
+
+        local id = type(alarm) == 'table' and ToStrictString(alarm.id, 32)
+        local hour = id and toIntIn(alarm.hour, 0, 23)
+        local minute = id and toIntIn(alarm.minute, 0, 59)
+
+        if hour and minute then
+            local days, seen = {}, {}
+            for _, day in ipairs(type(alarm.days) == 'table' and alarm.days or {}) do
+                day = toIntIn(day, 0, 6)
+                if day and not seen[day] then
+                    seen[day] = true
+                    days[#days + 1] = day
+                end
+            end
+            table.sort(days)
+
+            out[#out + 1] = {
+                id = id,
+                hour = hour,
+                minute = minute,
+                label = ToStrictString(alarm.label, 40) or '',
+                days = days,
+                enabled = alarm.enabled ~= false,
+                tone = ToStrictString(alarm.tone, 32) or 'default',
+            }
+        end
+    end
+    return out
+end
+
+--- The Settings preferences added with codem's Settings app.
+local function normalizePrefs(base, value)
+    base.timeFormat = (value.timeFormat == '12' or value.timeFormat == '24') and value.timeFormat or base.timeFormat or '24'
+    base.appearanceAuto = toBoolean(value.appearanceAuto, base.appearanceAuto == true)
+    base.notificationSound = toBoolean(value.notificationSound, base.notificationSound ~= false)
+    base.notificationsOff = toBoolean(value.notificationsOff, base.notificationsOff == true)
+    base.appNotifications = normalizeChoiceMap(value.appNotifications, base.appNotifications, APP_NOTIFICATION_MODES)
+    base.iconSet = (value.iconSet == 'custom' or ICON_STYLES[value.iconSet]) and value.iconSet or base.iconSet or 'prism'
+    base.customIcons = normalizeChoiceMap(value.customIcons, base.customIcons, ICON_STYLES)
+    base.actionButton = ACTION_MODES[value.actionButton] and value.actionButton or base.actionButton or 'silent'
+    base.alarms = normalizeAlarms(value.alarms, base.alarms)
+end
+
 local function normalizeConfig(value, fallback)
     local base = deepCopy(type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG)
+    local patch = type(value) == 'table' and value or {}
+    base.quickControls = normalizeToggles(patch.quickControls, base.quickControls, BASE_DEFAULT_CONFIG.quickControls)
+    base.widgets = normalizeToggles(patch.widgets, base.widgets, BASE_DEFAULT_CONFIG.widgets)
     if type(value) ~= 'table' then
         base.brightness = clamp(math.floor(tonumber(base.brightness) or 100), 10, 100)
+        base.volume = clamp(math.floor(tonumber(base.volume) or 100), 0, 100)
         base.phoneScale = normalizePhoneScale(base.phoneScale, BASE_DEFAULT_CONFIG.phoneScale)
         base.phoneLang = normalizePhoneLang(base.phoneLang, BASE_DEFAULT_CONFIG.phoneLang)
         base.timeDisplay = normalizeTimeDisplay(base.timeDisplay, BASE_DEFAULT_CONFIG.timeDisplay)
         base.phonePosition = normalizePhonePosition(base.phonePosition, BASE_DEFAULT_CONFIG.phonePosition)
-        base.darkMode = normalizeDarkMode(base.darkMode, BASE_DEFAULT_CONFIG.darkMode)
+        base.darkMode = toBoolean(base.darkMode, BASE_DEFAULT_CONFIG.darkMode)
         base.islandZoo = toBoolean(base.islandZoo, true)
         base.islandZooAnimal = toRequiredString(base.islandZooAnimal, 'cat', 32)
         base.homePassword = normalizeHomePassword(base.homePassword, BASE_DEFAULT_CONFIG.homePassword)
@@ -278,11 +309,13 @@ local function normalizeConfig(value, fallback)
     end
 
     base.brightness = clamp(math.floor(tonumber(value.brightness) or base.brightness), 10, 100)
+    base.volume = clamp(math.floor(tonumber(value.volume) or base.volume or 100), 0, 100)
     base.phoneScale = normalizePhoneScale(value.phoneScale, base.phoneScale)
     base.phoneLang = normalizePhoneLang(value.phoneLang, base.phoneLang)
     base.timeDisplay = normalizeTimeDisplay(value.timeDisplay, base.timeDisplay)
+    normalizePrefs(base, value)
     base.phonePosition = normalizePhonePosition(value.phonePosition, base.phonePosition)
-    base.darkMode = normalizeDarkMode(value.darkMode, base.darkMode)
+    base.darkMode = toBoolean(value.darkMode, base.darkMode)
     base.islandZoo = toBoolean(value.islandZoo, base.islandZoo)
     base.islandZooAnimal = toRequiredString(value.islandZooAnimal, base.islandZooAnimal, 32)
     base.homePassword = normalizeHomePassword(value.homePassword, base.homePassword)
@@ -404,11 +437,26 @@ local function ensureTable()
             PRIMARY KEY (`id`) USING BTREE,
             UNIQUE INDEX `uk_phone_number` (`phone_number`) USING BTREE,
             INDEX `idx_last_update` (`last_update`) USING BTREE,
-            INDEX `idx_settings` (`settings`(768)) USING BTREE
+            INDEX `idx_owner` (`owner`) USING BTREE
         )
         COLLATE='utf8mb4_unicode_ci'
         ENGINE=InnoDB;
     ]=]):format(TABLE_NAME))
+
+    -- Older tables: nothing searches `settings`, but its index was rewritten on every save,
+    -- and every load looks the row up by `owner`.
+    local function hasIndex(name)
+        return (tonumber(MySQL.scalar.await([[
+            SELECT COUNT(1) FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?
+        ]], { TABLE_NAME, name })) or 0) > 0
+    end
+    if hasIndex('idx_settings') then
+        MySQL.query.await(('ALTER TABLE `%s` DROP INDEX `idx_settings`'):format(TABLE_NAME))
+    end
+    if not hasIndex('idx_owner') then
+        MySQL.query.await(('ALTER TABLE `%s` ADD INDEX `idx_owner` (`owner`)'):format(TABLE_NAME))
+    end
 end
 
 local function ensureNotificationTable()
@@ -854,37 +902,6 @@ local function saveNotificationByIdentifier(identifier, payload)
     return true
 end
 
-local function parseCreateAccountPayload(payload)
-    if type(payload) ~= 'table' then
-        return nil, 'Invalid request payload'
-    end
-
-    local name = toOptionalString(payload.name, 60)
-    local avatar = toOptionalString(payload.avatar, 500) or './img/app_details/default.png'
-    local email = toOptionalString(payload.email, 50)
-    local password = toOptionalString(payload.password, 50)
-
-    if not name then
-        return nil, 'Name is required'
-    end
-
-    if not email then
-        return nil, 'Email is required'
-    end
-
-    if not password then
-        return nil, 'Password is required'
-    end
-
-    return {
-        name = name,
-        avatar = avatar,
-        email = email,
-        password = password,
-        securityAnswer = toOptionalString(name:upper(), 50)
-    }
-end
-
 local function parseLoginPayload(payload)
     if type(payload) ~= 'table' then
         return nil, 'Invalid request payload'
@@ -906,11 +923,49 @@ local function parseLoginPayload(payload)
         password = password
     }
 end
+
+local function parseCreateAccountPayload(payload)
+    if type(payload) ~= 'table' then
+        return nil, 'Invalid request payload'
+    end
+
+    local name = toOptionalString(payload.name, 60)
+    if not name then
+        return nil, 'Name is required'
+    end
+
+    local login, loginError = parseLoginPayload(payload)
+    if not login then
+        return nil, loginError
+    end
+
+    return {
+        name = name,
+        avatar = toOptionalString(payload.avatar, 500) or './img/app_details/default.png',
+        email = login.email,
+        password = login.password,
+        securityAnswer = toOptionalString(name:upper(), 50)
+    }
+end
 CreateThread(function()
     NOTIFICATION_TABLE_NAME = sanitizeTableName(Config.NotificationTableName, DEFAULT_NOTIFICATION_TABLE_NAME)
     ensureTable()
     ensureNotificationTable()
 end)
+
+-- Quick Controls live in the phone settings; a state bag lets the other server files check them cheaply.
+local function publishQuickControls(source, config)
+    Player(source).state:set('phoneQuick', config.quickControls, true)
+end
+
+--- A Quick Control of a player (airplaneMode, sdrop, silentMode, streamerMode, hideNumber).
+function PhoneQuick(source, key)
+    local quick = Player(source).state.phoneQuick
+    if type(quick) ~= 'table' or quick[key] == nil then
+        return BASE_DEFAULT_CONFIG.quickControls[key] == true
+    end
+    return quick[key] == true
+end
 
 lib.callback.register('sy_smartphone:getPhoneUiConfig', function(source)
     local config = getOrCreatePhoneData(source)
@@ -918,6 +973,7 @@ lib.callback.register('sy_smartphone:getPhoneUiConfig', function(source)
         return normalizeConfig(nil, BASE_DEFAULT_CONFIG)
     end
 
+    publishQuickControls(source, config)
     return config
 end)
 
@@ -930,10 +986,11 @@ lib.callback.register('sy_smartphone:updatePhoneUiConfig', function(source, patc
     local merged = mergePatch(current, patch)
     merged.setupFinished = current.setupFinished
 
-    local ok = saveConfigForSource(source, row, owner, merged, {
+    local ok, saved = saveConfigForSource(source, row, owner, merged, {
         setupFinished = current.setupFinished,
         email = merged.phoneAccount and merged.phoneAccount.mail or current.phoneAccount.mail
     })
+    if ok and saved then publishQuickControls(source, saved) end
 
     return ok == true
 end)
@@ -1030,13 +1087,18 @@ lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
 
     local requestedDarkMode = nil
     local requestedHomePassword = nil
+    local requestedLanguage = nil
     if type(payload) == 'table' then
         requestedDarkMode = payload.darkMode
         requestedHomePassword = payload.homePassword
+        requestedLanguage = payload.phoneLang
     end
 
-    current.darkMode = normalizeDarkMode(requestedDarkMode, current.darkMode)
+    current.darkMode = toBoolean(requestedDarkMode, current.darkMode)
     current.homePassword = normalizeHomePassword(requestedHomePassword, current.homePassword)
+    if Locale.Read(requestedLanguage) then
+        current.phoneLang = requestedLanguage
+    end
     current.phoneAccount.mail = storedEmail
     current.setupFinished = true
 
@@ -1076,13 +1138,109 @@ if not _G.SYSmartPhoneSelfDataCallbackRegistered then
     end)
 end
 
+--- The online player whose phone number matches (digits compared), or nil.
+function GetSourceByPhoneNumber(phoneNumber)
+    local targetKey = ToPhoneKey(phoneNumber)
+    if not targetKey then return nil end
+
+    for _, playerId in ipairs(GetPlayers()) do
+        local src = tonumber(playerId)
+        local phone = src and getPhoneBySource(src)
+        if phone and ToPhoneKey(phone) == targetKey then
+            return src
+        end
+    end
+
+    return nil
+end
+
+--- True when `source` may SDrop to `target`: SDrop on, both spawned, same routing bucket, within range.
+function CanShareWith(source, target)
+    if type(target) ~= 'number' or target < 1 or target % 1 ~= 0 or target == source then return false end
+    if not PhoneQuick(target, 'sdrop') then return false end
+
+    local senderPed = GetPlayerPed(source)
+    local targetPed = GetPlayerPed(target)
+    if senderPed == 0 or targetPed == 0 then return false end
+    if GetPlayerRoutingBucket(source) ~= GetPlayerRoutingBucket(target) then return false end
+    return #(GetEntityCoords(senderPed) - GetEntityCoords(targetPed)) <= SHARE_NEARBY_RANGE
+end
+
+-- SDrop offers waiting for the receiver to accept or decline, by receiver.
+local SDROP_OFFER_SECONDS = 30
+local SDROP_MAX_ITEMS = 10
+local sdropOffers = {}
+
+--- Asks `target` to accept what `source` shares by SDrop. `onAccept` runs only if they accept.
+--- Photos sent by the same player in a row join one offer, as codem's "3 items".
+---@param kind 'photo'|'contact'|'note'
+---@param item table what the receiver's island shows (a photo: { url, type })
+function OfferSDrop(source, target, kind, item, onAccept)
+    local offer = sdropOffers[target]
+    if not offer or offer.from ~= source or offer.kind ~= kind or kind ~= 'photo'
+        or os.time() - offer.at > SDROP_OFFER_SECONDS then
+        offer = { from = source, kind = kind, items = {}, accepts = {} }
+        sdropOffers[target] = offer
+    end
+    if #offer.items >= SDROP_MAX_ITEMS then return false end
+
+    offer.at = os.time()
+    offer.items[#offer.items + 1] = item
+    offer.accepts[#offer.accepts + 1] = onAccept
+
+    TriggerClientEvent('SY_SmartPhone:client:SDropOffer', target, {
+        kind = kind,
+        phone = getPhoneBySource(source),
+        items = offer.items,
+    })
+    return true
+end
+
+lib.callback.register('SY_SmartPhone:server:RespondSDrop', function(source, accept)
+    local offer = sdropOffers[source]
+    sdropOffers[source] = nil
+    if accept ~= true or not offer or os.time() - offer.at > SDROP_OFFER_SECONDS then return false end
+
+    for _, onAccept in ipairs(offer.accepts) do
+        onAccept()
+    end
+    return true
+end)
+
 SySmartPhone = SySmartPhone or {}
 SySmartPhone.GetPlayerIdentifier = getPlayerIdentifier
 SySmartPhone.GetPlayerName = getPlayerName
 SySmartPhone.GetPhoneBySource = getPhoneBySource
-SySmartPhone.ToCleanString = function(v)
-    if v == nil then return nil end
-    local t = tostring(v):gsub('^%s+', ''):gsub('%s+$', '')
-    return t ~= '' and t or nil
-end
+SySmartPhone.ToCleanString = ToCleanString
 SySmartPhone.ToOptionalString = toOptionalString
+
+-- Per-player throttle shared by every callback that needs one.
+local lastAction = {}
+
+--- True when `source` did `action` less than `ms` ago; otherwise records now and returns false.
+function TooSoon(source, action, ms)
+    local now = GetGameTimer()
+    local byPlayer = lastAction[source] or {}
+    lastAction[source] = byPlayer
+    if byPlayer[action] and now - byPlayer[action] < ms then return true end
+    byPlayer[action] = now
+    return false
+end
+
+AddEventHandler('playerDropped', function()
+    lastAction[source] = nil
+    sdropOffers[source] = nil
+end)
+
+--- Adds each missing column (name -> SQL definition) to a table made by an older release.
+function EnsureColumns(tableName, columns)
+    for name, definition in pairs(columns) do
+        local exists = MySQL.scalar.await([[
+            SELECT COUNT(1) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+        ]], { tableName, name })
+        if (tonumber(exists) or 0) == 0 then
+            MySQL.query.await(('ALTER TABLE `%s` ADD COLUMN `%s` %s'):format(tableName, name, definition))
+        end
+    end
+end

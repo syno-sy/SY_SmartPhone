@@ -1,36 +1,19 @@
-local NotificationTitle = "SY_SmartPhone"
+Locale.Load()
 
-if Locale and type(Locale.Load) == 'function' then
-    Locale.Load()
-end
+RegisterNUICallback('loadLocale', function(data, cb)
+    local language = type(data) == 'table' and data.language or nil
+    if type(language) ~= 'string' then
+        language = nil
+    end
 
-if not GetResourceState('ox_lib'):find('start') then
-    print('ox_lib should be started before this resource')
-    print(lib.context)
-    if not lib or not cache then return end
-end
-
--- Load locale
-RegisterNUICallback('loadLocale', function(_, cb)
-    local locale = Config.language or 'en'
-    local JSON = LoadResourceFile(cache.resource, ('locales/%s.json'):format(locale))
-    if not JSON then
-        JSON = LoadResourceFile(cache.resource, 'locales/en.json')
-        if lib and lib.notify then
-            lib.notify({
-                type = 'error',
-                title = NotificationTitle,
-                description = (Locale and type(Locale.t) == 'function') and
-                    Locale.t('locale.notFound', { locale = locale }) or ("'" .. locale .. "' locale not found"),
-                duration = 10000
-            })
+    local languages = { 'en' }
+    local seen = { en = true }
+    for _, code in ipairs({ 'nl', 'pl', 'tr', Config.language or 'en', language or 'en' }) do
+        if not seen[code] and Locale.Read(code) then
+            languages[#languages + 1] = code
+            seen[code] = true
         end
     end
-    if JSON then
-        SendNUIMessage({
-            action = 'setLocale',
-            data = json.decode(JSON)
-        })
-    end
-    cb(1)
+
+    cb({ translations = Locale.Load(language), languages = languages })
 end)

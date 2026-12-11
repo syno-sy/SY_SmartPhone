@@ -1,20 +1,7 @@
-import {
-  getPhoneUiConfigSnapshot,
-  hydratePhoneUiConfigFromLua,
-  updatePhoneUiConfig,
-  usePhoneUiConfigStore,
-} from './phoneUiConfig';
-
-export async function hydrateWallpaperFromLua() {
-  await hydratePhoneUiConfigFromLua();
-}
+import { updatePhoneUiConfig, usePhoneUiConfigStore } from './phoneUiConfig';
 
 export async function setWallpaper(src: string) {
   updatePhoneUiConfig({ wallpaperSrc: src });
-}
-
-export function getWallpaperSrc() {
-  return getPhoneUiConfigSnapshot().wallpaperSrc;
 }
 
 export function useWallpaperStore() {

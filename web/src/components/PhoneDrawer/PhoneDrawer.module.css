@@ -1,0 +1,153 @@
+/*
+ * Codem nearby-players sheet (.np-*), u = 1/956 of the device height.
+ * The sheet is inset by --phone-screen-bleed (Drawer `offset`), so its box is the
+ * frame's visible hole. Codem measures its paddings from the layer under the bezel,
+ * so the bleed is subtracted to keep the same on-screen spacing.
+ */
+.root {
+  /* The screen layer runs 2u under the bezel; keep the sheet inside the visible hole. */
+  --pd-bleed: var(--phone-screen-bleed, calc(2 * var(--u)));
+  --pd-screen-radius: var(--phone-screen-radius, calc(48 * var(--u)));
+  --pd-inline: calc(20 * var(--u) - var(--pd-bleed));
+  --pd-line: rgba(0, 0, 0, 0.07);
+  --pd-soft: rgba(0, 0, 0, 0.05);
+  --pd-soft-hover: rgba(0, 0, 0, 0.1);
+  --pd-muted: rgba(0, 0, 0, 0.45);
+  --pd-indicator: rgba(0, 0, 0, 0.85);
+  --pd-bg: #fff;
+
+  @mixin dark {
+    --pd-line: rgba(255, 255, 255, 0.08);
+    --pd-soft: rgba(255, 255, 255, 0.08);
+    --pd-soft-hover: rgba(255, 255, 255, 0.15);
+    --pd-muted: rgba(255, 255, 255, 0.5);
+    --pd-indicator: rgba(255, 255, 255, 0.85);
+    --pd-bg: #1c1c1e;
+  }
+}
+
+.overlay,
+.inner {
+  position: absolute;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(34 * var(--u)) calc(34 * var(--u))
+    calc(var(--pd-screen-radius) - var(--pd-bleed)) calc(var(--pd-screen-radius) - var(--pd-bleed));
+  box-shadow: none;
+  background-color: var(--pd-bg);
+}
+
+/* Home indicator, kept at the same place as the system one. */
+.content::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--phone-home-bar-bottom) - var(--pd-bleed));
+  left: 50%;
+  width: var(--phone-home-bar-width);
+  height: var(--phone-home-bar-height);
+  border-radius: 999px;
+  background-color: var(--pd-indicator);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.header {
+  position: relative;
+  min-height: 0;
+  gap: calc(14 * var(--u));
+  /* 8u grabber offset + 5u grabber + 14u header padding */
+  padding: calc(27 * var(--u)) var(--pd-inline) calc(18 * var(--u));
+  border-bottom: 1px solid var(--pd-line);
+  background-color: inherit;
+}
+
+/* Grabber */
+.header::before {
+  content: '';
+  position: absolute;
+  top: calc(8 * var(--u));
+  left: 50%;
+  width: calc(36 * var(--u));
+  height: calc(5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background-color: var(--pd-soft);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.title {
+  min-width: 0;
+  font-size: calc(18 * var(--u));
+  font-weight: 500;
+}
+
+.close {
+  flex: 0 0 auto;
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  background-color: var(--pd-soft);
+  color: var(--pd-muted);
+}
+
+.close:hover {
+  background-color: var(--pd-soft-hover);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: calc(16 * var(--u)) var(--pd-inline) calc(40 * var(--u) - var(--pd-bleed));
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  min-width: 0;
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  border-radius: calc(14 * var(--u));
+  background: var(--phone-drawer-badge-bg, linear-gradient(#419afe, #0179ff));
+  color: #fff;
+  font-size: calc(24 * var(--u));
+}
+
+.headingText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.headingTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(18 * var(--u));
+  font-weight: 500;
+}
+
+.description {
+  margin-top: calc(1 * var(--u));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(13 * var(--u));
+  font-weight: 400;
+  color: var(--pd-muted);
+}

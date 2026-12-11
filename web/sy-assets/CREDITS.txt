@@ -1,0 +1,4 @@
+SY_Smartphone assets
+App glyphs: Solar Icon Set by 480 Design (Bold Duotone), licensed CC BY 4.0 - https://www.figma.com/community/file/1166831539721848736
+Tiles and wallpapers: original SY_Smartphone designs.
+Icons 400x400 (prism / onyx / frost), wallpapers 426x927.

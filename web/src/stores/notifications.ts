@@ -9,6 +9,8 @@ export type PhoneNotificationEntry = {
   iconUrl?: string;
   appId: string | null;
   createdAt: number;
+  /** Phone clock when it arrived (game or local time); older entries have none. */
+  time?: string;
 };
 
 let notifications: PhoneNotificationEntry[] = [];

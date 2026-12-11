@@ -1,0 +1,200 @@
+-- Phone battery (Config.Battery). The server owns the level: it drains it,
+-- charges it in vehicles and from power banks, and saves it per character.
+
+local TICK_SECONDS = 5
+local SAVE_EVERY_SECONDS = 60
+
+local batteries = {} -- [source] = state
+
+local function cfg()
+    return Config.Battery or {}
+end
+
+local function enabled()
+    return cfg().enable == true
+end
+
+local function clampLevel(value)
+    return math.max(0, math.min(100, math.floor(tonumber(value) or 0)))
+end
+
+local function storageKey(source)
+    local identifier = SySmartPhone and SySmartPhone.GetPlayerIdentifier(source)
+    return identifier and ('battery:%s'):format(identifier) or nil
+end
+
+local function save(state)
+    if state.key and state.dirty then
+        -- Stored +1 so a missing key (0) can be told apart from an empty battery.
+        SetResourceKvpInt(state.key, state.level + 1)
+        state.dirty = false
+    end
+end
+
+local function push(source, state)
+    TriggerClientEvent('SY_SmartPhone:client:battery', source, state.level, state.charging)
+end
+
+local function load(source)
+    local state = batteries[source]
+    if state then return state end
+
+    local key = storageKey(source)
+    local stored = key and GetResourceKvpInt(key) or 0
+    state = {
+        key = key,
+        level = stored > 0 and clampLevel(stored - 1) or clampLevel(cfg().defaultBattery or 100),
+        charging = false,
+        drainAcc = 0,
+        vehicleAcc = 0,
+        bankAcc = 0,
+        bankLeft = 0,
+        dirty = false,
+    }
+    batteries[source] = state
+    return state
+end
+
+local function setLevel(state, level)
+    level = clampLevel(level)
+    if level == state.level then return false end
+    state.level = level
+    state.dirty = true
+    return true
+end
+
+local function inVehicle(source)
+    local ped = GetPlayerPed(source)
+    return ped and ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0
+end
+
+local function tick(source, state)
+    local c = cfg()
+    local changed = false
+    local wasCharging = state.charging
+
+    if state.bankLeft > 0 and state.level < 100 then
+        state.charging = true
+        state.bankAcc = state.bankAcc + TICK_SECONDS
+        local interval = math.max(1, tonumber(c.powerBankChargeInterval) or 10)
+        while state.bankAcc >= interval and state.bankLeft > 0 do
+            state.bankAcc = state.bankAcc - interval
+            local add = math.min(math.max(1, tonumber(c.powerBankChargeRate) or 10), state.bankLeft, 100 - state.level)
+            state.bankLeft = state.bankLeft - add
+            changed = setLevel(state, state.level + add) or changed
+            if state.level >= 100 then state.bankLeft = 0 end
+        end
+    elseif c.vehicleCharging ~= false and state.level < 100 and inVehicle(source) then
+        state.bankLeft = 0
+        state.charging = true
+        state.vehicleAcc = state.vehicleAcc + TICK_SECONDS
+        local interval = math.max(1, tonumber(c.vehicleChargeInterval) or 30)
+        if state.vehicleAcc >= interval then
+            state.vehicleAcc = state.vehicleAcc - interval
+            changed = setLevel(state, state.level + math.max(1, tonumber(c.vehicleChargeRate) or 2)) or changed
+        end
+    else
+        state.bankLeft = 0
+        state.charging = false
+        state.vehicleAcc = 0
+        state.drainAcc = state.drainAcc + TICK_SECONDS
+        local interval = math.max(1, tonumber(c.drainInterval) or 10) * 60
+        if state.drainAcc >= interval then
+            state.drainAcc = state.drainAcc - interval
+            changed = setLevel(state, state.level - math.max(0, tonumber(c.drainRate) or 1)) or changed
+        end
+    end
+
+    if changed or wasCharging ~= state.charging then
+        push(source, state)
+    end
+end
+
+CreateThread(function()
+    if not enabled() then return end
+    local sinceSave = 0
+    while true do
+        Wait(TICK_SECONDS * 1000)
+        sinceSave = sinceSave + TICK_SECONDS
+        for source, state in pairs(batteries) do
+            if GetPlayerPing(source) > 0 then
+                tick(source, state)
+            end
+        end
+        if sinceSave >= SAVE_EVERY_SECONDS then
+            sinceSave = 0
+            for _, state in pairs(batteries) do save(state) end
+        end
+    end
+end)
+
+--- true when the battery system is on and this player's phone is at 0%.
+function PhoneBatteryIsDead(source)
+    if not enabled() then return false end
+    local state = batteries[tonumber(source)]
+    return state ~= nil and state.level <= 0
+end
+
+lib.callback.register('SY_SmartPhone:server:battery:get', function(source)
+    if not enabled() then
+        return { enabled = false, level = 100, charging = false }
+    end
+    local state = load(source)
+    return { enabled = true, level = state.level, charging = state.charging }
+end)
+
+local function usePowerBank(source)
+    if not enabled() then return false end
+    local c = cfg()
+    local state = load(source)
+    if state.level >= 100 then
+        TriggerClientEvent('ox_lib:notify', source, { type = 'inform', description = Locale.t('battery.full') })
+        return false
+    end
+    if state.bankLeft > 0 then
+        TriggerClientEvent('ox_lib:notify', source, { type = 'inform', description = Locale.t('battery.alreadyCharging') })
+        return false
+    end
+    if Framework and Framework.RemoveItem and not Framework.RemoveItem(source, c.powerBankItemName, 1) then
+        return false
+    end
+    state.bankLeft = clampLevel(c.powerBankCharge or 100)
+    state.bankAcc = 0
+    state.charging = true
+    push(source, state)
+    TriggerClientEvent('ox_lib:notify', source, { type = 'success', description = Locale.t('battery.powerBankUsed') })
+    return true
+end
+
+CreateThread(function()
+    local itemName = cfg().powerBankItemName
+    if not enabled() or type(itemName) ~= 'string' or itemName == '' then return end
+    if Framework and Framework.RegisterUsableItem then
+        Framework.RegisterUsableItem(itemName, usePowerBank)
+    end
+end)
+
+-- For other resources: exports.SY_SmartPhone:GetBattery(source), SetBattery(source, level)
+exports('GetBattery', function(source)
+    if not enabled() then return 100 end
+    return load(tonumber(source)).level
+end)
+
+exports('SetBattery', function(source, level)
+    if not enabled() then return false end
+    local target = tonumber(source)
+    local state = load(target)
+    if setLevel(state, level) then push(target, state) end
+    return true
+end)
+
+AddEventHandler('playerDropped', function()
+    local state = batteries[source]
+    if state then save(state) end
+    batteries[source] = nil
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for _, state in pairs(batteries) do save(state) end
+end)

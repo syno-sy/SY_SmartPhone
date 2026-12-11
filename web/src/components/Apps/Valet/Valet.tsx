@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Box, useMantineColorScheme } from '@mantine/core';
+import { useMantineColorScheme, type MantineStyleProp } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { setStatusBarOverride } from '../../../stores/statusBar';
 import { debugData } from '../../../utils/debugData';
 import { fetchNui } from '../../../utils/fetchNui';
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+import { useAppStatusBar } from '../appActive';
 import ValetHome from './ValetHome';
 import VehicleDetail from './Vehicle';
+
+/** Lists end above the home indicator while scrolling under it (full-height content). */
+const SCROLL_END_SAFE = { '--phone-scroll-end': 'var(--phone-safe-bottom)' } as MantineStyleProp;
 
 interface Vehicle {
   id: number;
@@ -84,10 +88,7 @@ function Valet() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [playerName, setPlayerName] = useState<string>(t('valet.bankAccountFallback'));
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar(colorScheme === 'dark' ? 'light' : 'dark');
 
   useNuiEvent<Vehicle[]>('setVehicles', (data) => setVehicles(data ?? []));
   useNuiEvent('closeUI', () => setSelectedVehicle(null));
@@ -102,16 +103,12 @@ function Valet() {
   }, [t]);
 
   return (
-    <Box
-      style={{
-        height: '100%',
-        width: '100%',
-        background: '#0f0f0f',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        paddingTop: 35,
-      }}
+    <PhoneAppPage
+      background="#0f0f0f"
+      scrollable={false}
+      inlinePadding={0}
+      bottomInset={0}
+      style={SCROLL_END_SAFE}
     >
       {selectedVehicle ? (
         <VehicleDetail
@@ -122,7 +119,7 @@ function Valet() {
       ) : (
         <ValetHome vehicles={vehicles} onSelectVehicle={setSelectedVehicle} />
       )}
-    </Box>
+    </PhoneAppPage>
   );
 }
 

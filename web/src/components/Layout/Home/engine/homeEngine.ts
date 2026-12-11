@@ -19,7 +19,7 @@ export function defaultState(): HomeLayoutState {
   return {
     version: 1,
     cols: 4,
-    rows: 5,
+    rows: 6,
     dockCols: 4,
     pages: 2,
     hiddenAppIds: [],
@@ -36,19 +36,16 @@ export function normalizeWithRegistry(
   next.hiddenAppIds = Array.from(hidden);
   next.placements = next.placements.filter((p) => regIds.has(p.id) && !hidden.has(p.id));
   if (next.pages < 1) next.pages = 1;
+  // Layouts saved with the old 5-row grid grow to fill the page; placements stay put.
+  next.rows = Math.max(next.rows, defaultState().rows);
   const existing = new Set(next.placements.map((p) => p.id));
   const missing = registry.filter((r) => !existing.has(r.id) && !hidden.has(r.id));
   for (const item of missing) {
     const kind = item.kind ?? 'app';
     const size = item.defaultSize ?? { w: 1, h: 1 };
-    next.placements.push(
-      placeAuto(next, {
-        id: item.id,
-        kind,
-        w: size.w,
-        h: size.h,
-      })
-    );
+    const placement = placeAuto(next, { id: item.id, kind, w: size.w, h: size.h });
+    next.placements.push(placement);
+    next.pages = Math.max(next.pages, (placement.pageIndex ?? 0) + 1);
   }
   // Preserve persisted coordinates exactly; do not compact/reorder on load.
   return next;
@@ -95,9 +92,18 @@ function fits(
   }
   return true;
 }
-function firstFitSlot(occ: Set<OccupyCell>, cols: number, rows: number, w: number, h: number) {
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
+function firstFitSlot(
+  occ: Set<OccupyCell>,
+  cols: number,
+  rows: number,
+  w: number,
+  h: number,
+  area?: Pick<Placement, 'x' | 'y' | 'w' | 'h'>
+) {
+  const maxX = (area ? area.x + area.w : cols) - w;
+  const maxY = (area ? area.y + area.h : rows) - h;
+  for (let y = area?.y ?? 0; y <= maxY; y++) {
+    for (let x = area?.x ?? 0; x <= maxX; x++) {
       if (fits(occ, cols, rows, x, y, w, h)) return { x, y };
     }
   }
@@ -255,68 +261,11 @@ function sortReading(a: Placement, b: Placement) {
 function containerKeyFromPlacement(p: Placement): ContainerKey {
   return p.container === 'dock' ? { type: 'dock' } : { type: 'page', pageIndex: p.pageIndex ?? 0 };
 }
-function sameContainerKey(a: ContainerKey, b: ContainerKey) {
-  if (a.type !== b.type) return false;
-  if (a.type === 'dock') return true;
-  if ('pageIndex' in a && 'pageIndex' in b) return a.pageIndex === b.pageIndex;
-  return false;
-}
 function clampIntoContainer(state: HomeLayoutState, c: ContainerKey, p: Placement) {
   const { cols, rows } = containerCapacity(state, c);
   const x = Math.max(0, Math.min(p.x, cols - p.w));
   const y = Math.max(0, Math.min(p.y, rows - p.h));
   return { ...p, x, y };
-}
-function pushForwardFrom(
-  state: HomeLayoutState,
-  c: ContainerKey,
-  anchor: Placement
-): HomeLayoutState {
-  let next = cloneState(state);
-  const { cols, rows } = containerCapacity(next, c);
-  const inContainer = getContainerPlacements(next, c).slice().sort(sortReading);
-  const occ = buildOccupancy([anchor]);
-  const ids = new Set(inContainer.map((p) => p.id));
-  next.placements = next.placements.filter((p) => !ids.has(p.id));
-  next.placements.push(anchor);
-  for (const item of inContainer) {
-    if (item.id === anchor.id) continue;
-    const slot = firstFitSlot(occ, cols, rows, item.w, item.h);
-    if (!slot) {
-      if (c.type === 'page') {
-        const spillTo = c.pageIndex + 1;
-        next = ensurePageCount(next, spillTo);
-        next.placements.push({
-          ...item,
-          container: 'page',
-          pageIndex: spillTo,
-          x: 0,
-          y: 0,
-        });
-        continue;
-      }
-      const pagePlacement = placeAuto(next, {
-        id: item.id,
-        kind: item.kind,
-        w: item.w,
-        h: item.h,
-      });
-      next = ensurePageCount(next, pagePlacement.pageIndex ?? 0);
-      next.placements.push(pagePlacement);
-      continue;
-    }
-    for (let dy = 0; dy < item.h; dy++) {
-      for (let dx = 0; dx < item.w; dx++) occ.add(`${slot.x + dx},${slot.y + dy}`);
-    }
-    next.placements.push({
-      ...item,
-      container: c.type === 'dock' ? 'dock' : 'page',
-      pageIndex: c.type === 'page' ? c.pageIndex : undefined,
-      x: slot.x,
-      y: slot.y,
-    });
-  }
-  return next;
 }
 export function moveToSlotSwapToward(
   state: HomeLayoutState,
@@ -326,26 +275,67 @@ export function moveToSlotSwapToward(
   y: number
 ): HomeLayoutState {
   const current = findPlacement(state, id);
-  if (!current) return state;
-  const prevC = containerKeyFromPlacement(current);
-  let next = removePlacement(state, id);
-  next = target.type === 'page' ? ensurePageCount(next, target.pageIndex) : next;
-  const moved: Placement = clampIntoContainer(next, target, {
+  if (!current || (target.type === 'dock' && current.kind === 'widget')) return state;
+  const source = containerKeyFromPlacement(current);
+  const moved = clampIntoContainer(state, target, {
     ...current,
-    container: target.type === 'dock' ? 'dock' : 'page',
+    container: target.type,
     pageIndex: target.type === 'page' ? target.pageIndex : undefined,
     x,
     y,
   });
-  next = addPlacement(next, moved);
-  const items = getContainerPlacements(next, target).filter((p) => p.id !== moved.id);
-  const hasOverlap = items.some((p) => overlaps(p, moved));
-  if (hasOverlap) {
-    next = removePlacement(next, moved.id);
-    next = pushForwardFrom(next, target, moved);
+  if (sameContainer(current, target) && current.x === moved.x && current.y === moved.y) {
+    return state;
   }
-  if (!sameContainerKey(prevC, target)) {
-    next = repackContainer(next, prevC);
+
+  const displaced = getContainerPlacements(state, target)
+    .filter((item) => item.id !== id && overlaps(item, moved))
+    .sort(sortReading);
+  if (current.kind === 'app' && displaced.some((item) => item.kind === 'widget')) return state;
+
+  const replacedIds = new Set([id, ...displaced.map((item) => item.id)]);
+  const next = {
+    ...state,
+    pages: target.type === 'page' ? Math.max(state.pages, target.pageIndex + 1) : state.pages,
+    placements: [...state.placements.filter((item) => !replacedIds.has(item.id)), moved],
+  };
+  const sourceSize = containerCapacity(next, source);
+  const targetSize = containerCapacity(next, target);
+
+  for (const item of displaced) {
+    const vacatedSlot = firstFitSlot(
+      buildOccupancy(getContainerPlacements(next, source)),
+      sourceSize.cols,
+      sourceSize.rows,
+      item.w,
+      item.h,
+      current
+    );
+    if (vacatedSlot) {
+      next.placements.push({
+        ...item,
+        ...vacatedSlot,
+        container: current.container,
+        pageIndex: current.pageIndex,
+      });
+      continue;
+    }
+
+    const targetSlot = firstFitSlot(
+      buildOccupancy(getContainerPlacements(next, target)),
+      targetSize.cols,
+      targetSize.rows,
+      item.w,
+      item.h
+    );
+    if (targetSlot) {
+      next.placements.push({ ...item, ...targetSlot });
+      continue;
+    }
+
+    const placement = placeAuto(next, item);
+    next.pages = Math.max(next.pages, (placement.pageIndex ?? 0) + 1);
+    next.placements.push(placement);
   }
   return next;
 }

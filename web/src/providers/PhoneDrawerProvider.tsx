@@ -1,52 +1,37 @@
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
-import { Icon } from '@iconify/react';
-import { ActionIcon, Text } from '@mantine/core';
-import { useLocales } from '../providers/LocaleProvider';
+  PHONE_DRAWER_LAYER,
+  PhoneDrawer,
+  type PhoneDrawerProps,
+} from '../components/PhoneDrawer/PhoneDrawer';
+import { useLocales } from './LocaleProvider';
+import { usePhoneModal } from './PhoneModalProvider';
 import classes from './PhoneDrawerProvider.module.css';
 
-type DrawerState = {
-  title: ReactNode;
-  content: ReactNode;
-  height: string;
-  closeOnOverlayClick: boolean;
-  withCloseButton: boolean;
-};
+type DrawerState = Omit<PhoneDrawerOptions, 'children'> & { content: ReactNode };
 
-export type PhoneDrawerOptions = {
-  title?: ReactNode;
+/** Options for the imperative API; the sheet itself is the reusable <PhoneDrawer>. */
+export type PhoneDrawerOptions = Pick<
+  PhoneDrawerProps,
+  | 'title'
+  | 'description'
+  | 'icon'
+  | 'badgeGradient'
+  | 'height'
+  | 'withCloseButton'
+  | 'classNames'
+  | 'styles'
+> & {
   children: ReactNode;
-  height?: number | string;
   closeOnOverlayClick?: boolean;
-  withCloseButton?: boolean;
 };
 
 type PhoneDrawerContextValue = {
   openDrawer: (options: PhoneDrawerOptions) => void;
   closeDrawer: () => void;
-  isDrawerOpen: boolean;
 };
 
 const PhoneDrawerContext = createContext<PhoneDrawerContextValue | null>(null);
-
-const DEFAULT_HEIGHT = '62%';
-
-function normalizeHeight(value: number | string | undefined) {
-  if (typeof value === 'number') {
-    return `${value}px`;
-  }
-  if (typeof value === 'string' && value.trim().length > 0) {
-    return value;
-  }
-  return DEFAULT_HEIGHT;
-}
 
 export function PhoneDrawerProvider({
   children,
@@ -56,86 +41,74 @@ export function PhoneDrawerProvider({
   className?: string;
 }) {
   const { t } = useLocales();
+  const { isModalOpen } = usePhoneModal();
   const [drawerState, setDrawerState] = useState<DrawerState | null>(null);
   const [isExiting, setIsExiting] = useState(false);
 
-  const closeDrawer = useCallback(() => {
-    if (!drawerState) return;
-    setIsExiting(true);
-  }, [drawerState]);
+  const closeDrawer = useCallback(() => setIsExiting(true), []);
 
   const unmountDrawer = useCallback(() => {
     setDrawerState(null);
     setIsExiting(false);
   }, []);
 
-  const openDrawer = useCallback((options: PhoneDrawerOptions) => {
-    setIsExiting(false);
-    setDrawerState({
-      title: options.title ?? t('modal.drawer'),
-      content: options.children,
-      height: normalizeHeight(options.height),
-      closeOnOverlayClick: options.closeOnOverlayClick ?? true,
-      withCloseButton: options.withCloseButton ?? true,
-    });
-  }, [t]);
-
-  useEffect(() => {
-    if (!drawerState) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      closeDrawer();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerState, closeDrawer]);
+  const openDrawer = useCallback(
+    (options: PhoneDrawerOptions) => {
+      setIsExiting(false);
+      const { children: content, ...rest } = options;
+      setDrawerState({ ...rest, title: rest.title ?? t('modal.drawer'), content });
+    },
+    [t]
+  );
 
   const contextValue = useMemo(
     () => ({
       openDrawer,
       closeDrawer,
-      isDrawerOpen: drawerState !== null,
     }),
-    [openDrawer, closeDrawer, drawerState]
+    [openDrawer, closeDrawer]
   );
 
   const rootClassName = `${classes.scope} ${className ?? ''}`.trim();
 
   return (
     <PhoneDrawerContext.Provider value={contextValue}>
-      <div className={rootClassName}>
+      <div
+        className={rootClassName}
+        {...{ [PHONE_DRAWER_LAYER]: '' }}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Escape' &&
+            !event.defaultPrevented &&
+            !event.nativeEvent.isComposing &&
+            drawerState &&
+            !isExiting &&
+            !isModalOpen
+          ) {
+            event.preventDefault();
+            closeDrawer();
+          }
+        }}
+      >
         {children}
-        {drawerState ? (
-          <div
-            className={classes.overlay}
-            onClick={() => {
-              if (!drawerState.closeOnOverlayClick) return;
-              closeDrawer();
-            }}
-          >
-            <div
-              className={`${classes.panel} ${isExiting ? classes.panelExiting : ''}`}
-              style={{ height: drawerState.height }}
-              onClick={(event) => event.stopPropagation()}
-              onAnimationEnd={() => isExiting && unmountDrawer()}
-              role="dialog"
-              aria-modal="true"
-            >
-              <div className={classes.header}>
-                <Text fw={600}>{drawerState.title}</Text>
-                {drawerState.withCloseButton ? (
-                  <ActionIcon variant="light" onClick={closeDrawer} aria-label={t('modal.closeDrawer')}>
-                    <Icon icon="lucide:x" width={16} height={16} />
-                  </ActionIcon>
-                ) : null}
-              </div>
-              <div className={classes.body}>{drawerState.content}</div>
-            </div>
-          </div>
-        ) : null}
+        <PhoneDrawer
+          opened={drawerState !== null && !isExiting}
+          onClose={closeDrawer}
+          onExitTransitionEnd={unmountDrawer}
+          title={drawerState?.title}
+          description={drawerState?.description}
+          icon={drawerState?.icon}
+          badgeGradient={drawerState?.badgeGradient}
+          height={drawerState?.height}
+          classNames={drawerState?.classNames}
+          styles={drawerState?.styles}
+          closeOnEscape={false}
+          trapFocus={!isModalOpen}
+          closeOnClickOutside={drawerState?.closeOnOverlayClick ?? true}
+          withCloseButton={drawerState?.withCloseButton ?? true}
+        >
+          {drawerState?.content}
+        </PhoneDrawer>
       </div>
     </PhoneDrawerContext.Provider>
   );

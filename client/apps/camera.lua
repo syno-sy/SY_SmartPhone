@@ -1,82 +1,152 @@
-local frontCam = false
+-- Phone camera: a scripted camera fills the game view while the phone stays open, and the web UI
+-- draws a crop of the game view on the phone screen (Camera app preview, video call self view).
+-- The phone keeps NUI focus with game input (client.lua), so the player walks with W/S and turns
+-- with A/D; the web UI sends flip, freeze and zoom.
 
-local HUD_COMPONENTS = { 7, 8, 9, 6, 19 }
+local camera
+local eyeHeight = 0.62
 
-local function hideCameraHud()
-    for i = 1, #HUD_COMPONENTS do
-        HideHudComponentThisFrame(HUD_COMPONENTS[i])
-    end
-    HideHudAndRadarThisFrame()
+-- Field of view per zoom step the web UI sends (0.5, 1, 2, 5).
+local function fovFor(zoom)
+    zoom = tonumber(zoom) or 1
+    if zoom <= 0.5 then return 90.0 end
+    return math.max(8.0, 60.0 / zoom)
 end
 
-local function closeMobileCamera(result, cb)
-    DestroyMobilePhone()
-    CellCamActivate(false, false)
-    cb(result)
+local function placeCamera(ped)
+    local heading = GetEntityHeading(ped)
+    local forward = GetEntityForwardVector(ped)
+    local origin = GetEntityCoords(ped)
+    -- Rear camera just ahead of the face; the front (selfie) camera at arm's length, facing back.
+    local reach = camera.front and 0.75 or 0.3
+    SetCamCoord(camera.cam, origin.x + forward.x * reach, origin.y + forward.y * reach, origin.z + eyeHeight)
+    SetCamRot(camera.cam, camera.front and -4.0 or 0.0, 0.0, camera.front and heading + 180.0 or heading, 2)
 end
 
-RegisterNUICallback('takePhoto', function(_, cb)
-    stopAnimForCamera()
-    SetNuiFocus(false, false)
-    CreateMobilePhone(1)
-    CellCamActivate(true, true)
-    local takePhoto = true
-    local uploading = false
+local function closeCamera()
+    if not camera then return end
+    local cam = camera.cam
+    camera = nil
+    PhoneData.isCameraOpen = false
 
-    while takePhoto do
-        if IsControlJustPressed(1, 27) then
-            frontCam = not frontCam
-            CellFrontCamActivate(frontCam)
-        elseif IsControlJustPressed(1, 177) then
-            closeMobileCamera(json.encode({ url = nil }), cb)
-            break
-        elseif not uploading and IsControlJustPressed(1, 176) then
-            uploading = true
-            PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_SoundSet_Default')
-            exports['fivecdn-sdk']:takeImage({}, function(result)
-                if result.success and result.url then
-                    TriggerServerEvent('SY_SmartPhone:server:AddMedia', result.url, 'image', 'camera')
-                elseif result.error then
-                    ShowNotification(result.error or 'Upload failed', 'error', false, false, 3000)
-                end
-                Wait(400)
-                closeMobileCamera(json.encode({ url = result.url }), cb)
-                takePhoto = false
-                cb(json.encode({ url = result.url }))
-            end)
+    RenderScriptCams(false, false, 0, true, false)
+    DestroyCam(cam, false)
+end
+
+local function openCamera(front)
+    if camera or not PhoneData.isOpen or IsEntityDead(PlayerPedId()) then return false end
+
+    camera = {
+        cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true),
+        front = front == true,
+        frozen = false,
+    }
+    PhoneData.isCameraOpen = true
+    SetCamFov(camera.cam, fovFor(1))
+    placeCamera(PlayerPedId())
+    RenderScriptCams(true, false, 0, true, false)
+
+    local current = camera
+    CreateThread(function()
+        while camera == current do
+            local ped = PlayerPedId()
+            if not PhoneData.isOpen or IsEntityDead(ped) then
+                closeCamera()
+                SendNUIMessage({ action = 'camera:closed' })
+                break
+            end
+
+            HideHudAndRadarThisFrame()
+            DisableControlAction(0, 1, true)   -- look left/right
+            DisableControlAction(0, 2, true)   -- look up/down
+            DisableControlAction(0, 24, true)  -- attack
+            DisableControlAction(0, 25, true)  -- aim
+            DisableControlAction(0, 26, true)  -- C: look behind (rotates the phone)
+            DisableControlAction(0, 30, true)  -- A/D strafe: they turn the player instead
+            DisableControlAction(0, 34, true)
+            DisableControlAction(0, 35, true)
+            DisableControlAction(0, 37, true)  -- weapon wheel
+            DisableControlAction(0, 73, true)  -- X: freezes the camera
+            DisableControlAction(0, 140, true)
+            DisableControlAction(0, 141, true)
+            DisableControlAction(0, 142, true)
+
+            local turn = (IsDisabledControlPressed(0, 34) and 1 or 0) - (IsDisabledControlPressed(0, 35) and 1 or 0)
+            if turn ~= 0 then
+                SetEntityHeading(ped, GetEntityHeading(ped) + turn * 90.0 * GetFrameTime())
+            end
+            -- W/S walk where the camera looks.
+            SetGameplayCamRelativeHeading(0.0)
+
+            if not current.frozen then placeCamera(ped) end
+            Wait(0)
         end
-        hideCameraHud()
-        EnableAllControlActions(0)
-        Wait(0)
-    end
+    end)
+    return true
+end
 
-    Wait(1000)
-    SetNuiFocus(true, true)
-    startAnimForCamera()
+RegisterNUICallback('camera:open', function(data, cb)
+    cb({ ok = openCamera(type(data) == 'table' and data.front == true) })
 end)
 
+RegisterNUICallback('camera:close', function(_, cb)
+    closeCamera()
+    cb({})
+end)
 
-function CellFrontCamActivate(activate)
-    return Citizen.InvokeNative(0x2491A93618B7D838, activate)
+RegisterNUICallback('camera:control', function(data, cb)
+    cb({})
+    if not camera or type(data) ~= 'table' then return end
+
+    if data.front ~= nil then camera.front = data.front == true end
+    if data.frozen ~= nil then camera.frozen = data.frozen == true end
+    if data.zoom ~= nil then SetCamFov(camera.cam, fovFor(data.zoom)) end
+    if not camera.frozen then placeCamera(PlayerPedId()) end
+end)
+
+local function uploadTarget(kind, size)
+    local ok, target = pcall(lib.callback.await, 'SY_SmartPhone:server:camera:UploadTarget', false, kind, size)
+    return ok and type(target) == 'table' and target or {}
 end
 
-function stopAnimForCamera()
-    local phoneData = EnsurePhoneData()
-    SetTimeout(400, function()
-        if phoneData.AnimationData.lib and phoneData.AnimationData.anim then
-            StopAnimTask(PlayerPedId(), phoneData.AnimationData.lib, phoneData.AnimationData.anim, 2.5)
-        end
-        deletePhone()
-        phoneData.AnimationData.lib = nil
-        phoneData.AnimationData.anim = nil
-    end)
+local function saveCapture(url, kind)
+    local ok, saved = pcall(lib.callback.await, 'SY_SmartPhone:server:photos:SaveCapture', false, url, kind)
+    return ok and saved == true
 end
 
-function startAnimForCamera()
-    local phoneData = EnsurePhoneData()
-    if not phoneData.CallData.InCall then
-        DoPhoneAnimation('cellphone_text_in')
-    else
-        DoPhoneAnimation('cellphone_call_to_text')
-    end
+local function captureKind(data)
+    return type(data) == 'table' and data.kind == 'video' and 'video' or 'image'
 end
+
+-- Camera app captures: only while the camera is open.
+RegisterNUICallback('camera:uploadTarget', function(data, cb)
+    if not camera then return cb({}) end
+    cb(uploadTarget(captureKind(data), type(data) == 'table' and data.size or nil))
+end)
+
+RegisterNUICallback('camera:save', function(data, cb)
+    local url = type(data) == 'table' and type(data.url) == 'string' and data.url or nil
+    cb({ ok = url ~= nil and saveCapture(url, captureKind(data)) })
+end)
+
+-- Screenshots (Action Button): the web UI draws the phone, uploads it like a photo, then saves it here.
+RegisterNUICallback('screenshot:uploadTarget', function(data, cb)
+    cb(uploadTarget('image', type(data) == 'table' and data.size or nil))
+end)
+
+RegisterNUICallback('screenshot:result', function(data, cb)
+    local url = type(data) == 'table' and type(data.url) == 'string' and data.url or nil
+    local saved = url ~= nil and saveCapture(url, 'image')
+    cb({ ok = saved })
+    if saved then return end
+
+    local errorKey = type(data) == 'table' and data.error
+    local key = url and 'saveFailed'
+        or (errorKey == 'notConfigured' or errorKey == 'tooLarge' or errorKey == 'uploadFailed') and errorKey
+        or 'captureFailed'
+    lib.notify({ type = 'error', description = Locale.t('camera.' .. key) })
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource == GetCurrentResourceName() then closeCamera() end
+end)

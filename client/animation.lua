@@ -2,12 +2,6 @@ local phoneProp = 0
 local phoneModel = `prop_npc_phone_02`
 local animLoopRunning = false
 
-local function ensurePhoneData()
-    PhoneData = PhoneData or {}
-    PhoneData.AnimationData = PhoneData.AnimationData or { lib = nil, anim = nil }
-    return PhoneData
-end
-
 local function loadAnimation(dict)
     RequestAnimDict(dict)
     while not HasAnimDictLoaded(dict) do
@@ -21,7 +15,7 @@ local function checkAnimLoop()
 
     CreateThread(function()
         while true do
-            local data = ensurePhoneData().AnimationData
+            local data = PhoneData.AnimationData
             if not data.lib or not data.anim then
                 break
             end
@@ -51,11 +45,12 @@ function NewPhoneProp()
     local ped = PlayerPedId()
     local bone = GetPedBoneIndex(ped, 28422)
 
-    local rotX, rotY, rotZ = 0.0, 0.0, 0.0
-    if phoneModel == `prop_cs_phone_01` then
-        rotX, rotY, rotZ = 50.0, 320.0, 50.0
-    end
-    AttachEntityToEntity(phoneProp, ped, bone, 0.0, 0.0, 0.0, rotX, rotY, rotZ, true, true, false, false, 2, true)
+    AttachEntityToEntity(
+        phoneProp, ped, bone,
+        0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0,
+        true, true, false, false, 2, true
+    )
 
     SetModelAsNoLongerNeeded(phoneModel)
 end
@@ -68,7 +63,7 @@ function deletePhone()
     phoneProp = 0
 end
 
-function GetPhonePropEntity()
+local function getPhonePropEntity()
     if phoneProp ~= 0 and DoesEntityExist(phoneProp) then
         return phoneProp
     end
@@ -77,7 +72,7 @@ function GetPhonePropEntity()
 end
 
 function GetPhoneTorchTransform()
-    local entity = GetPhonePropEntity()
+    local entity = getPhonePropEntity()
     if not entity then
         return nil, nil
     end
@@ -87,21 +82,18 @@ function GetPhoneTorchTransform()
     return origin, forward
 end
 
-function StopPhoneAnimation(removePhoneProp)
-    local phoneData = ensurePhoneData()
-    local animationLib = phoneData.AnimationData.lib
-    local animationName = phoneData.AnimationData.anim
+function StopPhoneAnimation()
+    local data = PhoneData.AnimationData
+    local animationLib = data.lib
+    local animationName = data.anim
 
     if type(animationLib) == 'string' and type(animationName) == 'string' then
         StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
     end
 
-    phoneData.AnimationData.lib = nil
-    phoneData.AnimationData.anim = nil
-
-    if removePhoneProp ~= false then
-        deletePhone()
-    end
+    data.lib = nil
+    data.anim = nil
+    deletePhone()
 end
 
 function DoPhoneAnimation(anim)
@@ -118,9 +110,8 @@ function DoPhoneAnimation(anim)
     loadAnimation(animationLib)
     TaskPlayAnim(ped, animationLib, anim, 3.0, 3.0, -1, 50, 0, false, false, false)
 
-    local phoneData = ensurePhoneData()
-    phoneData.AnimationData.lib = animationLib
-    phoneData.AnimationData.anim = anim
+    PhoneData.AnimationData.lib = animationLib
+    PhoneData.AnimationData.anim = anim
 
     checkAnimLoop()
 end

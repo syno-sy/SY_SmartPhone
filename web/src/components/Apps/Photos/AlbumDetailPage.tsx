@@ -1,106 +1,140 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Icon } from '@iconify/react';
-import {
-  ActionIcon,
-  Box,
-  Center,
-  Group,
-  Image,
-  Paper,
-  ScrollArea,
-  SimpleGrid,
-  Text,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { Button, Group, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { usePhotosStore, type MediaItem } from '../../../stores/photosStore';
-import MediaDetailPage from './MediaDetailPage';
+import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
+import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { deleteAlbum, type Album, type MediaItem } from '../../../stores/photosStore';
+import { lpx } from '../../../theme/theme';
+import { notifyAction } from '../../../utils/notify';
+import { MediaGrid } from '../../MediaGrid/MediaGrid';
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+import { BackButton, PillButton } from '../../PillButton/PillButton';
+import classes from './Photos.module.css';
 
-type AlbumDetailPageProps = {
-  albumId: string;
+export default function AlbumDetailPage({
+  title,
+  items,
+  album,
+  onBack,
+  onOpen,
+  onAddPhotos,
+}: {
+  title: string;
+  items: MediaItem[];
+  album?: Album;
   onBack: () => void;
-  onAddPhotos: () => void;
-};
-
-export default function AlbumDetailPage({ albumId, onBack, onAddPhotos }: AlbumDetailPageProps) {
-  const { colorScheme } = useMantineColorScheme();
+  onOpen: (item: MediaItem) => void;
+  onAddPhotos?: () => void;
+}) {
   const { t } = useLocales();
-  const { media, albums } = usePhotosStore();
-  const [selectedItem, setSelectedItem] = useState<MediaItem | null>(null);
+  const { openConfirmModal } = usePhoneModal();
+  const { openDrawer, closeDrawer } = usePhoneDrawer();
+  const [deleting, setDeleting] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const album = albums.find((a) => a.id === albumId);
-  if (!album) return null;
+  const remove = async () => {
+    if (!album) return;
+    const confirmed = await openConfirmModal({
+      title: t('photos.deleteCollection'),
+      description: t('photos.deleteAlbumConfirm', { name: album.name }),
+      confirmLabel: t('common.delete'),
+      danger: true,
+    });
+    if (!confirmed) return;
+    setDeleting(true);
+    const ok = await deleteAlbum(album.id).catch(() => false);
+    if (ok) {
+      notifyAction('photos', t('apps.photos'), t('notify.deletedName', { name: album.name }));
+      onBack();
+    } else {
+      setFailed(true);
+      setDeleting(false);
+    }
+  };
 
-  const albumMedia = album.photoIds
-    .map((id) => media.find((m) => m.id === id))
-    .filter((m): m is MediaItem => !!m);
-
-  if (selectedItem) {
-    return <MediaDetailPage item={selectedItem} onBack={() => setSelectedItem(null)} />;
-  }
+  const showOptions = () =>
+    openDrawer({
+      title,
+      icon: <Icon icon="solar:folder-with-files-bold" />,
+      children: (
+        <Stack gap="xs">
+          <Button
+            variant="light"
+            leftSection={<Icon icon="solar:add-circle-bold" />}
+            onClick={() => {
+              closeDrawer();
+              onAddPhotos?.();
+            }}
+          >
+            {t('photos.addItems')}
+          </Button>
+          <Button
+            variant="light"
+            color="red"
+            leftSection={<Icon icon="solar:trash-bin-trash-bold" />}
+            onClick={() => {
+              closeDrawer();
+              void remove();
+            }}
+          >
+            {t('photos.deleteCollectionAction')}
+          </Button>
+        </Stack>
+      ),
+    });
 
   return (
-    <Box h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'}>
-      <Group mb="sm" w="100%" h={28} justify="center" pos="relative">
-        <ActionIcon variant="light" onClick={onBack} pos="absolute" left={0}>
-          <Icon icon="solar:alt-arrow-left-linear" width={24} height={24} />
-        </ActionIcon>
-        <Text size="sm" fw={400} ta="center">
-          {album.name}
-        </Text>
-        <ActionIcon variant="light" onClick={onAddPhotos} pos="absolute" right={0}>
-          <Icon icon="solar:add-circle-bold" width={22} height={22} />
-        </ActionIcon>
-      </Group>
-
-      <ScrollArea h="calc(100% - 52px)" offsetScrollbars>
-        {albumMedia.length === 0 ? (
-          <Center py="xl">
-            <Text size="sm" c="dimmed">
-              {t('photos.noPhotosInAlbum')}
+    <PhoneAppPage
+      header={
+        <Group className={classes.heading} wrap="nowrap" gap="sm">
+          <BackButton onClick={onBack} disabled={deleting} />
+          <Stack gap={2} miw={0} flex={1}>
+            <Title order={1} className={classes.title} lineClamp={1}>
+              {title}
+            </Title>
+            <Text c="dimmed" size="xs">
+              {t('photos.itemCount', { count: items.length })}
             </Text>
-          </Center>
-        ) : (
-          <SimpleGrid cols={3} spacing={4}>
-            {albumMedia.map((item) => (
-              <Paper
-                key={item.id}
-                withBorder={false}
-                radius="sm"
-                style={{
-                  aspectRatio: '1',
-                  overflow: 'hidden',
-                  cursor: 'pointer',
-                  backgroundColor:
-                    colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                }}
-                onClick={() => setSelectedItem(item)}
-              >
-                {item.type === 'image' ? (
-                  <Image src={item.src} alt="" w="100%" h="100%" fit="cover" />
-                ) : (
-                  <Box w="100%" h="100%" pos="relative" bg="dark.6">
-                    <video
-                      src={item.src}
-                      muted
-                      playsInline
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        pointerEvents: 'none',
-                      }}
-                    />
-                    <Center pos="absolute" inset={0} style={{ pointerEvents: 'none' }}>
-                      <Icon icon="solar:play-circle-bold" width={28} height={28} color="white" />
-                    </Center>
-                  </Box>
-                )}
-              </Paper>
-            ))}
-          </SimpleGrid>
-        )}
-      </ScrollArea>
-    </Box>
+          </Stack>
+          {album && (
+            <PillButton
+              icon="solar:menu-dots-bold"
+              onClick={showOptions}
+              disabled={deleting}
+              aria-label={t('photos.collectionOptions')}
+            />
+          )}
+        </Group>
+      }
+    >
+      {failed && (
+        <Text c="red" size="sm" role="alert" mb="xs">
+          {t('photos.actionFailed')}
+        </Text>
+      )}
+      {items.length === 0 ? (
+        <Stack className={classes.emptyState} align="center" gap={6}>
+          <ThemeIcon variant="light" size={lpx(48)} radius="md">
+            <Icon icon="solar:gallery-bold" style={{ width: lpx(24), height: lpx(24) }} />
+          </ThemeIcon>
+          <Text fw={700} size="sm" mt={6}>
+            {t('photos.emptyCollection')}
+          </Text>
+          {album && (
+            <Text c="dimmed" size="xs">
+              {t('photos.emptyCollectionHint')}
+            </Text>
+          )}
+        </Stack>
+      ) : (
+        <MediaGrid
+          items={items}
+          onPick={(item) => {
+            if (!deleting) onOpen(item);
+          }}
+        />
+      )}
+    </PhoneAppPage>
   );
 }

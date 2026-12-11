@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Icon } from '@iconify/react';
-import { Box, Text } from '@mantine/core';
+import { Box, Text, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { lpx } from '../../../theme/theme';
+import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 
 interface Vehicle {
   id: number;
@@ -30,14 +32,14 @@ function Plate({ plate, state, city }: { plate: string; state: string; city: str
     <Box
       style={{
         background: 'rgba(37,99,235,0.08)',
-        border: '1.5px solid rgba(37,99,235,0.3)',
-        borderRadius: 10,
-        padding: '4px 12px',
+        border: 'calc(1.5 * var(--lpx)) solid rgba(37,99,235,0.3)',
+        borderRadius: lpx(10),
+        padding: 'calc(4 * var(--lpx)) calc(12 * var(--lpx))',
         textAlign: 'center',
-        minWidth: 90,
+        minWidth: lpx(90),
         flexShrink: 0,
         position: 'relative',
-        boxShadow: '0 0 10px rgba(37,99,235,0.06)',
+        boxShadow: '0 0 calc(10 * var(--lpx)) rgba(37,99,235,0.06)',
       }}
     >
       {[
@@ -50,11 +52,11 @@ function Plate({ plate, state, city }: { plate: string; state: string; city: str
           key={i}
           style={{
             position: 'absolute',
-            width: 4,
-            height: 4,
+            width: lpx(4),
+            height: lpx(4),
             borderRadius: '50%',
             background: 'white',
-            boxShadow: '0 0 4px rgba(255,255,255,0.6)',
+            boxShadow: '0 0 calc(4 * var(--lpx)) rgba(255,255,255,0.6)',
             ...pos,
           }}
         />
@@ -64,11 +66,17 @@ function Plate({ plate, state, city }: { plate: string; state: string; city: str
         size="6px"
         c="rgba(255,255,255,0.4)"
         tt="uppercase"
-        style={{ letterSpacing: 2, lineHeight: 1.4 }}
+        style={{ letterSpacing: lpx(2), lineHeight: 1.4 }}
       >
         {state}
       </Text>
-      <Text ff={mono} fw={900} size="14px" c="white" style={{ letterSpacing: 2, lineHeight: 1.1 }}>
+      <Text
+        ff={mono}
+        fw={900}
+        size="14px"
+        c="white"
+        style={{ letterSpacing: lpx(2), lineHeight: 1.1 }}
+      >
         {plate}
       </Text>
       <Text
@@ -76,7 +84,7 @@ function Plate({ plate, state, city }: { plate: string; state: string; city: str
         size="5px"
         c="rgba(255,255,255,0.4)"
         tt="uppercase"
-        style={{ letterSpacing: 2, lineHeight: 1.4 }}
+        style={{ letterSpacing: lpx(2), lineHeight: 1.4 }}
       >
         {city}
       </Text>
@@ -91,20 +99,20 @@ function Badge({ inGarage, t }: { inGarage: boolean; t: (k: string) => string })
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 5,
+        gap: lpx(5),
         background: `${color}15`,
-        borderRadius: 20,
-        padding: '5px 10px',
-        border: `1px solid ${color}35`,
+        borderRadius: lpx(20),
+        padding: 'calc(5 * var(--lpx)) calc(10 * var(--lpx))',
+        border: `calc(1 * var(--lpx)) solid ${color}35`,
       }}
     >
       <Box
         style={{
-          width: 5,
-          height: 5,
+          width: lpx(5),
+          height: lpx(5),
           borderRadius: '50%',
           background: color,
-          boxShadow: `0 0 5px ${color}`,
+          boxShadow: `0 0 calc(5 * var(--lpx)) ${color}`,
         }}
       />
       <Text size="11px" fw={600} c={color}>
@@ -137,9 +145,9 @@ function VehicleCard({
       }}
       style={{
         background: hovered ? '#111d3a' : '#161616',
-        borderRadius: 20,
-        padding: '16px',
-        border: `1.5px solid ${hovered ? '#2563eb' : 'rgba(37,99,235,0.25)'}`,
+        borderRadius: lpx(20),
+        padding: 'calc(16 * var(--lpx))',
+        border: `calc(1.5 * var(--lpx)) solid ${hovered ? '#2563eb' : 'rgba(37,99,235,0.25)'}`,
         transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
         boxShadow: hovered ? '0 0 20px rgba(37,99,235,0.12)' : 'none',
         transition: 'all 0.2s ease',
@@ -152,16 +160,16 @@ function VehicleCard({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
-          marginBottom: 14,
+          marginBottom: lpx(14),
         }}
       >
-        <Box style={{ flex: 1, paddingRight: 10 }}>
+        <Box style={{ flex: 1, paddingRight: lpx(10) }}>
           <Text
             size="10px"
             fw={600}
             c="#444"
             tt="uppercase"
-            style={{ letterSpacing: 2, marginBottom: 4 }}
+            style={{ letterSpacing: lpx(2), marginBottom: lpx(4) }}
           >
             {vehicle.make}
           </Text>
@@ -174,14 +182,15 @@ function VehicleCard({
 
       <Box style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Badge inGarage={vehicle.inGarage} t={t} />
-        <Box
+        <UnstyledButton
+          aria-label={`${t('valet.vehicleDetails')}: ${vehicle.model}`}
           onMouseDown={() => setPressed(true)}
           onMouseUp={() => setPressed(false)}
           onMouseLeave={() => setPressed(false)}
           onClick={() => onSelect(vehicle)}
           style={{
-            width: 36,
-            height: 36,
+            width: lpx(36),
+            height: lpx(36),
             borderRadius: '50%',
             background: pressed ? '#1d4ed8' : hovered ? '#2563eb' : 'rgba(37,99,235,0.3)',
             display: 'flex',
@@ -191,11 +200,11 @@ function VehicleCard({
             transform: pressed ? 'scale(0.9)' : hovered ? 'scale(1.08)' : 'scale(1)',
             boxShadow: hovered ? '0 4px 18px rgba(37,99,235,0.5)' : 'none',
             transition: 'all 0.15s ease',
-            border: '1px solid rgba(37,99,235,0.5)',
+            border: 'calc(1 * var(--lpx)) solid rgba(37,99,235,0.5)',
           }}
         >
-          <Icon icon="solar:arrow-right-bold" width="16" height="16" />
-        </Box>
+          <Icon icon="solar:arrow-right-bold" style={{ width: lpx(16), height: lpx(16) }} />
+        </UnstyledButton>
       </Box>
     </Box>
   );
@@ -216,34 +225,34 @@ export default function ValetHome({
         display: 'flex',
         flexDirection: 'column',
         background: '#0f0f0f',
-        paddingTop: 10,
+        paddingTop: lpx(10),
       }}
     >
       <style>{fadeSlideUp}</style>
 
-      <Box style={{ textAlign: 'center', paddingBottom: 16, flexShrink: 0 }}>
+      <Box style={{ textAlign: 'center', paddingBottom: lpx(16), flexShrink: 0 }}>
         <Box
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 8,
-            marginBottom: 4,
+            gap: lpx(8),
+            marginBottom: lpx(4),
           }}
         >
           <Box
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
+              width: lpx(32),
+              height: lpx(32),
+              borderRadius: lpx(10),
               background: 'linear-gradient(135deg, #1d4ed8, #2563eb)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(37,99,235,0.4)',
+              boxShadow: '0 calc(4 * var(--lpx)) calc(12 * var(--lpx)) rgba(37,99,235,0.4)',
             }}
           >
-            <Icon icon="fluent:vehicle-car-20-filled" width="17" height="17" />
+            <Icon icon="fluent:vehicle-car-20-filled" style={{ width: lpx(17), height: lpx(17) }} />
           </Box>
           <Text size="24px" fw={900} c="#f0f0f0" style={{ lineHeight: 1 }}>
             {t('valet.title')}
@@ -254,54 +263,53 @@ export default function ValetHome({
         </Text>
       </Box>
 
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'scroll',
-          padding: '2px 16px 30px 16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-          scrollbarWidth: 'thin',
-          scrollbarColor: '#2a2a2a transparent',
-        }}
-      >
-        {vehicles.length === 0 ? (
-          <Box
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginTop: 150,
-              gap: 12,
-              paddingLeft: 20,
-            }}
-          >
+      <PhoneScrollArea style={{ flex: 1, minHeight: 0 }}>
+        <div
+          style={{
+            padding:
+              'calc(2 * var(--lpx)) calc(16 * var(--lpx)) calc(30 * var(--lpx)) calc(16 * var(--lpx))',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: lpx(12),
+          }}
+        >
+          {vehicles.length === 0 ? (
             <Box
               style={{
-                width: 52,
-                height: 52,
-                borderRadius: 16,
-                background: 'rgba(37,99,235,0.08)',
-                border: '1px solid rgba(37,99,235,0.2)',
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
+                marginTop: lpx(150),
+                gap: lpx(12),
+                paddingLeft: lpx(20),
               }}
             >
-              <Icon icon="solar:car-bold" width="24" height="24" />
+              <Box
+                style={{
+                  width: lpx(52),
+                  height: lpx(52),
+                  borderRadius: lpx(16),
+                  background: 'rgba(37,99,235,0.08)',
+                  border: 'calc(1 * var(--lpx)) solid rgba(37,99,235,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon icon="solar:car-bold" style={{ width: lpx(24), height: lpx(24) }} />
+              </Box>
+              <Text size="13px" c="#444" style={{ textAlign: 'center' }}>
+                {t('valet.noVehicles')}
+              </Text>
             </Box>
-            <Text size="13px" c="#444" style={{ textAlign: 'center' }}>
-              {t('valet.noVehicles')}
-            </Text>
-          </Box>
-        ) : (
-          vehicles.map((v, i) => (
-            <VehicleCard key={v.id} vehicle={v} onSelect={onSelectVehicle} index={i} t={t} />
-          ))
-        )}
-      </div>
+          ) : (
+            vehicles.map((v, i) => (
+              <VehicleCard key={v.id} vehicle={v} onSelect={onSelectVehicle} index={i} t={t} />
+            ))
+          )}
+        </div>
+      </PhoneScrollArea>
     </Box>
   );
 }

@@ -1,23 +1,32 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Box, Tabs, useMantineColorScheme, type MantineStyleProp } from '@mantine/core';
+import { lpx } from '../../theme/theme';
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { Icon } from '@iconify/react';
-import { Box, Flex, Tabs, Text, useMantineColorScheme } from '@mantine/core';
-import { setStatusBarOverride } from '../../stores/statusBar';
+  GlassDock,
+  type GlassDockAction,
+  type GlassDockItem,
+  type GlassDockSearch,
+} from '../Glass';
+import { PhoneAppPage, type PhoneAppPageProps } from '../PhoneAppPage/PhoneAppPage';
+import { useAppStatusBar } from './appActive';
 import classes from './AppTemplate.module.css';
 
 export type AppTabInput = {
   key?: string;
   label: string;
   icon: string;
+  /** @deprecated Dock icons have a fixed size. */
   iconSize?: number;
+  /** Counter shown on the tab. */
+  badge?: ReactNode;
+  disabled?: boolean;
   panel: ReactNode;
+  dockAction?: GlassDockAction;
+  /**
+   * The panel scrolls with a PhoneScrollArea that runs under the floating tab bar
+   * (full-height content). Otherwise the panel stops above the bar.
+   */
+  fullHeight?: boolean;
 };
 
 export type AppTab = AppTabInput & {
@@ -31,6 +40,7 @@ export type AppTemplateProps = {
 
   defaultTab?: string;
 
+  /** @deprecated The space for the tab bar is measured; kept for older callers. */
   paddingBottom?: number;
 
   header?: ReactNode;
@@ -38,13 +48,24 @@ export type AppTemplateProps = {
   onTabChange?: (next: string | null) => void;
 
   storagePrefix?: string;
-};
 
-type IndicatorPosition = {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
+  /** Round glass button next to the tab bar (add, compose, ...). */
+  dockAction?: GlassDockAction;
+
+  /**
+   * Search in the dock. With `persistent` the bar is a search field; otherwise the round
+   * button toggles search. `tab` is selected when search opens.
+   */
+  dockSearch?: GlassDockSearch & { tab?: string };
+
+  /** Hides the dock, e.g. while a full-screen detail page covers the tabs. */
+  hideDock?: boolean;
+
+  /** Extra props for the page (className, padding, Styles API). */
+  pageProps?: Omit<PhoneAppPageProps, 'header' | 'footer' | 'scrollable' | 'children'>;
+
+  /** Overlays rendered over the panels (search results, detail pages, toasts). */
+  children?: ReactNode;
 };
 
 export function createAppTabs(inputs: AppTabInput[]): AppTab[] {
@@ -76,17 +97,18 @@ export default function AppTemplate({
   tabs,
   persistKey,
   defaultTab,
-  paddingBottom = 100,
   header,
   onTabChange,
   storagePrefix = 'app-template:last-tab:',
+  dockAction,
+  dockSearch,
+  hideDock,
+  pageProps,
+  children,
 }: AppTemplateProps) {
   const { colorScheme } = useMantineColorScheme();
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  useAppStatusBar(colorScheme === 'dark' ? 'light' : 'dark');
 
   const allowedValues = useMemo(() => new Set(tabs.map((t) => t.value)), [tabs]);
 
@@ -101,157 +123,115 @@ export default function AppTemplate({
     return tabs?.[0]?.value ?? '1';
   }, [persistKey, defaultTab, tabs, allowedValues, storagePrefix]);
 
-  const [rootRef, setRootRef] = useState<HTMLDivElement | null>(null);
+  const [dockRef, setDockRef] = useState<HTMLDivElement | null>(null);
   const [value, setValue] = useState<string | null>(initialValue);
-  const [indicatorPosition, setIndicatorPosition] = useState<IndicatorPosition | null>(null);
-  const controlsRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // Distance from the top of the dock to the bottom of the screen (+ a small gap).
+  const [tabBarClearance, setTabBarClearance] = useState<number | null>(null);
 
   useEffect(() => {
     if (value && allowedValues.has(value)) return;
     setValue(initialValue);
   }, [allowedValues, initialValue, value]);
 
-  const updateIndicatorPosition = useCallback(() => {
-    if (!rootRef || !value) {
-      setIndicatorPosition(null);
-      return;
-    }
-
-    const target = controlsRefs.current[value];
-    if (!target) {
-      setIndicatorPosition(null);
-      return;
-    }
-
-    let left = 0;
-    let top = 0;
-    let node: HTMLElement | null = target;
-
-    while (node && node !== rootRef) {
-      left += node.offsetLeft;
-      top += node.offsetTop;
-      node = node.offsetParent as HTMLElement | null;
-    }
-
-    if (node !== rootRef) {
-      setIndicatorPosition(null);
-      return;
-    }
-
-    const next: IndicatorPosition = {
-      left,
-      top,
-      width: target.offsetWidth,
-      height: target.offsetHeight,
-    };
-
-    setIndicatorPosition((current) => {
-      if (
-        current &&
-        current.left === next.left &&
-        current.top === next.top &&
-        current.width === next.width &&
-        current.height === next.height
-      ) {
-        return current;
-      }
-
-      return next;
-    });
-  }, [rootRef, value]);
-
-  useLayoutEffect(() => {
-    updateIndicatorPosition();
-  }, [updateIndicatorPosition, tabs.length]);
-
   useEffect(() => {
-    if (!rootRef) return;
+    if (!dockRef) return;
 
-    const update = () => updateIndicatorPosition();
+    const update = () => {
+      const page = dockRef.closest('.mantine-PhoneAppPage-root');
+      if (!page) return;
+      const gap = dockRef.offsetHeight / 4;
+      const next = Math.round(
+        page.getBoundingClientRect().bottom - dockRef.getBoundingClientRect().top + gap
+      );
+      setTabBarClearance((current) => (current === next ? current : next));
+    };
     const resizeObserver = new ResizeObserver(update);
-
-    resizeObserver.observe(rootRef);
-
-    const target = value ? controlsRefs.current[value] : null;
-    if (target) {
-      resizeObserver.observe(target);
-    }
-
+    resizeObserver.observe(dockRef);
     window.addEventListener('resize', update);
+    update();
 
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener('resize', update);
     };
-  }, [rootRef, updateIndicatorPosition, value]);
+  }, [dockRef]);
 
-  const setControlRef = useCallback(
-    (val: string) => (node: HTMLButtonElement | null) => {
-      controlsRefs.current[val] = node;
-    },
-    []
-  );
+  // Tell the app which tab is shown, including the first one.
+  const onTabChangeRef = useRef(onTabChange);
+  onTabChangeRef.current = onTabChange;
+  useEffect(() => {
+    onTabChangeRef.current?.(value);
+  }, [value]);
 
   const handleChange = (next: string | null) => {
     setValue(next);
-
-    onTabChange?.(next);
 
     if (persistKey && next) {
       safeWriteLS(storageKey(storagePrefix, persistKey), next);
     }
   };
 
+  const clearance = tabBarClearance === null ? lpx(80) : `${tabBarClearance}px`;
+  const pageStyle = { '--phone-scroll-end': clearance } as MantineStyleProp;
+
+  const dockItems = useMemo<GlassDockItem[]>(
+    () =>
+      tabs.map((t) => ({
+        value: t.value,
+        label: t.label,
+        icon: t.icon,
+        badge: t.badge,
+        disabled: t.disabled,
+      })),
+    [tabs]
+  );
+
+  const search: GlassDockSearch | undefined = dockSearch
+    ? {
+        ...dockSearch,
+        onOpenChange: (opened) => {
+          if (opened && dockSearch.tab && allowedValues.has(dockSearch.tab)) {
+            handleChange(dockSearch.tab);
+          }
+          dockSearch.onOpenChange?.(opened);
+        },
+      }
+    : undefined;
+
+  const dock = (
+    <GlassDock
+      ref={setDockRef}
+      className={classes.dock}
+      items={dockItems}
+      value={value}
+      onChange={handleChange}
+      action={tabs.find((tab) => tab.value === value)?.dockAction ?? dockAction}
+      search={search}
+    />
+  );
+
   return (
-    <Box
-      p="sm"
-      h="100%"
-      w="100%"
-      pt="xl"
-      bg={colorScheme === 'dark' ? 'black' : 'white'}
-      style={{ position: 'relative' }}
-    >
-      {/* Header */}
-      {header ? <Box mb="sm">{header}</Box> : null}
-
-      <Tabs variant="light" value={value} onChange={handleChange} h="100%">
-        {/* Panels */}
-        <Box mt={8} style={{ height: '100%', paddingBottom }}>
-          {tabs.map((t) => (
-            <Tabs.Panel key={t.value} value={t.value} style={{ height: '100%' }}>
-              {t.panel}
-            </Tabs.Panel>
-          ))}
-        </Box>
-
-        {/* Bottom bar */}
-        <Tabs.List ref={setRootRef} className={classes.list}>
-          {tabs.map((t) => (
-            <Tabs.Tab
-              key={t.value}
-              value={t.value}
-              ref={setControlRef(t.value)}
-              className={classes.tab}
-            >
-              <Flex justify="center" align="center" direction="column" gap={2}>
-                <Icon icon={t.icon} width={t.iconSize ?? 18} height={t.iconSize ?? 18} />
-                <Text size="xs">{t.label}</Text>
-              </Flex>
-            </Tabs.Tab>
-          ))}
-
-          {indicatorPosition ? (
-            <Box
-              className={classes.indicator}
-              style={{
-                transform: `translate3d(${indicatorPosition.left}px, ${indicatorPosition.top}px, 0)`,
-                width: indicatorPosition.width,
-                height: indicatorPosition.height,
-              }}
-            />
-          ) : null}
-        </Tabs.List>
-      </Tabs>
-    </Box>
+    <Tabs variant="light" value={value} onChange={handleChange} h="100%">
+      <PhoneAppPage
+        {...pageProps}
+        header={header ? <Box mb="sm">{header}</Box> : undefined}
+        footer={hideDock ? undefined : dock}
+        scrollable={false}
+        bottomInset={0}
+        style={pageStyle}
+      >
+        {tabs.map((t) => (
+          <Tabs.Panel
+            key={t.value}
+            value={t.value}
+            className={classes.panel}
+            style={t.fullHeight ? undefined : { paddingBottom: clearance }}
+          >
+            {t.panel}
+          </Tabs.Panel>
+        ))}
+        {children}
+      </PhoneAppPage>
+    </Tabs>
   );
 }

@@ -1,166 +1,233 @@
-import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
-import {
-  Avatar,
-  Box,
-  Divider,
-  Group,
-  Paper,
-  Switch,
-  Text,
-  ThemeIcon,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { usePhoneClipboard } from '../../../hooks/usePhoneClipboard';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../stores/statusBar';
-import { fetchNui } from '../../../utils/fetchNui';
-import { SettingsRow } from './SettingsRow';
+import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
+import {
+  setPhonePositionEditing,
+  usePhonePositionEditing,
+  usePhoneUiConfigStore,
+} from '../../../stores/phoneUiConfig';
+import { getMicChoice } from '../../../utils/microphone';
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+import { PillSwitch } from '../../Switch/PillSwitch';
+import { PHONE_VERSION } from './modules/About/About';
+import { iconSetName } from './modules/AppIcons/AppIcons';
+import QuickControls from './modules/QuickControls/QuickControls';
+import {
+  Chevron,
+  SettingsGlyph,
+  SettingsGroup,
+  SettingsItem,
+  SettingsSection,
+} from './SettingsList';
+import { ShareContactDrawer } from './ShareContactDrawer';
+import classes from './Settings.module.css';
 
-type Actions = {
-  openDisplay: () => void;
-  openLockScreen: () => void;
-  openIslandZoo: () => void;
-  openWallpaper: () => void;
-  openAbout: () => void;
-  openAccount: () => void;
-};
+export type SettingsPageId =
+  | 'account'
+  | 'notifications'
+  | 'ringtones'
+  | 'microphone'
+  | 'wallpaper'
+  | 'display'
+  | 'appIcons'
+  | 'widgets'
+  | 'passcode'
+  | 'actionButton'
+  | 'language'
+  | 'dateTime'
+  | 'islandZoo'
+  | 'about';
 
-const SETTINGS_ITEMS = [
-  {
-    key: 'display',
-    labelKey: 'settings.display',
-    icon: 'solar:sun-bold',
-    color: 'yellow',
-    onClick: (actions: Actions) => actions.openDisplay(),
-  },
-  {
-    key: 'lock-screen',
-    labelKey: 'settings.lockScreen',
-    icon: 'solar:lock-bold',
-    color: 'red',
-    onClick: (actions: Actions) => actions.openLockScreen(),
-  },
-  {
-    key: 'island-zoo',
-    labelKey: 'settings.islandZoo.title',
-    icon: 'solar:cat-bold',
-    color: 'teal',
-    onClick: (actions: Actions) => actions.openIslandZoo(),
-  },
-  {
-    key: 'wallpaper',
-    labelKey: 'settings.wallpaper',
-    icon: 'solar:wallpaper-bold',
-    color: 'cyan',
-    onClick: (actions: Actions) => actions.openWallpaper(),
-  },
-  {
-    key: 'about',
-    labelKey: 'settings.about',
-    icon: 'solar:info-circle-bold',
-    color: 'blue',
-    onClick: (actions: Actions) => actions.openAbout(),
-  },
-];
-
-export default function HomeSettings({
-  onOpenDisplay,
-  onOpenLockScreen,
-  onOpenIslandZoo,
-  onOpenWallpaper,
-  onOpenAbout,
-  onOpenAccount,
-}: {
-  onOpenDisplay: () => void;
-  onOpenLockScreen: () => void;
-  onOpenIslandZoo: () => void;
-  onOpenWallpaper: () => void;
-  onOpenAbout: () => void;
-  onOpenAccount: () => void;
-}) {
+export default function HomeSettings({ open }: { open: (page: SettingsPageId) => void }) {
   const { t } = useLocales();
-  const [checked, setChecked] = useState(false);
-  const { phoneAccount } = usePhoneUiConfigStore();
+  const config = usePhoneUiConfigStore();
+  const { phoneAccount } = config;
+  const canSetPhonePosition = usePhonePositionEditing();
+  const number = phoneAccount.number.trim();
+  const clipboard = usePhoneClipboard();
+  const { openDrawer } = usePhoneDrawer();
 
-  const actions: Actions = {
-    openDisplay: onOpenDisplay,
-    openLockScreen: onOpenLockScreen,
-    openIslandZoo: onOpenIslandZoo,
-    openWallpaper: onOpenWallpaper,
-    openAbout: onOpenAbout,
-    openAccount: onOpenAccount,
-  };
-  const { colorScheme } = useMantineColorScheme();
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
+  function openShareContact() {
+    clipboard.reset();
+    openDrawer({
+      icon: <Icon icon="reicon:airdrop-filled" aria-hidden="true" />,
+      title: t('settings.shareContact'),
+      description: t('settings.shareWithSDrop'),
+      children: <ShareContactDrawer />,
+    });
+  }
+
+  const row = (page: SettingsPageId, label: string, icon: React.ReactNode, value?: string) => (
+    <SettingsItem key={page} label={label} icon={icon} value={value} onClick={() => open(page)} />
+  );
+
   return (
-    <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <Text fw={600}>{t('settings.settings')}</Text>
+    // codem .sgh-scroll: 62u to the title, 18u sides, 48u after the last group
+    <PhoneAppPage
+      background="var(--settings-bg)"
+      inlinePadding="calc(18 * var(--u))"
+      bottomInset="calc(56 * var(--u))"
+    >
+      <header className={classes.head}>
+        <h1 className={classes.title}>{t('settings.settings')}</h1>
+        <span className={classes.device}>{t('settings.deviceModel')}</span>
+      </header>
 
-      <Paper
-        p="sm"
-        mt="md"
-        withBorder
-        shadow="lg"
-        onClick={() => actions.openAccount()}
-        style={{ cursor: 'pointer' }}
-      >
-        <Group>
-          <Avatar src={phoneAccount.avatar} size="xl" />
-          <Box>
-            <Text size="sm" fw={500}>
-              {phoneAccount.name}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {phoneAccount.number}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {phoneAccount.mail}
-            </Text>
-          </Box>
-        </Group>
-      </Paper>
-
-      <Paper p="sm" mt="md" withBorder shadow="lg">
-        {/* Phone position (special row) */}
-        <Group justify="space-between" m={2}>
-          <Group>
-            <ThemeIcon variant="light" radius="md" color="grape">
-              <Icon icon="solar:maximize-square-2-bold" width={18} />
-            </ThemeIcon>
-            <Text size="sm">{t('settings.phonePosition')}</Text>
-          </Group>
-
-          <Switch
-            color="grape"
-            size="md"
-            checked={checked}
-            onChange={(e) => {
-              const v = e.currentTarget.checked;
-              setChecked(v);
-              fetchNui('setPhonePosition', v);
-            }}
-          />
-        </Group>
-
-        <Divider />
-
-        {/* Settings rows */}
-        {SETTINGS_ITEMS.map((item, index) => (
-          <div key={item.key}>
-            <SettingsRow
-              icon={item.icon}
-              label={t(item.labelKey)}
-              color={item.color}
-              onClick={() => item.onClick(actions)}
-            />
-            {index !== SETTINGS_ITEMS.length - 1 && <Divider />}
+      <section className={classes.profile}>
+        <button type="button" className={classes.profileMain} onClick={() => open('account')}>
+          <img className={classes.avatar} src={phoneAccount.avatar} alt="" />
+          <span className={classes.profileText}>
+            <span className={classes.name}>{phoneAccount.name}</span>
+            <span className={classes.sub}>{t('settings.accountInfo')}</span>
+          </span>
+          <Chevron />
+        </button>
+        <div className={classes.numberRow}>
+          <div className={classes.number}>
+            <span>{t('contacts.phoneNumber')}</span>
+            <b>{number || '---'}</b>
           </div>
-        ))}
-      </Paper>
-    </Box>
+          <button
+            type="button"
+            className={classes.pill}
+            disabled={!number}
+            onClick={openShareContact}
+          >
+            <Icon icon="reicon:airdrop-filled" aria-hidden="true" />
+            {t('common.share')}
+          </button>
+          <button
+            type="button"
+            className={classes.pill}
+            disabled={!number}
+            onClick={() => void clipboard.copy(number)}
+          >
+            <Icon icon="solar:copy-bold" aria-hidden="true" />
+            {t(clipboard.copied ? 'common.copied' : 'common.copy')}
+          </button>
+        </div>
+        {clipboard.error && (
+          <span role="alert" className={classes.dim}>
+            {t('errors.copyNumberFailed')}
+          </span>
+        )}
+      </section>
+
+      <SettingsSection label={t('settings.quickControls')}>
+        <QuickControls />
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.soundAlerts')}>
+        <SettingsGroup>
+          {row(
+            'notifications',
+            t('settings.notifications'),
+            <SettingsGlyph icon="solar:bell-bold" from="#ff6565" to="#fd4040" />
+          )}
+          {row(
+            'ringtones',
+            t('settings.ringtones'),
+            <SettingsGlyph icon="solar:music-note-2-bold" from="#fe7ecf" to="#e90394" />,
+            t('settings.toneDefault')
+          )}
+          {row(
+            'microphone',
+            t('settings.microphone'),
+            <SettingsGlyph icon="solar:microphone-3-bold" from="#ff9f43" to="#f76b1c" />,
+            getMicChoice()?.label ?? t('settings.micAutomatic')
+          )}
+        </SettingsGroup>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.lookFeel')}>
+        <SettingsGroup>
+          {row(
+            'wallpaper',
+            t('settings.wallpaper'),
+            <SettingsGlyph icon="solar:gallery-wide-bold" from="#41c8fe" to="#069cd9" />
+          )}
+          {row(
+            'display',
+            t('settings.display'),
+            <SettingsGlyph icon="solar:sun-bold" from="#4183fe" to="#3478f6" />,
+            t(
+              config.appearanceAuto
+                ? 'settings.automatic'
+                : config.darkMode
+                  ? 'settings.dark'
+                  : 'settings.light'
+            )
+          )}
+          {row(
+            'appIcons',
+            t('settings.appIcons'),
+            <SettingsGlyph icon="solar:widget-5-bold" from="#ff5cf0" to="#a020ff" />,
+            iconSetName(t, config.iconSet)
+          )}
+          {row(
+            'widgets',
+            t('widgets.settings'),
+            <SettingsGlyph icon="solar:widget-5-bold" from="#6089ff" to="#4559cb" />
+          )}
+        </SettingsGroup>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.security')}>
+        <SettingsGroup>
+          {row(
+            'passcode',
+            t('settings.passcodeFacepass'),
+            <SettingsGlyph icon="solar:lock-password-bold" from="#41fe70" to="#30d158" />,
+            t(config.homePassword ? 'common.on' : 'common.off')
+          )}
+        </SettingsGroup>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.device')}>
+        <SettingsGroup>
+          {row(
+            'actionButton',
+            t('settings.actionButton'),
+            <SettingsGlyph icon="solar:round-alt-arrow-up-bold" from="#5f6b7a" to="#2f3640" />,
+            t(`settings.actionMode.${config.actionButton}`)
+          )}
+          {row(
+            'language',
+            t('settings.language'),
+            <SettingsGlyph icon="solar:global-bold" from="#41fe7a" to="#04cf41" />,
+            config.phoneLang.toUpperCase()
+          )}
+          {row(
+            'dateTime',
+            t('settings.dateTime'),
+            <SettingsGlyph icon="solar:clock-circle-bold" from="#ffc973" to="#ffb338" />,
+            t(config.timeDisplay === 'game' ? 'settings.timeGame' : 'settings.timeLocal')
+          )}
+          {row(
+            'islandZoo',
+            t('settings.islandZoo.title'),
+            <SettingsGlyph icon="solar:cat-bold" from="#2ee6c5" to="#0ca68a" />
+          )}
+          <SettingsItem
+            label={t('settings.phonePosition')}
+            icon={<SettingsGlyph icon="solar:maximize-square-2-bold" from="#c841fe" to="#9901ff" />}
+            right={
+              <PillSwitch
+                aria-label={t('settings.phonePosition')}
+                checked={canSetPhonePosition}
+                onChange={(event) => setPhonePositionEditing(event.currentTarget.checked)}
+              />
+            }
+          />
+          {row(
+            'about',
+            t('settings.about'),
+            <SettingsGlyph icon="solar:info-circle-bold" from="#4183fe" to="#3478f6" />,
+            PHONE_VERSION
+          )}
+        </SettingsGroup>
+      </SettingsSection>
+    </PhoneAppPage>
   );
 }

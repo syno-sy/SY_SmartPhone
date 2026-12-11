@@ -19,49 +19,14 @@ local function getPhoneBySource(src)
     return SySmartPhone and SySmartPhone.GetPhoneBySource(src) or tostring(src)
 end
 
-local function toCleanString(value)
-    if value == nil then
-        return nil
-    end
-
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    if text == '' then
-        return nil
-    end
-
-    return text
-end
-
-local function toPhoneKey(value)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    local digitsOnly = text:gsub('%D', '')
-    if digitsOnly ~= '' then
-        return digitsOnly
-    end
-
-    return text
-end
+local toCleanString = ToCleanString
+local toPhoneKey = ToPhoneKey
 
 local function toCallIdKey(value)
     return toCleanString(value)
 end
 
-local function sanitizeTableName(value, fallback)
-    if type(value) ~= 'string' or value == '' then
-        return fallback
-    end
-
-    if value:match('^[%w_]+$') then
-        return value
-    end
-
-    print(('[SY_SmartPhone] Invalid table name "%s". Using fallback "%s".'):format(value, fallback))
-    return fallback
-end
+local sanitizeTableName = SanitizeTableName
 
 local function normalizeCallType(value)
     local callType = toCleanString(value)
@@ -85,18 +50,7 @@ local function formatRecentCallLabel(createdAt)
     return ('%s:%s'):format(os.date('%H'), os.date('%M'))
 end
 
-local function toTrimmedLimitedString(value, maxLen)
-    local text = toCleanString(value)
-    if not text then
-        return nil
-    end
-
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-
-    return text
-end
+local toTrimmedLimitedString = ToOptionalString
 
 local function normalizeContactPhone(value)
     local cleaned = toTrimmedLimitedString(value, CONTACT_PHONE_MAX_LENGTH)
@@ -295,7 +249,7 @@ local function getRecentCallsByIdentifier(identifier, limit)
     local safeLimit = normalizeRecentCallsLimit(limit)
 
     local rows = MySQL.query.await(
-        ('SELECT `phone_number`, `display_name`, `call_type`, `anonymous`, `created_at` FROM `%s` WHERE `identifier` = ? ORDER BY `id` DESC LIMIT ?')
+        ('SELECT `id`, `phone_number`, `display_name`, `call_type`, `anonymous`, `created_at`, UNIX_TIMESTAMP(`created_at`) AS `ts` FROM `%s` WHERE `identifier` = ? ORDER BY `id` DESC LIMIT ?')
         :format(RECENT_CALLS_TABLE),
         { identifier, safeLimit }
     ) or {}
@@ -306,11 +260,13 @@ local function getRecentCallsByIdentifier(identifier, limit)
         local number = toCleanString(row.phone_number)
         if number then
             recentCalls[#recentCalls + 1] = {
+                id = tonumber(row.id),
                 name = toCleanString(row.display_name) or number,
                 number = number,
                 type = normalizeCallType(row.call_type),
                 anonymous = tonumber(row.anonymous) == 1,
-                time = formatRecentCallLabel(row.created_at)
+                time = formatRecentCallLabel(row.created_at),
+                date = tonumber(row.ts)
             }
         end
     end
@@ -345,6 +301,7 @@ local function getRecentCallsByHistoryNumber(ownerPhone, limit)
         '`self`.`is_outgoing`',
         '`self`.`answer_status`',
         '`self`.`created_at`',
+        'UNIX_TIMESTAMP(`self`.`created_at`) AS `ts`',
         peerPhoneSubquery
     }
 
@@ -392,7 +349,8 @@ local function getRecentCallsByHistoryNumber(ownerPhone, limit)
                 number = number,
                 type = mapHistoryCallType(row),
                 anonymous = false,
-                time = formatRecentCallLabel(timeSource)
+                time = formatRecentCallLabel(timeSource),
+                date = tonumber(row.ts)
             }
         end
     end
@@ -621,24 +579,7 @@ local function deleteContactByOwnerPhone(ownerPhone, targetPhone)
     return (tonumber(deletedRows) or 0) > 0
 end
 
-local function getSourceByPhoneNumber(phoneNumber)
-    local targetKey = toPhoneKey(phoneNumber)
-    if not targetKey then
-        return nil
-    end
-
-    for _, playerId in ipairs(GetPlayers()) do
-        local src = tonumber(playerId)
-        if src then
-            local phone = getPhoneBySource(src)
-            if phone and toPhoneKey(phone) == targetKey then
-                return src
-            end
-        end
-    end
-
-    return nil
-end
+local getSourceByPhoneNumber = GetSourceByPhoneNumber
 
 local function setSourceCallState(src, inCall)
     local identifier = getPlayerIdentifier(src)
@@ -649,53 +590,92 @@ local function setSourceCallState(src, inCall)
     callStates[identifier] = inCall == true
 end
 
-local function clearActiveCallBySource(src)
-    for key, call in pairs(activeCalls) do
-        if call.caller == src or call.target == src then
-            activeCalls[key] = nil
-        end
-    end
+local MAX_CALL_MEMBERS = 5
+-- Who may leave a voicemail for whom: set when a call starts ringing, cleared when it is answered.
+local voicemailAllowed = {}
+
+-- True when `ownerPhone` has blocked `otherPhone` in their contacts.
+function PhoneIsBlocked(ownerPhone, otherPhone)
+    local owner = normalizeContactPhone(ownerPhone)
+    local other = normalizeContactPhone(otherPhone)
+    if not owner or not other then return false end
+
+    local hit = MySQL.scalar.await(
+        ('SELECT 1 FROM `%s` WHERE `owner_phone` = ? AND `target_phone` = ? AND `block` = 1 LIMIT 1'):format(CONTACTS_TABLE),
+        { owner, other }
+    )
+    return hit ~= nil
 end
 
-local function getCounterpartySource(src, callData)
-    if type(callData) == 'table' then
-        local callIdKey = toCallIdKey(callData.CallId)
-        if callIdKey then
-            local active = activeCalls[callIdKey]
-            if active then
-                if active.caller == src then
-                    return active.target
-                end
-                if active.target == src then
-                    return active.caller
-                end
+local function countKeys(t)
+    local n = 0
+    for _ in pairs(t) do n += 1 end
+    return n
+end
+
+-- Sends every answered member the other people in the call. Server ids are used for voice muting.
+local function pushMembers(key, call)
+    for src in pairs(call.members) do
+        local list = {}
+        for _, other in ipairs(call.order) do
+            if other ~= src and (call.members[other] or call.ringing[other]) then
+                list[#list + 1] = {
+                    id = other,
+                    number = not call.hidden[other] and getPhoneBySource(other) or nil,
+                    live = call.members[other] == true,
+                    muted = call.muted[other] == true,
+                }
             end
         end
-
-        local targetData = type(callData.TargetData) == 'table' and callData.TargetData or callData
-        local targetSource = getSourceByPhoneNumber(targetData.number)
-        if targetSource and targetSource ~= src then
-            return targetSource
-        end
+        TriggerClientEvent('SY_SmartPhone:client:CallMembers', src, tonumber(key), list)
     end
-
-    return nil
 end
 
-RegisterNetEvent('SY_SmartPhone:server:CancelCall', function(contactData)
+local function endCall(key, call, except)
+    activeCalls[key] = nil
+    for _, src in ipairs(call.order) do
+        if src ~= except and (call.members[src] or call.ringing[src]) then
+            TriggerClientEvent('SY_SmartPhone:client:CancelCall', src)
+        end
+    end
+end
+
+local function leaveCall(src, key)
+    local call = activeCalls[key]
+    if not call then return end
+
+    if call.ringing[src] then
+        call.ringing[src] = nil
+        -- The person first rung declined or missed it: the call is over.
+        if not call.started then return endCall(key, call, src) end
+        return pushMembers(key, call)
+    end
+
+    if not call.members[src] then return end
+    call.members[src] = nil
+    call.muted[src] = nil
+
+    if not call.started or countKeys(call.members) < 2 then
+        return endCall(key, call, src)
+    end
+    pushMembers(key, call)
+end
+
+local function leaveAllCalls(src)
+    for key, call in pairs(activeCalls) do
+        if call.members[src] or call.ringing[src] then
+            leaveCall(src, key)
+        end
+    end
+end
+
+RegisterNetEvent('SY_SmartPhone:server:CancelCall', function(callData)
     local src = source
-    local targetSource = getCounterpartySource(src, contactData)
-
-    if targetSource then
-        TriggerClientEvent('SY_SmartPhone:client:CancelCall', targetSource)
+    local key = type(callData) == 'table' and toCallIdKey(callData.CallId) or nil
+    if key and activeCalls[key] then
+        return leaveCall(src, key)
     end
-
-    local callIdKey = type(contactData) == 'table' and toCallIdKey(contactData.CallId) or nil
-    if callIdKey then
-        activeCalls[callIdKey] = nil
-    else
-        clearActiveCallBySource(src)
-    end
+    leaveAllCalls(src)
 end)
 
 RegisterNetEvent('SY_SmartPhone:server:SetCallState', function(inCall)
@@ -712,16 +692,16 @@ RegisterNetEvent('SY_SmartPhone:server:AddRecentCall', function(callType, data)
     saveRecentCallBySource(src, normalizedType, payload)
 
     local targetSource = getSourceByPhoneNumber(payload.number)
-    if not targetSource or targetSource == src then
+    if not targetSource or targetSource == src or PhoneBatteryIsDead(targetSource) or PhoneBatteryIsDead(src) then
         return
     end
 
     local callerNumber = getPhoneBySource(src) or tostring(src)
-    local callerName = getPlayerNameBySource(src, callerNumber)
+    local hidden = payload.anonymous == true or PhoneQuick(src, 'hideNumber')
     local targetPayload = {
-        name = callerName,
-        number = callerNumber,
-        anonymous = payload.anonymous == true
+        name = not hidden and getPlayerNameBySource(src, callerNumber) or nil,
+        number = not hidden and callerNumber or nil,
+        anonymous = hidden
     }
 
     TriggerClientEvent('SY_SmartPhone:client:AddRecentCall', targetSource, targetPayload, label, 'outgoing')
@@ -732,32 +712,101 @@ RegisterNetEvent('SY_SmartPhone:server:CallContact', function(targetData, callId
     local src = source
     local payload = type(targetData) == 'table' and targetData or {}
     local targetSource = getSourceByPhoneNumber(payload.number)
+    local key = toCallIdKey(tonumber(callId))
 
-    if not targetSource or targetSource == src then
-        return
-    end
+    if not targetSource or targetSource == src or not key or activeCalls[key] then return end
 
     local callerNumber = getPhoneBySource(src) or tostring(src)
-    local safeCallId = tonumber(callId) or math.random(100000, 999999)
-    local callIdKey = toCallIdKey(safeCallId)
-    if callIdKey then
-        activeCalls[callIdKey] = {
-            caller = src,
-            target = targetSource
-        }
-    end
+    if PhoneIsBlocked(getPhoneBySource(targetSource), callerNumber) then return end
+    if PhoneQuick(src, 'airplaneMode') or PhoneQuick(targetSource, 'airplaneMode') then return end
+    anonymousCall = anonymousCall == true or PhoneQuick(src, 'hideNumber')
 
-    TriggerClientEvent('SY_SmartPhone:client:GetCalled', targetSource, callerNumber, safeCallId, anonymousCall == true)
+    activeCalls[key] = {
+        caller = src,
+        started = false,
+        order = { src, targetSource },
+        members = { [src] = true },
+        ringing = { [targetSource] = true },
+        hidden = { [src] = anonymousCall == true or nil },
+        muted = {},
+    }
+    voicemailAllowed[src] = { phone = toPhoneKey(payload.number), expires = os.time() + 300 }
+
+    TriggerClientEvent('SY_SmartPhone:client:GetCalled', targetSource, not anonymousCall and callerNumber or nil, tonumber(key), anonymousCall == true)
 end)
 
 RegisterNetEvent('SY_SmartPhone:server:AnswerCall', function(callData)
     local src = source
-    local targetSource = getCounterpartySource(src, callData)
-    if not targetSource then
-        return
+    local key = type(callData) == 'table' and toCallIdKey(callData.CallId) or nil
+    local call = key and activeCalls[key]
+    if not call or not call.ringing[src] then return end
+
+    call.ringing[src] = nil
+    call.members[src] = true
+
+    if not call.started then
+        call.started = true
+        voicemailAllowed[call.caller] = nil
+        TriggerClientEvent('SY_SmartPhone:client:AnswerCall', call.caller)
+    end
+    pushMembers(key, call)
+end)
+
+-- Rings another number into a call that is already going. Returns ok, locale key of the error.
+lib.callback.register('SY_SmartPhone:server:AddToCall', function(source, callId, number)
+    local key = toCallIdKey(tonumber(callId))
+    local call = key and activeCalls[key]
+    if not call or not call.started or not call.members[source] then return false, 'phone.unableToCall' end
+    if countKeys(call.members) + countKeys(call.ringing) >= MAX_CALL_MEMBERS then return false, 'phone.callFull' end
+
+    local targetSource = getSourceByPhoneNumber(number)
+    if not targetSource or PhoneBatteryIsDead(targetSource) or PhoneQuick(targetSource, 'airplaneMode') then
+        return false, 'phone.numberOffline'
+    end
+    if targetSource == source or call.members[targetSource] or call.ringing[targetSource] then
+        return false, 'phone.unableToCall'
     end
 
-    TriggerClientEvent('SY_SmartPhone:client:AnswerCall', targetSource)
+    local identifier = getPlayerIdentifier(targetSource)
+    if identifier and callStates[identifier] then return false, 'phone.busy' end
+
+    local callerNumber = getPhoneBySource(source) or tostring(source)
+    if PhoneIsBlocked(getPhoneBySource(targetSource), callerNumber) then return false, 'phone.unableToCall' end
+
+    call.ringing[targetSource] = true
+    call.order[#call.order + 1] = targetSource
+    local hidden = call.hidden[source] == true
+    TriggerClientEvent('SY_SmartPhone:client:GetCalled', targetSource, not hidden and callerNumber or nil, tonumber(key), hidden)
+    pushMembers(key, call)
+    return true
+end)
+
+-- Voice mute is applied by the other members' clients, so the server only relays it.
+RegisterNetEvent('SY_SmartPhone:server:CallMute', function(callId, muted)
+    local src = source
+    local key = toCallIdKey(tonumber(callId))
+    local call = key and activeCalls[key]
+    if not call or not call.members[src] then return end
+
+    call.muted[src] = muted == true or nil
+    pushMembers(key, call)
+end)
+
+-- Relays who is talking for the call pill's wave; a muted member reads as silent.
+RegisterNetEvent('SY_SmartPhone:server:CallTalking', function(callId, talking)
+    local src = source
+    local key = toCallIdKey(tonumber(callId))
+    local call = key and activeCalls[key]
+    if not call or not call.members[src] then return end
+    -- The client sends every 250 ms at most; this only stops a flood.
+    if TooSoon(src, 'callTalking', 100) then return end
+
+    local value = talking == true and not call.muted[src]
+    for other in pairs(call.members) do
+        if other ~= src then
+            TriggerClientEvent('SY_SmartPhone:client:CallTalking', other, src, value)
+        end
+    end
 end)
 
 lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, contactData)
@@ -771,8 +820,21 @@ lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, cont
         return false, true
     end
 
+    if PhoneQuick(source, 'airplaneMode') then
+        return false, true
+    end
+
+    -- A phone with a dead battery or in airplane mode cannot be reached.
+    if PhoneBatteryIsDead(targetSource) or PhoneQuick(targetSource, 'airplaneMode') then
+        return false, false
+    end
+
     local targetIdentifier = getPlayerIdentifier(targetSource)
     if targetIdentifier and callStates[targetIdentifier] then
+        return false, true
+    end
+
+    if PhoneIsBlocked(getPhoneBySource(targetSource), getPhoneBySource(source)) then
         return false, true
     end
 
@@ -960,6 +1022,126 @@ end)
 
 -- GetSelfPhoneData registered in server/functions.lua
 
+-- Recent calls: delete some or all of your own (only the built-in table supports it).
+lib.callback.register('SY_SmartPhone:server:DeleteRecentCalls', function(source, ids)
+    local identifier = getPlayerIdentifier(source)
+    if RECENT_CALLS_STORAGE ~= 'legacy' or not identifier then return false end
+
+    if ids == 'all' then
+        MySQL.update.await(('DELETE FROM `%s` WHERE `identifier` = ?'):format(RECENT_CALLS_TABLE), { identifier })
+        return true
+    end
+
+    local clean = {}
+    for _, value in ipairs(type(ids) == 'table' and ids or {}) do
+        local id = math.floor(tonumber(value) or 0)
+        if id > 0 and #clean < 200 then clean[#clean + 1] = id end
+    end
+    if #clean == 0 then return false end
+
+    MySQL.update.await(
+        ('DELETE FROM `%s` WHERE `identifier` = ? AND `id` IN (%s)')
+            :format(RECENT_CALLS_TABLE, ('?'):rep(#clean, ', ')),
+        { identifier, table.unpack(clean) }
+    )
+    return true
+end)
+
+-- Voicemail -------------------------------------------------------------------
+
+local VOICEMAIL_TABLE = 'sy_smartphone_voicemails'
+local VOICEMAIL_AUDIO_LIMIT = 400000 -- base64 characters, about 60 s of webm/opus
+local MAX_VOICEMAIL_SECONDS = 60
+
+local function ensureVoicemailTable()
+    MySQL.query.await(([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `owner_phone` VARCHAR(50) NOT NULL,
+            `caller_phone` VARCHAR(50) NULL,
+            `hidden` TINYINT(1) NOT NULL DEFAULT 0,
+            `audio` MEDIUMTEXT NOT NULL,
+            `duration` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_owner` (`owner_phone`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]]):format(VOICEMAIL_TABLE))
+end
+
+local function getVoicemails(phone)
+    local rows = MySQL.query.await(([[
+        SELECT `id`, `caller_phone`, `hidden`, `audio`, `duration`, `is_read`, UNIX_TIMESTAMP(`created_at`) AS `ts`
+        FROM `%s` WHERE `owner_phone` = ? ORDER BY `id` DESC LIMIT 50
+    ]]):format(VOICEMAIL_TABLE), { phone }) or {}
+
+    local list = {}
+    for _, row in ipairs(rows) do
+        local hidden = tonumber(row.hidden) == 1
+        list[#list + 1] = {
+            id = tonumber(row.id),
+            phone = not hidden and toCleanString(row.caller_phone) or nil,
+            hidden = hidden,
+            url = row.audio,
+            duration = tonumber(row.duration) or 0,
+            read = tonumber(row.is_read) == 1,
+            date = tonumber(row.ts)
+        }
+    end
+    return list
+end
+
+lib.callback.register('SY_SmartPhone:server:GetVoicemails', function(source)
+    local phone = getPhoneBySource(source)
+    return phone and getVoicemails(phone) or {}
+end)
+
+-- action: 'read' or 'delete', only on your own voicemails.
+lib.callback.register('SY_SmartPhone:server:UpdateVoicemail', function(source, id, action)
+    local phone = getPhoneBySource(source)
+    local safeId = math.floor(tonumber(id) or 0)
+    if not phone or safeId < 1 then return false end
+
+    local sql = action == 'delete'
+        and 'DELETE FROM `%s` WHERE `id` = ? AND `owner_phone` = ?'
+        or 'UPDATE `%s` SET `is_read` = 1 WHERE `id` = ? AND `owner_phone` = ?'
+    MySQL.update.await(sql:format(VOICEMAIL_TABLE), { safeId, phone })
+    return true
+end)
+
+-- Leaves a recorded message for a number that did not answer.
+lib.callback.register('SY_SmartPhone:server:LeaveVoicemail', function(source, payload)
+    local data = type(payload) == 'table' and payload or {}
+    local caller = getPhoneBySource(source)
+    local target = normalizeContactPhone(data.number)
+    local audio = type(data.audio) == 'string' and data.audio or ''
+    local duration = math.floor(tonumber(data.duration) or 0)
+
+    if not caller or not target or toPhoneKey(target) == toPhoneKey(caller) then return false end
+    if #audio > VOICEMAIL_AUDIO_LIMIT or not audio:match('^data:audio/[%w%-%.%+]+[%w;=%-%.]*;base64,[%w%+/=]+$') then
+        return false
+    end
+    if duration < 1 or duration > MAX_VOICEMAIL_SECONDS then return false end
+
+    -- Only right after ringing this number without an answer.
+    local allowed = voicemailAllowed[source]
+    if not allowed or allowed.expires < os.time() or allowed.phone ~= toPhoneKey(target) then return false end
+    voicemailAllowed[source] = nil
+
+    MySQL.insert.await(
+        ('INSERT INTO `%s` (`owner_phone`, `caller_phone`, `hidden`, `audio`, `duration`) VALUES (?, ?, ?, ?, ?)')
+            :format(VOICEMAIL_TABLE),
+        { target, caller, data.anonymous == true and 1 or 0, audio, duration }
+    )
+
+    local targetSource = getSourceByPhoneNumber(target)
+    if targetSource then
+        TriggerClientEvent('SY_SmartPhone:client:voicemailsUpdate', targetSource, getVoicemails(target))
+    end
+    return true
+end)
+
 CreateThread(function()
     RECENT_CALLS_TABLE = sanitizeTableName(Config.PhoneRecentCallsTableName, DEFAULT_RECENT_CALLS_TABLE)
     local detectedStorage = detectRecentCallsStorage()
@@ -980,6 +1162,7 @@ CreateThread(function()
     end
 
     ensureContactsTable()
+    ensureVoicemailTable()
 end)
 
 AddEventHandler('playerDropped', function()
@@ -989,5 +1172,108 @@ AddEventHandler('playerDropped', function()
         callStates[identifier] = nil
     end
 
-    clearActiveCallBySource(src)
+    leaveAllCalls(src)
+    voicemailAllowed[src] = nil
+end)
+
+-- Video calls --------------------------------------------------------------------------------
+-- The server never carries video: it hands out ICE servers (ServerConfig.VideoCall) and relays
+-- the WebRTC handshake between the two members of a live 1:1 call.
+
+local PUBLIC_ICE = {
+    { urls = 'stun:stun.l.google.com:19302' },
+    { urls = { 'turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478' }, username = 'peerjs', credential = 'peerjsp' },
+}
+local cloudflareIce, cloudflareIceUntil = nil, 0
+
+local function videoConfig()
+    local config = ServerConfig and ServerConfig.VideoCall
+    return type(config) == 'table' and config.enabled == true and config or nil
+end
+
+-- Cloudflare TURN: short-lived credentials from the key, shared by everyone for 30 minutes.
+local function cloudflareIceServers(cloudflare)
+    if cloudflareIce and os.time() < cloudflareIceUntil then return cloudflareIce end
+    if type(cloudflare) ~= 'table' or (cloudflare.keyId or '') == '' or (cloudflare.apiToken or '') == '' then
+        print('[SY_SmartPhone] ServerConfig.VideoCall.cloudflare needs keyId and apiToken')
+        return nil
+    end
+
+    local pending = promise.new()
+    PerformHttpRequest(
+        ('https://rtc.live.cloudflare.com/v1/turn/keys/%s/credentials/generate-ice-servers'):format(cloudflare.keyId),
+        function(status, body)
+            if pending.state == 0 then pending:resolve({ status = status, body = body }) end
+        end,
+        'POST', json.encode({ ttl = 7200 }),
+        { Authorization = 'Bearer ' .. cloudflare.apiToken, ['Content-Type'] = 'application/json' }
+    )
+    SetTimeout(8000, function()
+        if pending.state == 0 then pending:resolve({ status = 0 }) end
+    end)
+
+    local response = Citizen.Await(pending)
+    local ok, decoded = pcall(json.decode, response.body or '')
+    local servers = ok and type(decoded) == 'table' and decoded.iceServers
+    if response.status ~= 200 and response.status ~= 201 or type(servers) ~= 'table' then
+        print(('[SY_SmartPhone] Cloudflare TURN request failed (HTTP %s)'):format(tostring(response.status)))
+        return nil
+    end
+    -- The older endpoint returns one server object, the newer one a list.
+    if servers.urls then servers = { servers } end
+
+    cloudflareIce, cloudflareIceUntil = servers, os.time() + 1800
+    return servers
+end
+
+local function iceServers(config)
+    if config.provider == 'cloudflare' then return cloudflareIceServers(config.cloudflare), config.hideIp == true end
+    if config.provider == 'coturn' then
+        local coturn = type(config.coturn) == 'table' and config.coturn or {}
+        if type(coturn.urls) ~= 'table' or #coturn.urls == 0 then
+            print('[SY_SmartPhone] ServerConfig.VideoCall.coturn needs urls')
+            return nil
+        end
+        return { { urls = coturn.urls, username = coturn.username, credential = coturn.credential } }, config.hideIp == true
+    end
+    return PUBLIC_ICE, false
+end
+
+--- The live call this player is in, and the other member, when it is a 1:1 call.
+local function videoPeer(src)
+    for _, call in pairs(activeCalls) do
+        if call.started and call.members[src] then
+            local other
+            for member in pairs(call.members) do
+                if member ~= src then
+                    if other then return nil end
+                    other = member
+                end
+            end
+            return other
+        end
+    end
+end
+
+lib.callback.register('SY_SmartPhone:server:video:config', function(source)
+    local config = videoConfig()
+    if not config or not videoPeer(source) or TooSoon(source, 'videoIce', 2000) then return { enabled = config ~= nil } end
+
+    local servers, relayOnly = iceServers(config)
+    if not servers then return { enabled = false } end
+    return { enabled = true, iceServers = servers, relayOnly = relayOnly }
+end)
+
+local VIDEO_SIGNALS = { offer = true, answer = true, ice = true, stop = true }
+
+RegisterNetEvent('SY_SmartPhone:server:video:signal', function(payload)
+    local src = source
+    if not videoConfig() or type(payload) ~= 'table' or not VIDEO_SIGNALS[payload.kind] then return end
+    if payload.role ~= 'o' and payload.role ~= 'a' then return end
+    if payload.data ~= nil and (type(payload.data) ~= 'string' or #payload.data > 20000) then return end
+
+    local other = videoPeer(src)
+    if other then
+        TriggerClientEvent('SY_SmartPhone:client:video:signal', other, { kind = payload.kind, role = payload.role, data = payload.data })
+    end
 end)

@@ -1,84 +1,282 @@
-.placeholder {
-  color: rgba(255, 255, 255, 0.5);
-  text-align: center;
-  padding: 1rem;
+/* Layout and sizes follow codem's camera (.cmx-*). */
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  user-select: none;
 }
 
-.previewImage {
-  min-width: 100%;
-  min-height: 100%;
-  object-fit: cover;
-  display: block;
+.viewfinder {
+  position: absolute;
+  inset: 0;
+  container-type: size;
 }
 
-/* Bottom bar - capture area */
-.bottomBar {
+/* Live picture. On a sideways phone it is turned back so the world stays upright. */
+.feed {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100cqw;
+  height: 100cqh;
+  object-fit: contain;
+  transform: translate(-50%, -50%) rotate(var(--feed-rotate, 0deg));
+
+  &[data-sideways] {
+    width: 100cqh;
+    height: 100cqw;
+  }
+}
+
+.top {
+  position: absolute;
+  top: calc(58 * var(--u));
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  pointer-events: none;
+}
+
+.timer,
+.frozen {
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  border-radius: calc(8 * var(--u));
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: #1c1c1e99;
+}
+
+.timer {
+  &::before {
+    content: '';
+    display: inline-block;
+    width: calc(6 * var(--u));
+    height: calc(6 * var(--u));
+    margin-right: calc(6 * var(--u));
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: middle;
+  }
+
+  &[data-on] {
+    background: #ff3b30;
+  }
+}
+
+.filtersBtn {
+  position: absolute;
+  right: calc(18 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  border-radius: 50%;
+  font-size: calc(18 * var(--u));
+  background: #1c1c1e99;
+  pointer-events: auto;
+
+  &[data-on] {
+    color: #000;
+    background: #ffd60a;
+  }
+}
+
+.filters {
+  display: flex;
+  gap: calc(10 * var(--u));
+  width: 100%;
+  padding: 0 calc(16 * var(--u)) calc(14 * var(--u));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  flex-shrink: 0;
+  font-size: calc(10 * var(--u));
+  color: #ffffffb3;
+
+  &[data-active] {
+    color: #ffd60a;
+  }
+}
+
+.swatch {
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff33;
+
+  [data-active] > & {
+    box-shadow: 0 0 0 calc(2 * var(--u)) #ffd60a;
+  }
+}
+
+.zooms {
+  display: flex;
+  gap: calc(4 * var(--u));
+  margin-bottom: calc(12 * var(--u));
+  padding: calc(4 * var(--u));
+  border-radius: calc(20 * var(--u));
+  background: #1c1c1e80;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  border-radius: 50%;
+  font-size: calc(11 * var(--u));
+  font-weight: 600;
+  color: #fff;
+
+  &[data-active] {
+    color: #ffd60a;
+    background: #00000080;
+  }
+}
+
+.bottom {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  height: 100px;
-  padding-bottom: env(safe-area-inset-bottom, 12px);
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.5) 0%,
-    rgba(0, 0, 0, 0.2) 50%,
-    transparent 100%
-  );
-  z-index: 2;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(40 * var(--u)) 0 calc(42 * var(--u));
+  background: linear-gradient(#0000 0%, #0000008c 45%, #000000c7 100%);
 }
 
-/* iOS-style capture button - white circle with inner circle */
-.captureButton {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.35);
-  border: 4px solid rgba(255, 255, 255, 0.9);
+.modes {
+  position: relative;
+  width: 100%;
+  height: calc(40 * var(--u));
+  overflow: hidden;
+}
+
+.modesTrack {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  margin-left: calc(-45 * var(--u));
+  transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mode {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition:
-    transform 0.1s ease,
-    background 0.2s ease;
+  width: calc(90 * var(--u));
+  height: calc(40 * var(--u));
+  font-size: calc(13 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(1.2 * var(--u));
+  text-transform: uppercase;
+  color: #ffffff9e;
+  transition: color 0.25s;
+
+  &[data-active] {
+    color: #ffd60a;
+  }
 }
 
-.captureButton:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.45);
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: calc(14 * var(--u));
+  padding: 0 calc(36 * var(--u));
 }
 
-.captureButton:active:not(:disabled) {
-  transform: scale(0.95);
+.thumb {
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  overflow: hidden;
+  border-radius: calc(12 * var(--u));
+  background: #1c1c1e99;
+  box-shadow: 0 0 0 calc(2 * var(--u)) #ffffffe6;
+  transition: transform 0.15s;
+
+  &:active {
+    transform: scale(0.92);
+  }
 }
 
-.captureButton:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
+.shutter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 calc(4 * var(--u)) #fff;
+
+  &:disabled {
+    opacity: 0.7;
+  }
 }
 
-.captureInner {
-  width: 56px;
-  height: 56px;
+.shutterCore {
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
   border-radius: 50%;
   background: #fff;
+  transition:
+    background-color 0.2s,
+    transform 0.12s;
+
+  .shutter:active & {
+    transform: scale(0.9);
+  }
+
+  [data-video] & {
+    background: #ff3b30;
+  }
+
+  /* Recording: a rounded square, as on iOS. */
+  [data-recording] & {
+    width: calc(30 * var(--u));
+    height: calc(30 * var(--u));
+    border-radius: calc(6 * var(--u));
+  }
 }
 
-/* Recent photo thumbnail - bottom left like iOS */
-.recentThumb {
-  position: absolute;
-  left: 16px;
-  bottom: 24px;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  z-index: 3;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-}
+.flip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  border-radius: 50%;
+  font-size: calc(26 * var(--u));
+  background: #1c1c1e73;
+  box-shadow: inset 0 0 0 1px #ffffff24;
+  backdrop-filter: blur(calc(16 * var(--u))) saturate(160%);
+  transition: transform 0.15s;
 
-.recentThumb:hover {
-  border-color: rgba(255, 255, 255, 0.9);
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &[aria-pressed='true'] {
+    color: #ffd60a;
+  }
 }
 
 /* Flash overlay when photo is taken */
@@ -103,6 +301,48 @@
   }
 }
 
-.carouselControl {
-  color: rgba(255, 255, 255, 0.8);
+/* Key hints on the game screen (portaled to body, so plain px). */
+.keys {
+  position: fixed;
+  z-index: 1000;
+  top: 24px;
+  left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  font:
+    500 14px/1 Roboto,
+    sans-serif;
+  color: #fff;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px 6px 6px;
+    width: fit-content;
+    border-radius: 8px;
+    background: #000000a6;
+  }
+
+  & span {
+    display: flex;
+    gap: 4px;
+  }
+
+  & kbd {
+    min-width: 26px;
+    padding: 5px 7px;
+    border-radius: 5px;
+    background: #fff;
+    color: #000;
+    font:
+      700 12px/1 Roboto,
+      sans-serif;
+    text-align: center;
+  }
 }

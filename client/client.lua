@@ -1,25 +1,19 @@
-local resource_name = GetCurrentResourceName()
-PhoneData = PhoneData or {}
-PhoneData.isOpen = PhoneData.isOpen == true
-PhoneData.IsDead = PhoneData.IsDead == true
-PhoneData.AnimationData = PhoneData.AnimationData or { lib = nil, anim = nil }
-PhoneData.CallData = PhoneData.CallData or {
-  InCall = false,
-  CallType = nil,
-  AnsweredCall = false,
-  TargetData = {},
-  CallId = nil
-}
-PhoneData.PlayerData = PhoneData.PlayerData or { charinfo = { phone = '' } }
-PhoneData.Contacts = PhoneData.Contacts or {}
-PhoneData.RecentCalls = PhoneData.RecentCalls or {}
+local resourceName = GetCurrentResourceName()
+EnsurePhoneData()
 
 local DISPLAY_CONTROL_ACTIONS = {
   1, 2, 3, 4, 5, 6,
   263, 264, 257,
   140, 141, 142, 143,
-  177, 200, 202, 322, 245,
+  177, 199, 200, 202, 322, 245,
+  -- Mouse wheel: weapon wheel, vehicle radio/weapon, camera zoom.
+  14, 15, 16, 17, 81, 82, 99, 100, 241, 242, 261, 262,
 }
+
+-- The Esc that closes the phone is still held when focus returns to the game.
+local blockPauseUntil = 0
+-- A closed phone peeking with something to tap (an SDrop request) holds the cursor until then.
+local peekFocusUntil = 0
 
 local function disableDisplayControlActions()
   for i = 1, #DISPLAY_CONTROL_ACTIONS do
@@ -27,31 +21,28 @@ local function disableDisplayControlActions()
   end
 end
 
+--- Gives a peeking (closed) phone the cursor for `ms` so its card can be tapped; the player keeps
+--- walking, as with the camera. `0` hands the cursor back. Does nothing while the phone is open.
+function SetPeekFocus(ms)
+  if PhoneData.isOpen then return end
+
+  local on = (tonumber(ms) or 0) > 0
+  peekFocusUntil = on and GetGameTimer() + ms or 0
+  SetNuiFocus(on, on)
+  SetNuiFocusKeepInput(on)
+end
+
 local function notifyUnavailable(message)
-  local text = type(message) == 'string' and message or
-  (Locale and type(Locale.t) == 'function' and Locale.t('phone.actionUnavailable') or 'Action not available')
-
-  if lib and lib.notify then
-    lib.notify({
-      type = 'error',
-      title = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone',
-      description = text,
-      duration = 3000
-    })
-    return
-  end
-
-  print(('[SY_SmartPhone] %s'):format(text))
+  lib.notify({
+    type = 'error',
+    title = Locale.t('phone.title'),
+    description = type(message) == 'string' and message or Locale.t('phone.actionUnavailable'),
+    duration = 3000
+  })
 end
 
 local function pushPhoneUiConfigToWeb()
-  if not (lib and lib.callback and lib.callback.await) then
-    return
-  end
-
-  local ok, uiConfig = pcall(function()
-    return lib.callback.await('sy_smartphone:getPhoneUiConfig', false)
-  end)
+  local ok, uiConfig = pcall(lib.callback.await, 'sy_smartphone:getPhoneUiConfig', false)
   if not ok or type(uiConfig) ~= 'table' then
     return
   end
@@ -62,34 +53,22 @@ local function pushPhoneUiConfigToWeb()
   })
 end
 
-local function syncSelfPhoneData()
-  if type(SyncSelfPhoneData) == 'function' then
-    SyncSelfPhoneData()
-  end
-end
-
 local phoneSystemInitialized = false
 
-local function refreshSelfPhoneAndUiConfig()
-  syncSelfPhoneData()
-  pushPhoneUiConfigToWeb()
-end
-
 local function initPhoneSystem()
-  if phoneSystemInitialized then
-    return
-  end
+  if phoneSystemInitialized then return end
+
   phoneSystemInitialized = true
-  refreshSelfPhoneAndUiConfig()
-  if lib and lib.notify then
-    lib.notify({
-      type = 'success',
-      title = NotificationTitle or (Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone'),
-      description = Locale and type(Locale.t) == 'function' and Locale.t('phone.systemLoaded') or
-      'Phone system loaded successfully',
-      duration = 4000
-    })
-  end
+  Wait(500)
+  SyncSelfPhoneData()
+  pushPhoneUiConfigToWeb()
+  PhoneBattery.Refresh()
+  lib.notify({
+    type = 'success',
+    title = Locale.t('phone.title'),
+    description = Locale.t('phone.systemLoaded'),
+    duration = 4000
+  })
 end
 
 local function hasAnsweredCallInProgress()
@@ -102,25 +81,14 @@ local function hasAnyCallInProgress()
   return callData and callData.InCall
 end
 
-local function stopPhoneAnimationFallback()
-  local animationLib = PhoneData.AnimationData and PhoneData.AnimationData.lib or nil
-  local animationName = PhoneData.AnimationData and PhoneData.AnimationData.anim or nil
-  if type(animationLib) == 'string' and type(animationName) == 'string' then
-    StopAnimTask(PlayerPedId(), animationLib, animationName, 2.5)
-  end
-
-  if PhoneData.AnimationData then
-    PhoneData.AnimationData.lib = nil
-    PhoneData.AnimationData.anim = nil
-  end
-
-  deletePhone()
-end
-
 local function openNui(open)
   local shouldOpen = open == true
   local wasOpen = PhoneData.isOpen == true
   PhoneData.isOpen = shouldOpen
+  peekFocusUntil = 0
+  if wasOpen and not shouldOpen then
+    blockPauseUntil = GetGameTimer() + 500
+  end
 
   SetNuiFocus(shouldOpen, shouldOpen)
   if type(SetNuiFocusKeepInput) == 'function' then
@@ -180,19 +148,28 @@ local function openNui(open)
       return
     end
 
-    if type(StopPhoneAnimation) == 'function' then
-      StopPhoneAnimation(true)
-      return
-    end
-
-    stopPhoneAnimationFallback()
+    StopPhoneAnimation()
   end)
 end
 
 CreateThread(function()
   while true do
     if PhoneData.isOpen then
-      disableDisplayControlActions()
+      if not PhoneData.isCameraOpen then
+        disableDisplayControlActions()
+      end
+      Wait(0)
+    elseif peekFocusUntil > 0 then
+      if GetGameTimer() >= peekFocusUntil then
+        SetPeekFocus(0)
+      else
+        -- The mouse moves the cursor, not the camera or the gun.
+        disableDisplayControlActions()
+      end
+      Wait(0)
+    elseif GetGameTimer() < blockPauseUntil then
+      DisableControlAction(0, 199, true)
+      DisableControlAction(0, 200, true)
       Wait(0)
     else
       Wait(250)
@@ -200,32 +177,47 @@ CreateThread(function()
   end
 end)
 
-CreateThread(function()
-  -- Wait for player to be loaded before initializing phone system
-  local playerLoaded = false
-  local function onPlayerLoaded()
-    if playerLoaded then return end
-    playerLoaded = true
-    Wait(500)
-    initPhoneSystem()
-  end
+if Config.Framework == 'esx' then
+  RegisterNetEvent('esx:playerLoaded', initPhoneSystem)
 
-  RegisterNetEvent('esx:playerLoaded', onPlayerLoaded)
+  SetTimeout(5000, function()
+    if phoneSystemInitialized or GetResourceState('es_extended') ~= 'started' then return end
 
-  -- Fallback: if resource starts after player is already in game (e.g. resource restart)
-  Wait(5000)
-  if not playerLoaded then
     local ESX = exports['es_extended']:getSharedObject()
-    if ESX and type(ESX.GetPlayerData) == 'function' then
-      local pd = ESX.GetPlayerData()
-      if pd and (pd.identifier or pd.source) then
-        onPlayerLoaded()
-      end
+    local player = ESX and ESX.GetPlayerData()
+    if player and (player.identifier or player.source) then
+      initPhoneSystem()
     end
-  end
-end)
+  end)
+end
+
+if Config.Framework == 'qbcore' or Config.Framework == 'qbox' then
+  RegisterNetEvent('QBCore:Client:OnPlayerLoaded', initPhoneSystem)
+
+  -- Resource restarted while already logged in.
+  SetTimeout(5000, function()
+    if not phoneSystemInitialized and LocalPlayer.state.isLoggedIn then
+      initPhoneSystem()
+    end
+  end)
+end
+
+--- Closes the phone (used when the battery dies).
+function ClosePhone()
+  openNui(false)
+end
 
 RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhone or 'f1')
+
+local function openPhone()
+  if PhoneBattery.IsDead() then
+    notifyUnavailable(Locale.t('battery.dead'))
+    return
+  end
+
+  SyncSelfPhoneData()
+  openNui(true)
+end
 
 RegisterCommand('openPhone', function()
   if PhoneData.isOpen then
@@ -237,14 +229,10 @@ RegisterCommand('openPhone', function()
     return
   end
 
-  syncSelfPhoneData()
-  openNui(true)
+  openPhone()
 end, false)
 
-RegisterNetEvent('SY_SmartPhone:client:use_phone', function()
-  syncSelfPhoneData()
-  openNui(true)
-end)
+RegisterNetEvent('SY_SmartPhone:client:use_phone', openPhone)
 
 
 RegisterNUICallback('hide-ui', function(_, cb)
@@ -254,19 +242,11 @@ end)
 
 
 AddEventHandler('onResourceStop', function(resource)
-  if resource == resource_name then
-    openNui(false)
+  if resource ~= resourceName then return end
+
+  SetNuiFocus(false, false)
+  if type(SetNuiFocusKeepInput) == 'function' then
+    SetNuiFocusKeepInput(false)
   end
-end)
-
-RegisterNUICallback('getConfig', function(_, cb)
-  cb({
-    primaryColor = Config.PrimaryColor,
-    primaryShade = Config.PrimaryShade
-  })
-end)
-
-
-RegisterCommand('notify', function()
-  phoneNotification('Photos', 'This is a test notification', 'gallery')
+  StopPhoneAnimation()
 end)

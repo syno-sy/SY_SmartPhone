@@ -1,0 +1,29 @@
+/*
+ * Top-edge fade (codem masks its scrollers with 16u), driven by the scroll position in CSS.
+ * Mantine's scrollFade did this in JS: a ResizeObserver that read scrollHeight on every size
+ * change, forcing a layout that cost 25-30 ms each time an app opened.
+ */
+@property --phone-scroll-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.root > :global(.mantine-ScrollArea-viewport) {
+  /* At 0 (not scrolled, or nothing to scroll) the mask is solid: no fade. */
+  mask-image: linear-gradient(to bottom, transparent, black var(--phone-scroll-fade));
+  animation: phoneScrollFade linear both;
+  animation-timeline: scroll(self);
+  animation-range: 0 calc(16 * var(--u));
+}
+
+@keyframes phoneScrollFade {
+  to {
+    --phone-scroll-fade: calc(16 * var(--u));
+  }
+}
+
+/* Space after the last item when the scroller runs under a floating bar (set by AppTemplate). */
+.root > :global(.mantine-ScrollArea-viewport) > div {
+  padding-bottom: var(--phone-scroll-end, 0);
+}

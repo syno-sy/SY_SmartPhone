@@ -1,5 +1,11 @@
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+
 function Banking() {
-  return <div>Banking</div>;
+  return (
+    <PhoneAppPage>
+      <div>Banking</div>
+    </PhoneAppPage>
+  );
 }
 
 export default Banking;

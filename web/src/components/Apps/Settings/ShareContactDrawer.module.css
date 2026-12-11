@@ -1,0 +1,79 @@
+/* Matches codem's nearby-players sheet (.np-*); u = 1/956 of the device height. */
+.root {
+  --np-blue: #007aff;
+  --np-card: #f2f2f7;
+  --np-card-text: #000;
+  --np-soft: rgba(0, 0, 0, 0.05);
+
+  @mixin dark {
+    --np-blue: #0a84ff;
+    --np-card: #2c2c2e;
+    --np-card-text: #fff;
+    --np-soft: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  margin-bottom: calc(14 * var(--u));
+  font-size: calc(13 * var(--u));
+  font-weight: 500;
+  color: var(--np-blue);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(16 * var(--u)) calc(6 * var(--u));
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: calc(10 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(18 * var(--u));
+  transition: background-color 150ms ease;
+}
+
+.player:hover:not(:disabled) {
+  background-color: var(--np-soft);
+}
+
+.player:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: calc(62 * var(--u));
+  height: calc(62 * var(--u));
+  margin-bottom: calc(8 * var(--u));
+  border-radius: 50%;
+  background-color: var(--np-card);
+  color: var(--np-card-text);
+  font-size: calc(24 * var(--u));
+  font-weight: 500;
+  line-height: 1;
+}
+
+.name {
+  max-width: 100%;
+  font-size: calc(13 * var(--u));
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  padding: calc(16 * var(--u));
+  border-radius: calc(18 * var(--u));
+  background-color: var(--np-soft);
+  font-size: calc(13 * var(--u));
+}

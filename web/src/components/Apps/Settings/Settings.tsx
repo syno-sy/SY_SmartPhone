@@ -1,53 +1,47 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
 import { useStackNav } from '../../../hooks/useStackNav';
-import { setStatusBarOverride } from '../../../stores/statusBar';
-import HomeSettings from './HomeSettings';
-import classes from './Settings.module.css';
+import { useAppStatusBar } from '../appActive';
+import HomeSettings, { type SettingsPageId } from './HomeSettings';
 import About from './modules/About/About';
 import Account from './modules/Account/Account';
+import ActionButton from './modules/ActionButton/ActionButton';
+import AppIcons from './modules/AppIcons/AppIcons';
+import DateTime from './modules/DateTime/DateTime';
 import Display from './modules/Display/Display';
 import IslandZoo from './modules/IslandZoo/IslandZoo';
-import LockScreen from './modules/LockScreen/LockScreen';
+import Language from './modules/Language/Language';
+import Microphone from './modules/Microphone/Microphone';
+import Notifications from './modules/Notifications/Notifications';
+import Passcode from './modules/Passcode/Passcode';
+import Ringtones from './modules/Ringtones/Ringtones';
 import Wallpaper from './modules/Wallpaper/Wallpaper';
+import Widgets from './modules/Widgets/Widgets';
+import classes from './Settings.module.css';
 
-export type SettingsRouteName = string;
+export type SettingsRouteName = 'home' | SettingsPageId;
 
-type PageProps = {
-  push: (r: SettingsRouteName) => void;
-  back: () => void;
-};
-
-const SETTINGS_PAGES: Record<SettingsRouteName, (props: PageProps) => ReactNode> = {
-  home: ({ push }) => (
-    <HomeSettings
-      onOpenDisplay={() => push('display')}
-      onOpenLockScreen={() => push('lockScreen')}
-      onOpenIslandZoo={() => push('islandZoo')}
-      onOpenAbout={() => push('about')}
-      onOpenWallpaper={() => push('wallpaper')}
-      onOpenAccount={() => push('account')}
-    />
-  ),
-
-  display: ({ back }) => <Display onBack={back} />,
-  islandZoo: ({ back }) => <IslandZoo onBack={back} />,
-  lockScreen: ({ back }) => <LockScreen onBack={back} />,
-
-  wallpaper: ({ back }) => <Wallpaper onBack={back} />,
-
-  about: ({ back }) => <About onBack={back} />,
-  account: ({ back }) => <Account onBack={back} />,
+const PAGES: Record<SettingsPageId, ComponentType<{ onBack: () => void }>> = {
+  account: Account,
+  notifications: Notifications,
+  ringtones: Ringtones,
+  microphone: Microphone,
+  wallpaper: Wallpaper,
+  display: Display,
+  appIcons: AppIcons,
+  widgets: Widgets,
+  passcode: Passcode,
+  actionButton: ActionButton,
+  language: Language,
+  dateTime: DateTime,
+  islandZoo: IslandZoo,
+  about: About,
 };
 
 function Settings() {
   const { colorScheme } = useMantineColorScheme();
-  const settingsBackground = colorScheme === 'dark' ? '#000' : '#fff';
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, []);
+  useAppStatusBar(colorScheme === 'dark' ? 'light' : 'dark');
 
   const { current, push, back } = useStackNav<SettingsRouteName>('home');
   const [transitionKey, setTransitionKey] = useState(0);
@@ -70,7 +64,7 @@ function Settings() {
     back();
   };
 
-  const Page = SETTINGS_PAGES[current];
+  const Page = current === 'home' ? null : PAGES[current];
   const pageClassName = `${classes.page} ${
     transitionKey === 0
       ? ''
@@ -80,9 +74,9 @@ function Settings() {
   }`.trim();
 
   return (
-    <div className={classes.viewport} style={{ backgroundColor: settingsBackground }}>
+    <div className={classes.viewport}>
       <div key={`${current}-${transitionKey}`} className={pageClassName}>
-        {Page({ push: goForward, back: goBack })}
+        {!Page ? <HomeSettings open={goForward} /> : <Page onBack={goBack} />}
       </div>
     </div>
   );

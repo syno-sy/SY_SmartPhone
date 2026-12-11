@@ -5,8 +5,15 @@
   outline: none;
 }
 
+/* Streamer mode (Quick Controls) blurs phone numbers marked with data-number. */
+[data-streamer] [data-number] {
+  filter: blur(0.4em);
+}
+
+/* Mantine puts color-scheme: dark on <html>; CEF then paints the transparent page dark grey over the game. */
 html {
-  /* color-scheme: normal !important; */
+  color-scheme: normal !important;
+  background: transparent !important;
 }
 
 body {
@@ -25,4 +32,23 @@ body {
   margin: 0;
   width: 0;
   height: 0;
+}
+
+:root {
+  @mixin light-root {
+    --mantine-color-body: #f8f9fa;
+  }
+
+  @mixin dark-root {
+    --mantine-color-body: #1c1c1e;
+    --mantine-color-text: white;
+  }
+}
+
+/* Fallbacks for the phone length units outside the phone (dev panel, portals to <body>).
+   Inside the phone, PhoneLayout overrides these from the phone's real on-screen height. */
+:root {
+  --lpx: 1px;
+  --phone-unit: calc(680px / 956);
+  --u: var(--phone-unit);
 }

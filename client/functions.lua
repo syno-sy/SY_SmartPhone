@@ -1,18 +1,8 @@
 local notificationIdCounter = 0
 
-function ToCleanString(value)
-    if value == nil then return nil end
-    local text = tostring(value):gsub('^%s+', ''):gsub('%s+$', '')
-    return text ~= '' and text or nil
-end
-
-function ToOptionalString(value, maxLen)
-    local text = ToCleanString(value)
-    if not text then return nil end
-    if type(maxLen) == 'number' and maxLen > 0 and #text > maxLen then
-        text = text:sub(1, maxLen)
-    end
-    return text
+function GetPhoneZone(coords)
+    local zone = GetLabelText(GetNameOfZone(coords.x, coords.y, coords.z))
+    return zone and zone ~= 'NULL' and zone ~= '' and zone or nil
 end
 
 function EnsurePhoneData()
@@ -41,9 +31,7 @@ function SyncSelfPhoneData()
         return phoneData.PlayerData.charinfo.phone or ''
     end
 
-    local ok, data = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:GetSelfPhoneData', false)
-    end)
+    local ok, data = pcall(lib.callback.await, 'SY_SmartPhone:server:GetSelfPhoneData', false)
 
     if not ok or type(data) ~= 'table' then
         return phoneData.PlayerData.charinfo.phone or ''

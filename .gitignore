@@ -1,2 +1,5 @@
 .idea
 .claude
+
+# Local server credentials
+/server/config_local.json

@@ -1,19 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Icon } from '@iconify/react';
-import {
-  Box,
-  Button,
-  Center,
-  Group,
-  PasswordInput,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-  Title,
-  UnstyledButton,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { Loader, UnstyledButton, useMantineColorScheme } from '@mantine/core';
 import { useLocales } from '../../providers/LocaleProvider';
 import {
   applyPhoneUiConfigFromLua,
@@ -22,10 +9,11 @@ import {
   type PhoneUiConfig,
 } from '../../stores/phoneUiConfig';
 import { fetchNui } from '../../utils/fetchNui';
-import PhoneIcon from './PhoneIcon';
+import { BackButton } from '../PillButton/PillButton';
 import classes from './SetupFlow.module.css';
 
-type SetupStep = 'language' | 'welcome' | 'login' | 'create' | 'passcode' | 'appearance';
+type SetupStep = 'hello' | 'language' | 'appearance' | 'passcode' | 'fruit' | 'final';
+type FruitMode = 'login' | 'create';
 
 type SetupResponse = {
   ok?: boolean;
@@ -37,18 +25,41 @@ type SetupFlowProps = {
   onCompleted: () => void;
 };
 
-type LanguageOption = { code: string; labelKey: string };
-
-const LANGUAGES: LanguageOption[] = [
-  { code: 'en', labelKey: 'setup.language.en' },
-  { code: 'nl', labelKey: 'setup.language.nl' },
-  { code: 'pl', labelKey: 'setup.language.pl' },
-  { code: 'tr', labelKey: 'setup.language.tr' },
-];
-
 const DEFAULT_AVATAR = './img/app_details/default.png';
 const DEFAULT_EMAIL_SUFFIX = '@sy.in';
 const MAX_EMAIL_LOCAL_LENGTH = 44;
+const PIN_LENGTH = 4;
+
+/** Steps that show the progress bars, in order (hello and final have none). */
+const PROGRESS_STEPS: SetupStep[] = ['language', 'appearance', 'passcode', 'fruit'];
+
+/** Greeting + native name per locale code, used on the language cards. */
+const LANGUAGE_META: Record<string, { hello: string; name: string }> = {
+  en: { hello: 'Hello', name: 'English' },
+  nl: { hello: 'Hallo', name: 'Nederlands' },
+  pl: { hello: 'Cześć', name: 'Polski' },
+  tr: { hello: 'Merhaba', name: 'Türkçe' },
+  fr: { hello: 'Bonjour', name: 'Français' },
+  de: { hello: 'Hallo', name: 'Deutsch' },
+  es: { hello: 'Hola', name: 'Español' },
+  it: { hello: 'Ciao', name: 'Italiano' },
+  pt: { hello: 'Olá', name: 'Português' },
+  sv: { hello: 'Hej', name: 'Svenska' },
+  hu: { hello: 'Szia', name: 'Magyar' },
+  bs: { hello: 'Zdravo', name: 'Bosanski' },
+};
+
+const KEYS: { value: string; letters?: string }[] = [
+  { value: '1' },
+  { value: '2', letters: 'ABC' },
+  { value: '3', letters: 'DEF' },
+  { value: '4', letters: 'GHI' },
+  { value: '5', letters: 'JKL' },
+  { value: '6', letters: 'MNO' },
+  { value: '7', letters: 'PQRS' },
+  { value: '8', letters: 'TUV' },
+  { value: '9', letters: 'WXYZ' },
+];
 
 type MockConfigPatch = Omit<Partial<PhoneUiConfig>, 'phoneAccount'> & {
   phoneAccount?: Partial<PhoneUiConfig['phoneAccount']>;
@@ -79,180 +90,169 @@ function buildSyEmail(value: string) {
   return local.length > 0 ? `${local}${DEFAULT_EMAIL_SUFFIX}` : '';
 }
 
-function applySetupConfig(
-  config: PhoneUiConfig,
-  setColorScheme: (value: 'light' | 'dark') => void
-) {
-  applyPhoneUiConfigFromLua(config);
-  setColorScheme(config.darkMode ? 'dark' : 'light');
+/** Tap or swipe up (>= 40px) on a full-screen step. */
+function useSwipeUp(onSwipe: () => void) {
+  const startY = useRef<number | null>(null);
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      startY.current = e.clientY;
+    },
+    onPointerUp: (e: PointerEvent) => {
+      const from = startY.current;
+      startY.current = null;
+      if (from === null) return;
+      const dy = e.clientY - from;
+      if (dy <= -40 || Math.abs(dy) < 6) onSwipe();
+    },
+    onPointerCancel: () => {
+      startY.current = null;
+    },
+  };
 }
 
-const KEYPAD_ROWS: string[][] = [
-  ['1', '2 ABC', '3 DEF'],
-  ['4 GHI', '5 JKL', '6 MNO'],
-  ['7 PQRS', '8 TUV', '9 WXYZ'],
-  ['Skip', '0 +', '⌫'],
-];
-
 export default function SetupFlow({ onCompleted }: SetupFlowProps) {
-  const { t } = useLocales();
+  const { t, languages, setPreviewLanguage } = useLocales();
   const { setColorScheme } = useMantineColorScheme();
-  const { darkMode, setupEmail, phoneAccount, homePassword } = usePhoneUiConfigStore();
+  const { darkMode, setupEmail, phoneAccount, phoneLang, wallpaperSrc } = usePhoneUiConfigStore();
 
-  const [step, setStep] = useState<SetupStep>('language');
+  const [step, setStep] = useState<SetupStep>('hello');
+  const [fruitMode, setFruitMode] = useState<FruitMode>('login');
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState('');
-  const [selectedLanguage, setSelectedLanguage] = useState('en');
-  const [passcodeFromStep, setPasscodeFromStep] = useState<SetupStep>('login');
-
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-
-  const [createName, setCreateName] = useState(phoneAccount.name);
-  const [createEmail, setCreateEmail] = useState(normalizeEmailLocalPart(phoneAccount.mail));
-  const [createPassword, setCreatePassword] = useState('');
-  const [createPasswordConfirm, setCreatePasswordConfirm] = useState('');
+  const [selectedLanguage, setSelectedLanguage] = useState(phoneLang);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(darkMode ? 'dark' : 'light');
-  const [dynamicMode, setDynamicMode] = useState(false);
-  const [setupPin, setSetupPin] = useState((homePassword || '').replace(/\D/g, '').slice(0, 4));
+  const [dynamicAppearance, setDynamicAppearance] = useState(false);
+  const [setupPin, setSetupPin] = useState('');
 
-  const effectiveCreateAvatar = useMemo(
-    () =>
-      phoneAccount.avatar && phoneAccount.avatar.trim().length > 0
-        ? phoneAccount.avatar.trim()
-        : DEFAULT_AVATAR,
-    [phoneAccount.avatar]
-  );
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordAgain, setPasswordAgain] = useState('');
+  const [name, setName] = useState(phoneAccount.name);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordAgain, setShowPasswordAgain] = useState(false);
+
+  const effectiveAvatar = phoneAccount.avatar?.trim() || DEFAULT_AVATAR;
+
+  useEffect(() => () => setPreviewLanguage(null), [setPreviewLanguage]);
 
   useEffect(() => {
     const preferredEmail = setupEmail || phoneAccount.mail || '';
     if (preferredEmail.length > 0) {
-      setLoginEmail((c) => (c.length > 0 ? c : normalizeEmailLocalPart(preferredEmail)));
-      setCreateEmail((c) => (c.length > 0 ? c : normalizeEmailLocalPart(preferredEmail)));
+      setEmail((c) => (c.length > 0 ? c : normalizeEmailLocalPart(preferredEmail)));
     }
   }, [phoneAccount.mail, setupEmail]);
 
+  // Auto-advance once the passcode is complete.
   useEffect(() => {
-    setTheme(darkMode ? 'dark' : 'light');
-  }, [darkMode]);
+    if (step !== 'passcode' || setupPin.length < PIN_LENGTH) return;
+    const id = window.setTimeout(() => setStep('fruit'), 280);
+    return () => window.clearTimeout(id);
+  }, [setupPin, step]);
 
-  useEffect(() => {
-    setSetupPin((homePassword || '').replace(/\D/g, '').slice(0, 4));
-  }, [homePassword]);
-
-  const resetError = () => setError('');
-
-  const goBack = (target: SetupStep) => {
-    resetError();
+  const go = (target: SetupStep) => {
+    setError('');
     setStep(target);
   };
 
-  async function submitCreateAccount() {
-    const name = createName.trim();
-    const email = buildSyEmail(createEmail);
-    const password = createPassword.trim();
+  const back = () => {
+    if (busy) return;
+    const order: SetupStep[] = ['hello', ...PROGRESS_STEPS];
+    const index = order.indexOf(step);
+    if (step === 'fruit' && fruitMode === 'create') {
+      setError('');
+      setFruitMode('login');
+      return;
+    }
+    if (index <= 0) return;
+    const target = order[index - 1];
+    // Re-enter the code when coming back; a full code would auto-advance straight away.
+    if (target === 'passcode') setSetupPin('');
+    go(target);
+  };
 
-    if (!name || !email || !password) {
+  async function submitSetup(
+    action: string,
+    payload: Record<string, string | boolean>,
+    mockConfig: PhoneUiConfig,
+    errorMessage: string,
+    onSuccess: () => void
+  ) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetchNui<SetupResponse>(action, payload, {
+        ok: true,
+        config: mockConfig,
+      });
+      if (response?.ok !== true || !response.config) {
+        setError(response?.error || errorMessage);
+        return;
+      }
+      applyPhoneUiConfigFromLua(response.config);
+      setColorScheme(response.config.darkMode ? 'dark' : 'light');
+      onSuccess();
+    } catch {
+      setError(errorMessage);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submitCreateAccount() {
+    const trimmedName = name.trim();
+    const mail = buildSyEmail(email);
+    const pass = password.trim();
+    if (!trimmedName || !mail || !pass) {
       setError(t('setup.nameRequired'));
       return;
     }
-    if (password !== createPasswordConfirm.trim()) {
+    if (pass !== passwordAgain.trim()) {
       setError(t('setup.passwordsDoNotMatch'));
       return;
     }
-
-    setBusy(true);
-    setError('');
-    const mockConfig = makeMockConfig({
-      setupFinished: false,
-      setupHasCredentials: true,
-      setupEmail: email,
-      phoneAccount: { name, avatar: effectiveCreateAvatar, mail: email },
-    });
-
-    try {
-      const response = await fetchNui<SetupResponse>(
-        'phoneUi:setupCreateAccount',
-        { name, avatar: effectiveCreateAvatar, email, password },
-        { ok: true, config: mockConfig }
-      );
-      if (response?.ok !== true || !response.config) {
-        setError(response?.error || t('setup.failedCreateAccount'));
-        return;
-      }
-      applySetupConfig(response.config, setColorScheme);
-      setCreateEmail(normalizeEmailLocalPart(email));
-      setLoginEmail(normalizeEmailLocalPart(email));
-      setLoginPassword('');
-      setPasscodeFromStep('create');
-      setStep('passcode');
-    } catch {
-      setError(t('setup.failedCreateAccount'));
-    } finally {
-      setBusy(false);
-    }
+    return submitSetup(
+      'phoneUi:setupCreateAccount',
+      { name: trimmedName, avatar: effectiveAvatar, email: mail, password: pass },
+      makeMockConfig({
+        setupFinished: false,
+        setupHasCredentials: true,
+        setupEmail: mail,
+        phoneAccount: { name: trimmedName, avatar: effectiveAvatar, mail },
+      }),
+      t('setup.failedCreateAccount'),
+      () => go('final')
+    );
   }
 
-  async function submitLogin() {
-    const email = buildSyEmail(loginEmail);
-    const password = loginPassword.trim();
-    if (!email || !password) {
+  function submitLogin() {
+    const mail = buildSyEmail(email);
+    const pass = password.trim();
+    if (!mail || !pass) {
       setError(t('setup.emailPasswordRequired'));
       return;
     }
-
-    setBusy(true);
-    setError('');
-    const mockConfig = makeMockConfig({
-      setupFinished: false,
-      setupHasCredentials: true,
-      setupEmail: email,
-      phoneAccount: { mail: email },
-    });
-
-    try {
-      const response = await fetchNui<SetupResponse>(
-        'phoneUi:setupLogin',
-        { email, password },
-        { ok: true, config: mockConfig }
-      );
-      if (response?.ok !== true || !response.config) {
-        setError(response?.error || t('setup.invalidCredentials'));
-        return;
-      }
-      applySetupConfig(response.config, setColorScheme);
-      setLoginEmail(normalizeEmailLocalPart(email));
-      setPasscodeFromStep('login');
-      setStep('passcode');
-    } catch {
-      setError(t('setup.loginFailed'));
-    } finally {
-      setBusy(false);
-    }
+    return submitSetup(
+      'phoneUi:setupLogin',
+      { email: mail, password: pass },
+      makeMockConfig({
+        setupFinished: false,
+        setupHasCredentials: true,
+        setupEmail: mail,
+        phoneAccount: { mail },
+      }),
+      t('setup.loginFailed'),
+      () => go('final')
+    );
   }
 
-  function handlePasscodeKey(key: string) {
-    if (key === 'Skip') {
-      setSetupPin('');
-      setStep('appearance');
-      return;
-    }
-    if (key === '⌫') {
-      setSetupPin((p) => p.slice(0, -1));
-      return;
-    }
-    const digit = key.split(' ')[0];
-    if (/^\d$/.test(digit) && setupPin.length < 4) {
-      setSetupPin((p) => p + digit);
-    }
-  }
-
-  async function completeSetup() {
-    setBusy(true);
-    setError('');
+  function completeSetup() {
     const isDark = theme === 'dark';
-    const pin = setupPin.replace(/\D/g, '').slice(0, 4);
+    const pin = setupPin.replace(/\D/g, '').slice(0, PIN_LENGTH);
     const mockConfig = makeMockConfig({
       darkMode: isDark,
       homePassword: pin,
@@ -260,349 +260,373 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       setupFinished: true,
       setupHasCredentials: true,
       setupEmail:
-        buildSyEmail(createEmail) ||
-        buildSyEmail(loginEmail) ||
-        buildSyEmail(setupEmail) ||
-        buildSyEmail(phoneAccount.mail),
+        buildSyEmail(email) || buildSyEmail(setupEmail) || buildSyEmail(phoneAccount.mail),
       phoneAccount: {
-        avatar: effectiveCreateAvatar,
-        name: createName.trim() || phoneAccount.name,
+        avatar: effectiveAvatar,
+        name: name.trim() || phoneAccount.name,
       },
     });
+    return submitSetup(
+      'phoneUi:setupComplete',
+      {
+        darkMode: isDark,
+        dynamicAppearance,
+        homePassword: pin,
+        phoneLang: selectedLanguage,
+      },
+      mockConfig,
+      t('setup.failedCompleteSetup'),
+      onCompleted
+    );
+  }
 
-    try {
-      const response = await fetchNui<SetupResponse>(
-        'phoneUi:setupComplete',
-        { darkMode: isDark, homePassword: pin, phoneLang: selectedLanguage },
-        { ok: true, config: mockConfig }
-      );
-      if (response?.ok !== true || !response.config) {
-        setError(response?.error || t('setup.failedCompleteSetup'));
-        return;
-      }
-      applySetupConfig(response.config, setColorScheme);
-      onCompleted();
-    } catch {
-      setError(t('setup.failedCompleteSetup'));
-    } finally {
-      setBusy(false);
+  function pressKey(value: string) {
+    if (value === 'del') {
+      setSetupPin((p) => p.slice(0, -1));
+      return;
     }
+    if (value === 'skip') {
+      setSetupPin('');
+      go('fruit');
+      return;
+    }
+    setSetupPin((p) => (p.length < PIN_LENGTH ? p + value : p));
+  }
+
+  const helloSwipe = useSwipeUp(() => go('language'));
+  const finalSwipe = useSwipeUp(() => {
+    if (!busy) void completeSetup();
+  });
+
+  const progressIndex = PROGRESS_STEPS.indexOf(step);
+
+  const topBar = (
+    <div className={classes.top}>
+      <BackButton disabled={busy} onClick={back} />
+      <div className={classes.progress} aria-hidden>
+        {PROGRESS_STEPS.map((s, i) => (
+          <i key={s} data-on={i <= progressIndex || undefined} />
+        ))}
+      </div>
+      <span className={classes.backGhost} aria-hidden />
+    </div>
+  );
+
+  const head = (icon: ReactNode, title: string, desc?: string) => (
+    <div className={classes.head}>
+      {icon}
+      <h2 className={classes.title}>{title}</h2>
+      {desc && <p className={classes.desc}>{desc}</p>}
+    </div>
+  );
+
+  const errorLine = error ? (
+    <p className={classes.error} role="alert">
+      {error}
+    </p>
+  ) : null;
+
+  const renderPreview = (mode: 'light' | 'dark') => (
+    <span
+      className={classes.preview}
+      data-mode={mode}
+      style={{ backgroundImage: `url(${wallpaperSrc})` }}
+    >
+      <span className={classes.previewIsland} />
+      <span className={classes.previewTime}>4:20</span>
+      <span className={classes.previewDock}>
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
+    </span>
+  );
+
+  let content: ReactNode;
+
+  switch (step) {
+    case 'hello':
+      content = (
+        <div className={`${classes.step} ${classes.swipeStep}`} {...helloSwipe}>
+          <span className={classes.helloWord}>hello</span>
+          <div className={classes.swipe}>
+            <span className={classes.swipeArrow}>
+              <Icon icon="solar:alt-arrow-up-linear" />
+            </span>
+            <p>{t('setup.swipeToSetup')}</p>
+          </div>
+        </div>
+      );
+      break;
+
+    case 'language':
+      content = (
+        <div className={`${classes.step} ${classes.padded}`}>
+          {topBar}
+          {head(
+            <span className={classes.headIcon}>
+              <Icon icon="solar:global-linear" />
+            </span>,
+            t('setup.chooseLanguage')
+          )}
+          <div className={classes.langs}>
+            {languages.map((code) => {
+              const meta = LANGUAGE_META[code];
+              const labelKey = `setup.language.${code}`;
+              const translated = t(labelKey);
+              return (
+                <UnstyledButton
+                  key={code}
+                  className={classes.lang}
+                  data-on={selectedLanguage === code || undefined}
+                  onClick={() => {
+                    setSelectedLanguage(code);
+                    setPreviewLanguage(code);
+                  }}
+                >
+                  <b>{meta?.hello ?? code.toUpperCase()}</b>
+                  <span>{meta?.name ?? (translated === labelKey ? code : translated)}</span>
+                </UnstyledButton>
+              );
+            })}
+          </div>
+          <UnstyledButton className={classes.primary} onClick={() => go('appearance')}>
+            {t('setup.continue')}
+          </UnstyledButton>
+        </div>
+      );
+      break;
+
+    case 'appearance':
+      content = (
+        <div className={`${classes.step} ${classes.padded}`}>
+          {topBar}
+          {head(
+            <span className={classes.headIcon}>
+              <Icon icon="solar:pallete-2-linear" />
+            </span>,
+            t('setup.appearance'),
+            t('setup.appearanceSubtitle')
+          )}
+          <div className={classes.themes}>
+            {(['light', 'dark'] as const).map((mode) => (
+              <UnstyledButton
+                key={mode}
+                className={classes.theme}
+                data-on={theme === mode || undefined}
+                onClick={() => setTheme(mode)}
+              >
+                {renderPreview(mode)}
+                <span className={classes.themeName}>
+                  <Icon icon={mode === 'light' ? 'solar:sun-2-linear' : 'solar:moon-linear'} />
+                  {t(mode === 'light' ? 'setup.light' : 'setup.dark')}
+                </span>
+                <span className={classes.radio}>
+                  {theme === mode && <Icon icon="mingcute:check-fill" />}
+                </span>
+              </UnstyledButton>
+            ))}
+          </div>
+          <UnstyledButton
+            className={`${classes.card} ${classes.toggleRow}`}
+            onClick={() => setDynamicAppearance((v) => !v)}
+            role="switch"
+            aria-checked={dynamicAppearance}
+          >
+            <span className={classes.toggleText}>
+              <b>{t('setup.dynamic')}</b>
+              <small>{t('setup.dynamicDesc')}</small>
+            </span>
+            <span className={classes.switch} data-on={dynamicAppearance || undefined}>
+              <i />
+            </span>
+          </UnstyledButton>
+          <UnstyledButton className={classes.primary} onClick={() => go('passcode')}>
+            {t('setup.continue')}
+          </UnstyledButton>
+        </div>
+      );
+      break;
+
+    case 'passcode':
+      content = (
+        <div className={`${classes.step} ${classes.padded} ${classes.passcodeStep}`}>
+          {topBar}
+          {head(
+            <span className={classes.headIcon}>
+              <Icon icon="solar:lock-keyhole-minimalistic-linear" />
+            </span>,
+            t('setup.createPasscode'),
+            t('setup.passcodeSubtitle')
+          )}
+          <div className={classes.dots} aria-label={`${setupPin.length}/${PIN_LENGTH}`}>
+            {Array.from({ length: PIN_LENGTH }, (_, i) => (
+              <i key={i} data-on={i < setupPin.length || undefined} />
+            ))}
+          </div>
+          <div className={classes.keypad}>
+            {KEYS.map((key) => (
+              <UnstyledButton
+                key={key.value}
+                className={classes.key}
+                onClick={() => pressKey(key.value)}
+              >
+                <span className={classes.keyNum}>{key.value}</span>
+                {key.letters && <span className={classes.keyLetters}>{key.letters}</span>}
+              </UnstyledButton>
+            ))}
+            <UnstyledButton
+              className={`${classes.key} ${classes.keyText}`}
+              onClick={() => pressKey('skip')}
+            >
+              <span className={classes.keySkip}>{t('setup.skip')}</span>
+            </UnstyledButton>
+            <UnstyledButton className={classes.key} onClick={() => pressKey('0')}>
+              <span className={classes.keyNum}>0</span>
+            </UnstyledButton>
+            <UnstyledButton
+              className={`${classes.key} ${classes.keyText}`}
+              aria-label="Delete"
+              onClick={() => pressKey('del')}
+            >
+              <Icon icon="solar:backspace-linear" className={classes.keyIcon} />
+            </UnstyledButton>
+          </div>
+        </div>
+      );
+      break;
+
+    case 'fruit': {
+      const creating = fruitMode === 'create';
+      content = (
+        <form
+          className={`${classes.step} ${classes.padded} ${classes.fruitStep}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void (creating ? submitCreateAccount() : submitLogin());
+          }}
+        >
+          {topBar}
+          {head(
+            <span className={classes.fruit}>
+              <Icon icon="fluent-emoji-high-contrast:grapes" />
+            </span>,
+            t(creating ? 'setup.createFruitIdTitle' : 'setup.fruitId'),
+            t('setup.fruitIdSubtitle')
+          )}
+          <div className={`${classes.card} ${classes.fields}`}>
+            {creating && (
+              <label className={classes.field}>
+                <input
+                  value={name}
+                  autoComplete="name"
+                  placeholder={t('setup.yourName')}
+                  onChange={(e) => setName(e.currentTarget.value)}
+                />
+              </label>
+            )}
+            <label className={classes.field}>
+              <input
+                value={email}
+                autoComplete="username"
+                placeholder={t('setup.yourEmail')}
+                onChange={(e) => setEmail(normalizeEmailLocalPart(e.currentTarget.value))}
+              />
+              <span className={classes.domain}>{DEFAULT_EMAIL_SUFFIX}</span>
+            </label>
+            <label className={classes.field}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                autoComplete={creating ? 'new-password' : 'current-password'}
+                placeholder={t('setup.yourPassword')}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+              />
+              <UnstyledButton
+                className={classes.eye}
+                aria-label="Toggle password visibility"
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                <Icon icon={showPassword ? 'solar:eye-closed-linear' : 'solar:eye-linear'} />
+              </UnstyledButton>
+            </label>
+            {creating && (
+              <label className={classes.field}>
+                <input
+                  type={showPasswordAgain ? 'text' : 'password'}
+                  value={passwordAgain}
+                  autoComplete="new-password"
+                  placeholder={t('setup.yourPasswordAgain')}
+                  onChange={(e) => setPasswordAgain(e.currentTarget.value)}
+                />
+                <UnstyledButton
+                  className={classes.eye}
+                  aria-label="Toggle password visibility"
+                  onClick={() => setShowPasswordAgain((v) => !v)}
+                >
+                  <Icon icon={showPasswordAgain ? 'solar:eye-closed-linear' : 'solar:eye-linear'} />
+                </UnstyledButton>
+              </label>
+            )}
+          </div>
+          <div className={classes.links}>
+            <UnstyledButton
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                setFruitMode(creating ? 'login' : 'create');
+              }}
+            >
+              {t(creating ? 'setup.haveAccount' : 'setup.noAccount')}
+            </UnstyledButton>
+          </div>
+          <p className={classes.info}>{t('setup.fruitIdRequired')}</p>
+          {errorLine}
+          <UnstyledButton type="submit" className={classes.primary} disabled={busy}>
+            {busy ? (
+              <Loader size="sm" color="dark" />
+            ) : (
+              t(creating ? 'setup.createFruitId' : 'setup.login')
+            )}
+          </UnstyledButton>
+        </form>
+      );
+      break;
+    }
+
+    case 'final':
+      content = (
+        <div className={`${classes.step} ${classes.swipeStep}`} {...finalSwipe}>
+          <span className={classes.finalCheck}>
+            <Icon icon="mingcute:check-fill" />
+          </span>
+          <h1 className={classes.finalTitle}>{t('setup.welcome')}</h1>
+          {errorLine}
+          <div className={classes.swipe}>
+            {busy ? (
+              <Loader size="sm" color="gray" />
+            ) : (
+              <span className={classes.swipeArrow}>
+                <Icon icon="solar:alt-arrow-up-linear" />
+              </span>
+            )}
+            <p>{t('setup.swipeToOpen')}</p>
+          </div>
+        </div>
+      );
+      break;
   }
 
   return (
     <div className={classes.root}>
-      <div className={classes.panel}>
-        {/* Language */}
-        {step === 'language' && (
-          <Stack gap={0} className={classes.section}>
-            <Center mt="xl" mb="md">
-              <Icon icon="solar:globe-bold" width={56} height={56} color="#0a84ff" />
-            </Center>
-            {LANGUAGES.map((lang) => (
-              <UnstyledButton
-                key={lang.code}
-                className={classes.languageRow}
-                onClick={() => {
-                  setSelectedLanguage(lang.code);
-                  setStep('welcome');
-                }}
-              >
-                <Text size="md" fw={500}>
-                  {t(lang.labelKey)}
-                </Text>
-                <Icon
-                  icon={
-                    selectedLanguage === lang.code
-                      ? 'solar:check-read-bold'
-                      : 'solar:arrow-right-linear'
-                  }
-                  width={20}
-                  color={selectedLanguage === lang.code ? '#0a84ff' : '#888'}
-                />
-              </UnstyledButton>
-            ))}
-          </Stack>
-        )}
-
-        {/* Fruit ID Login */}
-        {step === 'login' && (
-          <Stack gap="md" className={classes.section}>
-            <UnstyledButton className={classes.backRow} onClick={() => goBack('welcome')}>
-              <Icon icon="solar:arrow-left-linear" width={18} height={18} color="#0a84ff" />
-              <Text size="sm" c="#0a84ff" ml={4}>
-                {t('setup.back')}
-              </Text>
-            </UnstyledButton>
-            <Center>
-              <PhoneIcon />
-            </Center>
-            <Title order={3} ta="center" fw={700}>
-              {t('setup.fruitId')}
-            </Title>
-            <Text size="sm" c="dimmed" ta="center">
-              {t('setup.fruitIdSubtitle')}
-            </Text>
-            <TextInput
-              classNames={{ input: classes.iosField }}
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(normalizeEmailLocalPart(e.currentTarget.value))}
-              onBlur={(e) => setLoginEmail(normalizeEmailLocalPart(e.currentTarget.value))}
-              placeholder="username"
-              rightSection={
-                <Text c="dimmed" size="sm">
-                  @sy.in
-                </Text>
-              }
-              rightSectionWidth={70}
-            />
-            <PasswordInput
-              classNames={{ input: classes.iosField }}
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.currentTarget.value)}
-              placeholder="••••••"
-            />
-            <Text
-              className={classes.link}
-              ta="center"
-              onClick={() => {
-                resetError();
-                setStep('create');
-              }}
-            >
-              {t('setup.noAccount')}
-            </Text>
-            <Text size="xs" c="dimmed" ta="center" style={{ maxWidth: 260 }}>
-              {t('setup.fruitIdRequired')}
-            </Text>
-            <Button
-              className={classes.btnPrimary}
-              fullWidth
-              onClick={() => void submitLogin()}
-              loading={busy}
-            >
-              {t('setup.login')}
-            </Button>
-          </Stack>
-        )}
-
-        {/* Fruit ID Create */}
-        {step === 'create' && (
-          <Stack gap="md" className={classes.section}>
-            <UnstyledButton className={classes.backRow} onClick={() => goBack('login')}>
-              <Icon icon="solar:arrow-left-linear" width={18} height={18} color="#0a84ff" />
-              <Text size="sm" c="#0a84ff" ml={4}>
-                {t('setup.back')}
-              </Text>
-            </UnstyledButton>
-            <Center>
-              <PhoneIcon />
-            </Center>
-            <Title order={3} ta="center" fw={700}>
-              {t('setup.fruitId')}
-            </Title>
-            <Text size="sm" c="dimmed" ta="center">
-              {t('setup.fruitIdSubtitle')}
-            </Text>
-            <TextInput
-              classNames={{ input: classes.iosField }}
-              value={createEmail}
-              onChange={(e) => setCreateEmail(normalizeEmailLocalPart(e.currentTarget.value))}
-              onBlur={(e) => setCreateEmail(normalizeEmailLocalPart(e.currentTarget.value))}
-              placeholder="username"
-              rightSection={
-                <Text c="dimmed" size="sm">
-                  @sy.in
-                </Text>
-              }
-              rightSectionWidth={70}
-            />
-            <PasswordInput
-              classNames={{ input: classes.iosField }}
-              value={createPassword}
-              onChange={(e) => setCreatePassword(e.currentTarget.value)}
-              placeholder="••••••"
-            />
-            <PasswordInput
-              classNames={{ input: classes.iosField }}
-              value={createPasswordConfirm}
-              onChange={(e) => setCreatePasswordConfirm(e.currentTarget.value)}
-              placeholder="••••••"
-            />
-            <TextInput
-              classNames={{ input: classes.iosField }}
-              value={createName}
-              onChange={(e) => setCreateName(e.currentTarget.value)}
-              placeholder={t('setup.name')}
-            />
-            <Text
-              className={classes.link}
-              ta="center"
-              onClick={() => {
-                resetError();
-                setStep('login');
-              }}
-            >
-              {t('setup.haveAccount')}
-            </Text>
-            <Button
-              className={classes.btnPrimary}
-              fullWidth
-              onClick={() => void submitCreateAccount()}
-              loading={busy}
-            >
-              {t('setup.createFruitId')}
-            </Button>
-          </Stack>
-        )}
-
-        {/* Create Passcode */}
-        {step === 'passcode' && (
-          <Stack gap="md" className={classes.section}>
-            <UnstyledButton className={classes.backRow} onClick={() => goBack(passcodeFromStep)}>
-              <Icon icon="solar:arrow-left-linear" width={18} height={18} color="#0a84ff" />
-              <Text size="sm" c="#0a84ff" ml={4}>
-                {t('setup.back')}
-              </Text>
-            </UnstyledButton>
-            <Center>
-              <Icon icon="solar:lock-keyhole-bold" width={56} height={56} color="#0a84ff" />
-            </Center>
-            <Title order={3} ta="center" fw={700}>
-              {t('setup.createPasscode')}
-            </Title>
-            <Text size="sm" c="dimmed" ta="center">
-              {t('setup.passcodeSubtitle')}
-            </Text>
-            <Group justify="center" gap={12} mt="md">
-              {[0, 1, 2, 3].map((i) => (
-                <Box
-                  key={i}
-                  className={classes.passcodeDot}
-                  style={{
-                    background: i < setupPin.length ? 'rgba(255,255,255,0.9)' : 'transparent',
-                  }}
-                />
-              ))}
-            </Group>
-            <div className={classes.keypad}>
-              {KEYPAD_ROWS.map((row, ri) => (
-                <Group key={ri} justify="center" gap={8}>
-                  {row.map((cell) => (
-                    <UnstyledButton
-                      key={cell}
-                      className={cell === 'Skip' ? classes.keypadBtnSkip : classes.keypadBtn}
-                      onClick={() => handlePasscodeKey(cell)}
-                    >
-                      <Text size="sm" fw={600}>
-                        {cell}
-                      </Text>
-                    </UnstyledButton>
-                  ))}
-                </Group>
-              ))}
-            </div>
-            {setupPin.length === 4 && (
-              <Button
-                className={classes.btnPrimary}
-                fullWidth
-                onClick={() => setStep('appearance')}
-              >
-                {t('setup.continue')}
-              </Button>
-            )}
-          </Stack>
-        )}
-
-        {/* Appearance */}
-        {step === 'appearance' && (
-          <Stack gap="md" className={classes.section}>
-            <UnstyledButton className={classes.backRow} onClick={() => goBack('passcode')}>
-              <Icon icon="solar:arrow-left-linear" width={18} height={18} color="#0a84ff" />
-              <Text size="sm" c="#0a84ff" ml={4}>
-                {t('setup.back')}
-              </Text>
-            </UnstyledButton>
-            <Title order={3} ta="center" fw={700}>
-              {t('setup.appearance')}
-            </Title>
-            <Text size="sm" c="dimmed" ta="center">
-              {t('setup.appearanceSubtitle')}
-            </Text>
-            <Group justify="center" gap="md">
-              <UnstyledButton
-                className={`${classes.themeCard} ${theme === 'light' ? classes.themeCardActive : ''}`}
-                onClick={() => setTheme('light')}
-              >
-                <Box className={classes.themePreview} style={{ background: '#f5f5f5' }}>
-                  <Text size="xs" c="dark">
-                    4:20
-                  </Text>
-                  <Group gap={4} mt={8}>
-                    <Box w={24} h={12} style={{ background: '#e0e0e0', borderRadius: 6 }} />
-                    <Box w={24} h={12} style={{ background: '#bbdefb', borderRadius: 6 }} />
-                  </Group>
-                </Box>
-                <Box className={classes.radioOuter}>
-                  {theme === 'light' && <Box className={classes.radioInner} />}
-                </Box>
-              </UnstyledButton>
-              <UnstyledButton
-                className={`${classes.themeCard} ${theme === 'dark' ? classes.themeCardActive : ''}`}
-                onClick={() => setTheme('dark')}
-              >
-                <Box className={classes.themePreview} style={{ background: '#1a1a1a' }}>
-                  <Text size="xs" c="gray.3">
-                    4:20
-                  </Text>
-                  <Group gap={4} mt={8}>
-                    <Box w={24} h={12} style={{ background: '#333', borderRadius: 6 }} />
-                    <Box w={24} h={12} style={{ background: '#1e3a5f', borderRadius: 6 }} />
-                  </Group>
-                </Box>
-                <Box className={classes.radioOuter}>
-                  {theme === 'dark' && <Box className={classes.radioInner} />}
-                </Box>
-              </UnstyledButton>
-            </Group>
-            <Group justify="space-between" align="center">
-              <Text size="sm">{t('setup.dynamic')}</Text>
-              <Switch
-                checked={dynamicMode}
-                onChange={(e) => setDynamicMode(e.currentTarget.checked)}
-              />
-            </Group>
-            <Button
-              className={classes.btnPrimary}
-              fullWidth
-              onClick={() => void completeSetup()}
-              loading={busy}
-            >
-              {t('setup.continue')}
-            </Button>
-          </Stack>
-        )}
-        {/* Welcome */}
-        {step === 'welcome' && (
-          <Stack gap={0} align="center" justify="center" className={classes.welcomeSection}>
-            <Title order={3} className={classes.welcomeTitle}>
-              {t('setup.welcome')}
-            </Title>
-            <Text
-              className={classes.clickToOpen}
-              onClick={() => {
-                resetError();
-                setStep('login');
-              }}
-            >
-              {t('setup.clickToOpen')}
-            </Text>
-          </Stack>
-        )}
-        {error && (
-          <Text size="xs" c="red" ta="center" mt="sm">
-            {error}
-          </Text>
-        )}
+      <div className={classes.aura} aria-hidden>
+        <i />
+        <i />
+      </div>
+      <div key={step} className={classes.stepWrap}>
+        {content}
       </div>
     </div>
   );

@@ -6,14 +6,6 @@ CreateThread(function()
 end)
 
 local lockScreenTorchEnabled = false
-local notificationIdCounter = 0
-
-local function generateNotificationId(prefix)
-    if type(GenerateNotificationId) == 'function' then
-        return GenerateNotificationId(prefix)
-    end
-end
-
 local function getCameraForwardVector()
     local rotation = GetGameplayCamRot(2)
     local pitch = math.rad(rotation.x)
@@ -38,11 +30,9 @@ local function getPedHandPosition()
 end
 
 local function getTorchTransform()
-    if type(GetPhoneTorchTransform) == 'function' then
-        local origin, forward = GetPhoneTorchTransform()
-        if origin and forward then
-            return origin, forward
-        end
+    local origin, forward = GetPhoneTorchTransform()
+    if origin and forward then
+        return origin, forward
     end
 
     return getPedHandPosition(), getCameraForwardVector()
@@ -160,21 +150,12 @@ CreateThread(function()
     end
 end)
 
--- island Notification
-function islandNotification()
-    SendNUIMessage({
-        action = 'islandNotification',
-        data = {
-            title = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Call',
-            message = Locale and type(Locale.t) == 'function' and Locale.t('phone.incomingCall') or 'Incoming call',
-            iconUrl = './img/app_details/default.png'
-        }
-    })
-end
+--- iconUrl and idPrefix are optional: the app's icon in the player's icon set, and 'notif'.
+function phoneNotification(title, message, app, iconUrl, idPrefix)
+    -- A phone with a dead battery shows nothing.
+    if PhoneBattery and PhoneBattery.IsDead() then return end
 
-function phoneNotification(title, message, app)
-    local notificationId = generateNotificationId('notif')
-    local safeTitle = type(title) == 'string' and title or (Locale and type(Locale.t) == 'function' and Locale.t('common.notification') or 'Notification')
+    local safeTitle = type(title) == 'string' and title or Locale.t('common.notification')
     local safeMessage = type(message) == 'string' and message or ''
     local safeApp = type(app) == 'string' and app or nil
 
@@ -182,25 +163,29 @@ function phoneNotification(title, message, app)
         action = 'phoneNotification',
         data = {
             visible = true,
-            id = notificationId,
+            id = GenerateNotificationId(idPrefix or 'notif'),
             title = safeTitle,
             message = safeMessage,
-            iconUrl = './img/app_details/default.png',
+            -- No icon: the web UI shows the app's icon in the player's icon set.
+            iconUrl = iconUrl,
             appId = safeApp,
             durationMs = 7000
         }
     })
 end
 
--- Phone Config
-RegisterNUICallback('setPhonePosition', function(_, cb)
+-- For other resources:
+--   exports.SY_SmartPhone:SendNotification('Bank', 'You received $500', 'bank')
+--   exports.SY_SmartPhone:PeekPhone(4000) -- slide the phone up for 4 s
+exports('SendNotification', function(title, message, app)
+    phoneNotification(title, message, app)
+end)
+
+exports('PeekPhone', function(durationMs)
     SendNUIMessage({
-        action = 'setPhonePosition',
-        data = {
-            isDraggable = true
-        }
+        action = 'peekPhone',
+        data = { durationMs = tonumber(durationMs) }
     })
-    cb({ ok = true })
 end)
 
 RegisterNUICallback('phoneUi:getConfig', function(_, cb)
@@ -218,35 +203,26 @@ RegisterNUICallback('phoneUi:updateConfig', function(data, cb)
     cb({ ok = ok == true })
 end)
 
-RegisterNUICallback('phoneUi:setupCreateAccount', function(data, cb)
-    local response = lib.callback.await('sy_smartphone:setupCreateAccount', false, data)
-    if type(response) ~= 'table' then
-        cb({ ok = false, error = 'Invalid server response' })
-        return
-    end
+local function forwardUiCallback(nuiName, callbackName)
+    RegisterNUICallback(nuiName, function(data, cb)
+        local ok, response = pcall(lib.callback.await, callbackName, false, data)
+        if not ok or type(response) ~= 'table' then
+            cb({ ok = false, error = 'Invalid server response' })
+            return
+        end
 
-    cb(response)
-end)
+        cb(response)
+    end)
+end
 
-RegisterNUICallback('phoneUi:setupLogin', function(data, cb)
-    local response = lib.callback.await('sy_smartphone:setupLogin', false, data)
-    if type(response) ~= 'table' then
-        cb({ ok = false, error = 'Invalid server response' })
-        return
-    end
+for _, action in ipairs({ 'setupCreateAccount', 'setupLogin', 'setupComplete' }) do
+    forwardUiCallback('phoneUi:' .. action, 'sy_smartphone:' .. action)
+end
 
-    cb(response)
-end)
-
-RegisterNUICallback('phoneUi:setupComplete', function(data, cb)
-    local response = lib.callback.await('sy_smartphone:setupComplete', false, data)
-    if type(response) ~= 'table' then
-        cb({ ok = false, error = 'Invalid server response' })
-        return
-    end
-
-    cb(response)
-end)
+for _, action in ipairs({ 'list', 'save', 'delete', 'share' }) do
+    local name = 'notes:' .. action
+    forwardUiCallback(name, 'sy_smartphone:' .. name)
+end
 
 RegisterNUICallback('phoneNotification:save', function(data, cb)
     local ok = lib.callback.await('sy_smartphone:saveNotification', false, data)
@@ -261,4 +237,29 @@ RegisterNUICallback('lockScreen:toggleTorch', function(data, cb)
     end
 
     cb({ ok = true, enabled = lockScreenTorchEnabled })
+end)
+
+-- How long the island shows an SDrop request (web Island SDROP_OFFER_MS).
+local SDROP_PEEK_MS = 10000
+
+RegisterNetEvent('SY_SmartPhone:client:SDropOffer', function(offer)
+    if type(offer) ~= 'table' or type(offer.items) ~= 'table' then return end
+
+    SetPeekFocus(SDROP_PEEK_MS)
+
+    SendNUIMessage({
+        action = 'sdropOffer',
+        data = {
+            kind = offer.kind,
+            name = GetPhoneContactName(offer.phone) or offer.phone,
+            items = offer.items,
+        },
+    })
+end)
+
+RegisterNUICallback('sdrop:respond', function(data, cb)
+    local accept = type(data) == 'table' and data.accept == true
+    SetPeekFocus(0)
+    local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:server:RespondSDrop', false, accept)
+    cb({ ok = ok and result == true })
 end)

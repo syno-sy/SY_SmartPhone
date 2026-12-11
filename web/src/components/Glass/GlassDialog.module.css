@@ -1,0 +1,167 @@
+/* Glass dialog. Values follow codem's .dlg (348u card, 48u radius, pill buttons). */
+
+.root {
+  --dlg-text: #fff;
+  --dlg-muted: #ffffff9e;
+  --dlg-field: #ffffff1a;
+  --dlg-line: #ffffff14;
+  --dlg-hair: #ffffff1a;
+  --dlg-placeholder: #fff6;
+  --dlg-button: #ffffff1f;
+  --dlg-primary: #0d71f0;
+  --dlg-danger: #ff6b6b;
+
+  position: absolute;
+  inset: 0;
+  z-index: 2147483601;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #00000047;
+  transition: background-color 0.2s ease-out;
+
+  @mixin light {
+    --dlg-text: #000;
+    --dlg-muted: #3c3c4399;
+    --dlg-field: #7676801f;
+    --dlg-line: #0000000f;
+    --dlg-hair: #0000001a;
+    --dlg-placeholder: #3c3c434d;
+    --dlg-button: #7676801f;
+    --dlg-danger: #ed6a6a;
+  }
+
+  &:is([data-state='enter'], [data-state='leave']) {
+    background: transparent;
+  }
+}
+
+.card {
+  width: calc(348 * var(--u));
+  max-width: 88%;
+  color: var(--dlg-text);
+  animation: dlgIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  .root[data-state='leave'] & {
+    animation: dlgOut 0.16s ease-in both;
+  }
+}
+
+.body {
+  padding: calc(32 * var(--u));
+}
+
+.title {
+  margin: 0;
+  font-size: calc(20 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(-0.23 * var(--u));
+  color: var(--dlg-text);
+}
+
+.description {
+  margin: calc(6 * var(--u)) 0 0;
+  font-size: calc(16 * var(--u));
+  letter-spacing: calc(-0.23 * var(--u));
+  line-height: 1.35;
+  color: var(--dlg-muted);
+  white-space: pre-line;
+}
+
+.fields {
+  margin-top: calc(20 * var(--u));
+  overflow: hidden;
+  border-radius: calc(16 * var(--u));
+  background: var(--dlg-field);
+  box-shadow: inset 0 0 0 1px var(--dlg-line);
+}
+
+.field + .field {
+  border-top: 1px solid var(--dlg-hair);
+  margin: 0 calc(16 * var(--u));
+  padding: 0;
+
+  & .input {
+    padding: 0;
+  }
+}
+
+.input {
+  width: 100%;
+  height: calc(48 * var(--u));
+  padding: 0 calc(16 * var(--u));
+  box-sizing: border-box;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--dlg-text);
+  font: inherit;
+  font-size: calc(16 * var(--u));
+  letter-spacing: calc(-0.23 * var(--u));
+
+  &::placeholder {
+    color: var(--dlg-placeholder);
+  }
+}
+
+.actions {
+  display: flex;
+  gap: calc(16 * var(--u));
+  margin-top: calc(20 * var(--u));
+}
+
+.action {
+  flex: 1;
+  min-width: 0;
+  height: calc(48 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: none;
+  border-radius: calc(28 * var(--u));
+  background: var(--dlg-button);
+  box-shadow: inset 0 0 0 1px var(--dlg-line);
+  color: var(--dlg-text) !important;
+  font-family: inherit;
+  font-size: calc(17 * var(--u));
+  font-weight: 500;
+  letter-spacing: calc(-0.23 * var(--u));
+  cursor: pointer;
+  transition: opacity 0.15s;
+
+  &:active:not(:disabled) {
+    opacity: 0.7;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &[data-variant='primary'] {
+    background: var(--dlg-primary);
+    box-shadow: none;
+    color: #fff !important;
+  }
+
+  &[data-variant='danger'] {
+    background: var(--dlg-danger);
+    box-shadow: none;
+    color: #fff !important;
+  }
+}
+
+@keyframes dlgIn {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes dlgOut {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}

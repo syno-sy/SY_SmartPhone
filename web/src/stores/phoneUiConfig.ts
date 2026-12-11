@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { HomeLayoutState } from '../components/Layout/Home/engine/homeTypes';
+import { DEFAULT_WIDGETS, type WidgetPrefs } from '../components/Widgets/widgetCatalog';
 import { fetchNui } from '../utils/fetchNui';
+import { isEnvBrowser } from '../utils/misc';
+import { playVibrate } from '../utils/vibrate';
+import { flashIsland } from './islandFlash';
 
 export type PhoneAccount = {
   avatar?: string;
@@ -9,12 +13,93 @@ export type PhoneAccount = {
   mail: string;
 };
 
+export type QuickControls = {
+  airplaneMode: boolean;
+  sdrop: boolean;
+  silentMode: boolean;
+  streamerMode: boolean;
+  hideNumber: boolean;
+};
+
+/** App icon art: one of the sets in sy-assets/apps, or 'custom' to pick per app. */
+export type IconStyle = 'prism' | 'frost' | 'onyx';
+export type IconSet = IconStyle | 'custom';
+/** What the Action Button on the side of the phone does. */
+export const ACTION_MODES = [
+  'silent',
+  'screenshot',
+  'fastshare',
+  'flashlight',
+  'flightmode',
+  'camera',
+] as const;
+export type ActionMode = (typeof ACTION_MODES)[number];
+/** Per-app notifications: missing means on. */
+export type AppNotificationMode = 'silent' | 'off';
+
+/** A Clock alarm, in phone time (game or local). `days` are 0 (Sunday) to 6; none means once. */
+export type Alarm = {
+  id: string;
+  hour: number;
+  minute: number;
+  label: string;
+  days: number[];
+  enabled: boolean;
+  /** An ALARM_TONES id (utils/tones). */
+  tone: string;
+};
+
+export const MAX_ALARMS = 20;
+
+const isInt = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+function normalizeAlarms(value: unknown, fallback: Alarm[]): Alarm[] {
+  // Lua encodes an empty array as {}.
+  if (!Array.isArray(value)) return value && typeof value === 'object' ? [] : fallback;
+  return value
+    .filter(
+      (alarm) =>
+        alarm &&
+        typeof alarm.id === 'string' &&
+        alarm.id.length <= 32 &&
+        isInt(alarm.hour, 0, 23) &&
+        isInt(alarm.minute, 0, 59)
+    )
+    .slice(0, MAX_ALARMS)
+    .map((alarm) => ({
+      id: alarm.id,
+      hour: alarm.hour,
+      minute: alarm.minute,
+      label: typeof alarm.label === 'string' ? alarm.label.slice(0, 40) : '',
+      days: Array.isArray(alarm.days)
+        ? [...new Set<number>(alarm.days.filter((day: unknown) => isInt(day, 0, 6)))].sort()
+        : [],
+      enabled: alarm.enabled !== false,
+      tone: typeof alarm.tone === 'string' ? alarm.tone.slice(0, 32) : 'default',
+    }));
+}
+
 export type PhoneUiConfig = {
   wallpaperSrc: string;
   brightness: number;
+  /** Phone sound volume, 0–100. */
+  volume: number;
   phoneScale: number;
   phoneLang: string;
   timeDisplay: 'local' | 'game';
+  timeFormat: '24' | '12';
+  /** Light during the day, dark at night. */
+  appearanceAuto: boolean;
+  notificationSound: boolean;
+  /** codem "Close All Notifications": no banners, they only land in the Notification Center. */
+  notificationsOff: boolean;
+  appNotifications: Record<string, AppNotificationMode>;
+  iconSet: IconSet;
+  actionButton: ActionMode;
+  customIcons: Record<string, IconStyle>;
+  alarms: Alarm[];
+  widgets: WidgetPrefs;
   islandZoo: boolean;
   islandZooAnimal: string;
   darkMode: boolean;
@@ -28,21 +113,34 @@ export type PhoneUiConfig = {
   };
   homeLayout: HomeLayoutState | null;
   phoneAccount: PhoneAccount;
+  quickControls: QuickControls;
 };
 
-export type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount'>> & {
+export type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount' | 'quickControls'>> & {
   phoneAccount?: Partial<PhoneAccount>;
+  quickControls?: Partial<QuickControls>;
 };
 
-const MIN_SCALE = 0.8;
-const MAX_SCALE = 1.1;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 1.5;
 
 export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   wallpaperSrc: './img/backgrounds/b7.png',
   brightness: 100,
-  phoneScale: 1.0,
+  volume: 100,
+  phoneScale: 1,
   phoneLang: 'en',
   timeDisplay: 'local',
+  timeFormat: '24',
+  appearanceAuto: false,
+  notificationSound: true,
+  notificationsOff: false,
+  appNotifications: {},
+  iconSet: 'prism',
+  actionButton: 'silent',
+  customIcons: {},
+  alarms: [],
+  widgets: DEFAULT_WIDGETS,
   islandZoo: true,
   islandZooAnimal: 'cat',
   darkMode: true,
@@ -50,13 +148,20 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   setupFinished: true,
   setupHasCredentials: true,
   setupEmail: '',
-  phonePosition: { x: 1, y: 1 },
+  phonePosition: import.meta.env.DEV && isEnvBrowser() ? { x: 0.5, y: 0.5 } : { x: 1, y: 1 },
   homeLayout: null,
   phoneAccount: {
     avatar: './img/app_details/default.png',
-    name: 'Player',
-    number: '1234567890',
+    name: 'Syno Kim',
+    number: '555-1234',
     mail: 'player@example.com',
+  },
+  quickControls: {
+    airplaneMode: false,
+    sdrop: true,
+    silentMode: false,
+    streamerMode: false,
+    hideNumber: false,
   },
 };
 
@@ -69,10 +174,13 @@ function cloneConfig(base: PhoneUiConfig): PhoneUiConfig {
     ...base,
     phonePosition: { ...base.phonePosition },
     phoneAccount: { ...base.phoneAccount },
+    quickControls: { ...base.quickControls },
+    widgets: { ...base.widgets },
   };
 }
 
 let phoneUiConfig: PhoneUiConfig = cloneConfig(DEFAULT_PHONE_UI_CONFIG);
+let phonePositionEditing = false;
 let hydrated = false;
 let saveTimer: number | null = null;
 
@@ -102,6 +210,11 @@ function normalizePhonePosition(
   };
 }
 
+function normalizeVolume(value: unknown, fallback: number) {
+  const num = Number(value);
+  return Number.isFinite(num) ? clamp(Math.round(num), 0, 100) : fallback;
+}
+
 function normalizeBrightness(value: unknown, fallback: number) {
   const num = Number(value);
   if (!Number.isFinite(num)) return fallback;
@@ -121,6 +234,29 @@ function normalizePhoneLang(value: unknown, fallback: string) {
 function normalizeTimeDisplay(value: unknown, fallback: 'local' | 'game'): 'local' | 'game' {
   if (value === 'local' || value === 'game') return value;
   return fallback;
+}
+
+const ICON_STYLES: IconStyle[] = ['prism', 'frost', 'onyx'];
+
+function normalizeIconSet(value: unknown, fallback: IconSet): IconSet {
+  return value === 'custom' || ICON_STYLES.includes(value as IconStyle)
+    ? (value as IconSet)
+    : fallback;
+}
+
+/** Keeps only entries whose value is in allowed, so a bad save cannot break the icons. */
+function normalizeChoiceMap<T extends string>(
+  value: unknown,
+  fallback: Record<string, T>,
+  allowed: readonly T[]
+) {
+  const record = asRecord(value);
+  if (!record) return { ...fallback };
+  const out: Record<string, T> = {};
+  for (const [key, v] of Object.entries(record)) {
+    if (allowed.includes(v as T)) out[key] = v as T;
+  }
+  return out;
 }
 
 function normalizeIslandZooAnimal(value: unknown, fallback: string): string {
@@ -164,18 +300,32 @@ function normalizeHomeLayout(value: unknown): HomeLayoutState | null {
   return record ? (record as unknown as HomeLayoutState) : null;
 }
 
-function normalizePhoneAccount(value: unknown, fallback: PhoneUiConfig['phoneAccount']): PhoneUiConfig['phoneAccount'] {
+function normalizePhoneAccount(
+  value: unknown,
+  fallback: PhoneUiConfig['phoneAccount']
+): PhoneUiConfig['phoneAccount'] {
   const record = asRecord(value);
   if (!record) return { ...fallback };
 
   const avatar =
     typeof record.avatar === 'string' && record.avatar.length > 0 ? record.avatar : fallback.avatar;
-  const name = typeof record.name === 'string' && record.name.length > 0 ? record.name : fallback.name;
+  const name =
+    typeof record.name === 'string' && record.name.length > 0 ? record.name : fallback.name;
   const number =
     typeof record.number === 'string' && record.number.length > 0 ? record.number : fallback.number;
-  const mail = typeof record.mail === 'string' && record.mail.length > 0 ? record.mail : fallback.mail;
+  const mail =
+    typeof record.mail === 'string' && record.mail.length > 0 ? record.mail : fallback.mail;
 
   return { avatar, name, number, mail };
+}
+
+function normalizeToggles<Key extends string>(value: unknown, fallback: Record<Key, boolean>) {
+  const record = asRecord(value) ?? {};
+  const out = { ...fallback };
+  for (const key in out) {
+    out[key] = normalizeBoolean(record[key], fallback[key]);
+  }
+  return out;
 }
 
 function normalizeSetupEmail(value: unknown, fallback: string) {
@@ -195,9 +345,11 @@ function normalizeConfig(
   return {
     wallpaperSrc: normalizeWallpaper(record.wallpaperSrc, base.wallpaperSrc),
     brightness: normalizeBrightness(record.brightness, base.brightness),
+    volume: normalizeVolume(record.volume, base.volume),
     phoneScale: normalizePhoneScale(record.phoneScale, base.phoneScale),
     phoneLang: normalizePhoneLang(record.phoneLang, base.phoneLang),
     timeDisplay: normalizeTimeDisplay(record.timeDisplay, base.timeDisplay),
+    ...normalizePrefs(record, base),
     islandZoo: normalizeBoolean(record.islandZoo, base.islandZoo),
     islandZooAnimal: normalizeIslandZooAnimal(record.islandZooAnimal, base.islandZooAnimal),
     darkMode: normalizeDarkMode(record.darkMode, base.darkMode),
@@ -208,8 +360,36 @@ function normalizeConfig(
     phonePosition: normalizePhonePosition(record.phonePosition, base.phonePosition),
     homeLayout: normalizeHomeLayout(record.homeLayout),
     phoneAccount: normalizePhoneAccount(record.phoneAccount, base.phoneAccount),
+    quickControls: normalizeToggles(record.quickControls, base.quickControls),
   };
 }
+
+/** The Settings preferences added with codem's Settings app. */
+function normalizePrefs(record: Record<string, unknown>, base: PhoneUiConfig) {
+  return {
+    timeFormat:
+      record.timeFormat === '12' || record.timeFormat === '24'
+        ? record.timeFormat
+        : base.timeFormat,
+    appearanceAuto: normalizeBoolean(record.appearanceAuto, base.appearanceAuto),
+    notificationSound: normalizeBoolean(record.notificationSound, base.notificationSound),
+    notificationsOff: normalizeBoolean(record.notificationsOff, base.notificationsOff),
+    appNotifications: normalizeChoiceMap(record.appNotifications, base.appNotifications, [
+      'silent',
+      'off',
+    ] as const),
+    iconSet: normalizeIconSet(record.iconSet, base.iconSet),
+    actionButton: ACTION_MODES.includes(record.actionButton as ActionMode)
+      ? (record.actionButton as ActionMode)
+      : base.actionButton,
+    customIcons: normalizeChoiceMap(record.customIcons, base.customIcons, ICON_STYLES),
+    alarms: normalizeAlarms(record.alarms, base.alarms),
+    widgets: normalizeToggles(record.widgets, base.widgets),
+  };
+}
+
+/** Phone volume as a 0–1 gain for audio played on the phone. */
+export const getPhoneVolume = () => phoneUiConfig.volume / 100;
 
 export function getPhoneUiConfigSnapshot() {
   return phoneUiConfig;
@@ -227,7 +407,7 @@ export async function hydratePhoneUiConfigFromLua() {
     );
     phoneUiConfig = normalizeConfig(res, DEFAULT_PHONE_UI_CONFIG);
     emit();
-  } catch { }
+  } catch {}
 }
 
 export function applyPhoneUiConfigFromLua(value: unknown) {
@@ -250,6 +430,10 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
       patch.brightness !== undefined
         ? normalizeBrightness(patch.brightness, phoneUiConfig.brightness)
         : phoneUiConfig.brightness,
+    volume:
+      patch.volume !== undefined
+        ? normalizeVolume(patch.volume, phoneUiConfig.volume)
+        : phoneUiConfig.volume,
     phoneScale:
       patch.phoneScale !== undefined
         ? normalizePhoneScale(patch.phoneScale, phoneUiConfig.phoneScale)
@@ -262,6 +446,7 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
       patch.timeDisplay !== undefined
         ? normalizeTimeDisplay(patch.timeDisplay, phoneUiConfig.timeDisplay)
         : phoneUiConfig.timeDisplay,
+    ...normalizePrefs({ ...phoneUiConfig, ...patch }, phoneUiConfig),
     islandZoo:
       patch.islandZoo !== undefined
         ? normalizeBoolean(patch.islandZoo, phoneUiConfig.islandZoo)
@@ -305,10 +490,24 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
             phoneUiConfig.phoneAccount
           )
         : phoneUiConfig.phoneAccount,
+    quickControls: normalizeToggles(
+      { ...phoneUiConfig.quickControls, ...patch.quickControls },
+      phoneUiConfig.quickControls
+    ),
   };
 
+  // User changes only: config loaded from Lua does not come through here, so it never flashes.
+  const before = phoneUiConfig;
   phoneUiConfig = merged;
   emit();
+  if (merged.quickControls.silentMode !== before.quickControls.silentMode) {
+    flashIsland('silent', merged.quickControls.silentMode);
+    playVibrate(merged.quickControls.silentMode ? 2 : 1);
+  } else if (merged.darkMode !== before.darkMode) {
+    flashIsland('theme', merged.darkMode);
+  } else if ((merged.volume === 0) !== (before.volume === 0)) {
+    flashIsland('volume', merged.volume > 0);
+  }
 
   if (saveTimer) window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(async () => {
@@ -318,11 +517,27 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
 
 export function usePhoneUiConfigStore() {
   return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
+    subscribePhoneUiConfig,
     () => phoneUiConfig,
     () => phoneUiConfig
+  );
+}
+
+function subscribePhoneUiConfig(callback: () => void) {
+  listeners.add(callback);
+  return () => listeners.delete(callback);
+}
+
+export function setPhonePositionEditing(editing: boolean) {
+  if (phonePositionEditing === editing) return;
+  phonePositionEditing = editing;
+  emit();
+}
+
+export function usePhonePositionEditing() {
+  return useSyncExternalStore(
+    subscribePhoneUiConfig,
+    () => phonePositionEditing,
+    () => false
   );
 }

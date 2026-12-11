@@ -1,0 +1,45 @@
+/* codem header pill (.contact-nav pill, .msg edit): Glass, 44u tall. */
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  min-width: calc(64 * var(--u));
+  height: calc(44 * var(--u));
+  margin: 0;
+  padding: 0 calc(16 * var(--u));
+  border: 0;
+  border-radius: calc(22 * var(--u));
+  font: inherit;
+  font-size: calc(16 * var(--u));
+  font-weight: 500;
+  white-space: nowrap;
+
+  & svg {
+    flex: none;
+    width: calc(20 * var(--u));
+    height: calc(20 * var(--u));
+  }
+
+  &[data-round] {
+    min-width: 0;
+    width: calc(44 * var(--u));
+    padding: 0;
+    border-radius: 50%;
+
+    & svg {
+      width: calc(22 * var(--u));
+      height: calc(22 * var(--u));
+    }
+  }
+
+  /* An icon before a label sits a little closer to the edge. */
+  &:not([data-round]) > svg:first-child {
+    margin-left: calc(-6 * var(--u));
+  }
+
+  &[data-accent] {
+    color: var(--pill-accent, #0a84ff);
+  }
+}

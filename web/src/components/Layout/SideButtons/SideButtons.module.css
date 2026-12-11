@@ -1,0 +1,122 @@
+/* codem .device__side: hit areas over the frame's buttons; u = 1/956 of the device. */
+.side {
+  position: absolute;
+  z-index: 4;
+  left: calc(-2 * var(--phone-unit));
+  width: calc(8 * var(--phone-unit));
+  height: calc(65 * var(--phone-unit));
+  padding: 0;
+  border: 0;
+  border-radius: calc(4 * var(--phone-unit)) 0 0 calc(4 * var(--phone-unit));
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover {
+    background: #ffffff1a;
+  }
+
+  &:active {
+    background: #fff3;
+  }
+}
+
+.action {
+  top: calc(185 * var(--phone-unit));
+  height: calc(45 * var(--phone-unit));
+}
+
+.volUp {
+  top: calc(251 * var(--phone-unit));
+}
+
+.volDown {
+  top: calc(333 * var(--phone-unit));
+}
+
+/* codem .volind */
+.volume {
+  position: absolute;
+  z-index: 55;
+  top: 33.5%;
+  left: calc(13 * var(--phone-unit));
+  width: calc(32 * var(--phone-unit));
+  height: calc(147 * var(--phone-unit));
+  margin-top: calc(-73.5 * var(--phone-unit));
+  border-radius: calc(12 * var(--phone-unit));
+  overflow: hidden;
+  background: #ffffff26;
+  backdrop-filter: blur(calc(20 * var(--phone-unit)));
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity 0.4s;
+
+  &[data-on] {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 0.2s;
+  }
+
+  & i {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: #fff;
+    transition: height 0.15s;
+  }
+}
+
+.top,
+.bottom {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  width: calc(16 * var(--phone-unit));
+  height: calc(16 * var(--phone-unit));
+  color: #fff;
+  transform: translateX(-50%);
+  pointer-events: none;
+
+  &[data-dark] {
+    color: #000;
+  }
+}
+
+.top {
+  top: calc(8 * var(--phone-unit));
+}
+
+.bottom {
+  bottom: calc(8 * var(--phone-unit));
+}
+
+/* codem .ss-preview: the last screenshot, bottom left */
+.shot {
+  position: absolute;
+  z-index: 60;
+  left: calc(16 * var(--phone-unit));
+  bottom: calc(40 * var(--phone-unit));
+  width: calc(96 * var(--phone-unit));
+  padding: 0;
+  border: calc(3 * var(--phone-unit)) solid #fff;
+  border-radius: calc(14 * var(--phone-unit));
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 calc(8 * var(--phone-unit)) calc(24 * var(--phone-unit)) rgb(0 0 0 / 45%);
+  cursor: pointer;
+  animation: shotIn 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+
+  & img {
+    display: block;
+    width: 100%;
+  }
+}
+
+@keyframes shotIn {
+  from {
+    transform: scale(2.4) translate(30%, -30%);
+    opacity: 0;
+  }
+}

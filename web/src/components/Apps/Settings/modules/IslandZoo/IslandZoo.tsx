@@ -1,19 +1,9 @@
-import { useEffect } from 'react';
-import {
-  Box,
-  Group,
-  Image,
-  Paper,
-  ScrollArea,
-  SimpleGrid,
-  Switch,
-  Text,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { Box, Group, Image, Paper, SimpleGrid, Text } from '@mantine/core';
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
-import SettingsModuleHeader from '../../SettingsModuleHeader';
+import { lpx } from '../../../../../theme/theme';
+import { PillSwitch } from '../../../../Switch/PillSwitch';
+import { SettingsPage } from '../../SettingsList';
 import SettingsModulePaper from '../../SettingsModulePaper';
 
 const ISLAND_ZOO_ANIMALS = [
@@ -37,25 +27,16 @@ const ISLAND_ZOO_ANIMALS = [
 
 function IslandZoo({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
-  const { colorScheme } = useMantineColorScheme();
   const { islandZoo, islandZooAnimal } = usePhoneUiConfigStore();
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
-
   return (
-    <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsModuleHeader title={t('settings.islandZoo.title')} onBack={onBack} />
-
-      <ScrollArea h={550}>
+    <SettingsPage title={t('settings.islandZoo.title')} onBack={onBack}>
+      <>
         <SettingsModulePaper title={t('settings.islandZoo.enable')}>
           <Group justify="space-between" w="100%">
             <Text>{t('settings.islandZoo.turnOnHint')}</Text>
-            <Switch
-              color="teal"
-              size="md"
+            <PillSwitch
+              aria-label={t('settings.islandZoo.enable')}
               checked={islandZoo}
               onChange={(e) => updatePhoneUiConfig({ islandZoo: e.currentTarget.checked })}
             />
@@ -71,10 +52,10 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
                   key={animal.value}
                   withBorder
                   p="xs"
-                  radius="md"
+                  radius="card"
                   style={{
                     cursor: 'pointer',
-                    borderWidth: selected ? 2 : 1,
+                    borderWidth: selected ? lpx(2) : lpx(1),
                     borderColor: selected ? 'var(--mantine-color-teal-5)' : undefined,
                     opacity: selected ? 1 : 0.85,
                   }}
@@ -83,7 +64,7 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
                   <Box
                     style={{
                       aspectRatio: '1',
-                      borderRadius: 8,
+                      borderRadius: lpx(8),
                       overflow: 'hidden',
                       // backgroundColor:
                       //   colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
@@ -105,8 +86,8 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
             })}
           </SimpleGrid>
         </SettingsModulePaper>
-      </ScrollArea>
-    </Box>
+      </>
+    </SettingsPage>
   );
 }
 

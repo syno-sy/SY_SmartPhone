@@ -1,9 +1,7 @@
 local DEFAULT_CALL_REPEATS = 10
 local DEFAULT_REPEAT_TIMEOUT = 2500
 
-local function toCleanString(value)
-    return ToCleanString(value)
-end
+local toCleanString = ToCleanString
 
 local function normalizeContactNumber(value)
     local cleaned = toCleanString(value)
@@ -218,23 +216,7 @@ local function removeContactByNumber(contacts, number)
     return normalizeContacts(filtered), removed
 end
 
-local function ensurePhoneData()
-    PhoneData = PhoneData or {}
-    PhoneData.isOpen = PhoneData.isOpen == true
-    PhoneData.AnimationData = PhoneData.AnimationData or { lib = nil, anim = nil }
-    PhoneData.CallData = PhoneData.CallData or {
-        InCall = false,
-        CallType = nil,
-        AnsweredCall = false,
-        TargetData = {},
-        CallId = nil
-    }
-    PhoneData.PlayerData = PhoneData.PlayerData or {}
-    PhoneData.PlayerData.charinfo = PhoneData.PlayerData.charinfo or { phone = '' }
-    PhoneData.Contacts = type(PhoneData.Contacts) == 'table' and PhoneData.Contacts or {}
-    PhoneData.RecentCalls = type(PhoneData.RecentCalls) == 'table' and PhoneData.RecentCalls or {}
-    return PhoneData
-end
+local ensurePhoneData = EnsurePhoneData
 
 local function getCallRepeats()
     local repeats = tonumber(Config.CallRepeats)
@@ -282,33 +264,57 @@ local function safeAddToVoiceCall(callId)
     end)
 end
 
-local function sendCallEndedNotification()
-    local phoneTitle = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone'
-    local callEndedMsg = Locale and type(Locale.t) == 'function' and Locale.t('phone.callEnded') or 'The call has been ended'
-    if type(phoneNotification) == 'function' then
-        phoneNotification(phoneTitle, callEndedMsg, 'phone')
-    else
-        SendNUIMessage({
-            action = 'phoneNotification',
-            data = {
-                visible = true,
-                title = phoneTitle,
-                message = callEndedMsg,
-                appId = 'phone',
-                durationMs = 4000
-            }
-        })
-    end
+-- Call mute works on the listening side: each member silences a muted peer with pma-voice.
+local mutedPeers = {}
+local speakerRestore = nil
 
-    SendNUIMessage({
-        action = 'PhoneNotification',
-        PhoneNotify = {
-            title = phoneTitle,
-            text = callEndedMsg,
-            icon = 'fas fa-phone',
-            color = '#e84118',
-        },
-    })
+local function setPeerMuted(id, muted, inCall)
+    if (mutedPeers[id] == true) == muted then return end
+    mutedPeers[id] = muted or nil
+    if GetResourceState('pma-voice') ~= 'started' then return end
+
+    pcall(function()
+        local voice = exports['pma-voice']
+        if (voice:isPlayerMuted(id) == true) ~= muted then
+            voice:toggleMutePlayer(id)
+        end
+        if not muted and inCall then
+            MumbleSetVolumeOverrideByServerId(id, voice:getCallVolume() / 100)
+        end
+    end)
+end
+
+-- shortcut: speaker only raises the call volume for you, nearby players do not hear the call.
+local function setSpeaker(on)
+    if GetResourceState('pma-voice') ~= 'started' then return false end
+
+    pcall(function()
+        local voice = exports['pma-voice']
+        if on and not speakerRestore then
+            speakerRestore = voice:getCallVolume()
+            voice:setCallVolume(100)
+        elseif not on and speakerRestore then
+            voice:setCallVolume(speakerRestore)
+            speakerRestore = nil
+        end
+    end)
+
+    -- setCallVolume resets every call volume, so silence muted peers again.
+    for id in pairs(mutedPeers) do
+        MumbleSetVolumeOverrideByServerId(id, 0.0)
+    end
+    return speakerRestore ~= nil
+end
+
+local function clearCallVoice()
+    for id in pairs(mutedPeers) do
+        setPeerMuted(id, false, false)
+    end
+    setSpeaker(false)
+end
+
+local function sendCallEndedNotification()
+    phoneNotification(Locale.t('phone.title'), Locale.t('phone.callEnded'), 'phone')
 end
 
 local function hasPhoneItem()
@@ -330,32 +336,7 @@ local function hasPhoneItem()
     return true
 end
 
-local function refreshOwnPhoneNumber()
-    local phoneData = ensurePhoneData()
-    if not (lib and lib.callback and lib.callback.await) then
-        return phoneData.PlayerData.charinfo.phone or ''
-    end
-
-    local ok, data = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:GetSelfPhoneData', false)
-    end)
-    if not ok or type(data) ~= 'table' then
-        return phoneData.PlayerData.charinfo.phone or ''
-    end
-
-    if data.number ~= nil then
-        local number = tostring(data.number)
-        if number ~= '' then
-            phoneData.PlayerData.charinfo.phone = number
-        end
-    end
-
-    if type(data.name) == 'string' and data.name ~= '' then
-        phoneData.PlayerData.name = data.name
-    end
-
-    return phoneData.PlayerData.charinfo.phone or ''
-end
+local refreshOwnPhoneNumber = SyncSelfPhoneData
 
 local function toNumberSeed(value)
     local text = tostring(value or ''):gsub('%D', '')
@@ -436,7 +417,34 @@ local function sendIncomingCallAlert(targetData, canceled, anonymousCall)
     })
 end
 
+-- Ringtone / dial tone. One looping sound per call, stopped when the call is answered or ends.
+local CALL_SOUND_ID = 'call'
+local callSoundNearby = false
+
+local function startCallSound(incoming)
+    local sounds = Config.Sounds or {}
+    if incoming then
+        callSoundNearby = PhoneSound.PlayNearby(CALL_SOUND_ID, 'phone_ringtone', sounds.ringtoneVolume or 0.5, true)
+    else
+        callSoundNearby = false
+        PhoneSound.Play(CALL_SOUND_ID, 'phone_calling', sounds.dialToneVolume or 0.25, true)
+    end
+end
+
+local function stopCallSound()
+    if callSoundNearby then
+        PhoneSound.StopNearby(CALL_SOUND_ID)
+        callSoundNearby = false
+    else
+        PhoneSound.Stop(CALL_SOUND_ID)
+    end
+end
+
 local function resetCallData(phoneData)
+    stopCallSound()
+    clearCallVoice()
+    phoneData.CallData.Anonymous = nil
+    phoneData.CallData.Muted = false
     phoneData.CallData.CallType = nil
     phoneData.CallData.InCall = false
     phoneData.CallData.AnsweredCall = false
@@ -463,26 +471,29 @@ local function clearAnimationState(phoneData)
     phoneData.AnimationData.anim = nil
 end
 
+local function offerVoicemail(target, anonymous)
+    local number = type(target) == 'table' and tostring(target.number or '') or ''
+    if number == '' then return false end
+
+    SendNUIMessage({
+        action = 'phone:voicemailOffer',
+        data = { number = number, name = target.name, anonymous = anonymous == true },
+    })
+    return true
+end
+
 local function notifyMissedIncomingCall(phoneData, callData, anonymousCall)
     sendIncomingCallAlert(phoneData.CallData.TargetData, true, anonymousCall)
     TriggerServerEvent('SY_SmartPhone:server:AddRecentCall', 'missed', callData)
 end
 
 -- NUI callbacks
-RegisterNUICallback('CancelOutgoingCall', function(_, cb)
-    CancelCall()
-    cb('ok')
-end)
-
-RegisterNUICallback('DenyIncomingCall', function(_, cb)
-    CancelCall()
-    cb('ok')
-end)
-
-RegisterNUICallback('CancelOngoingCall', function(_, cb)
-    CancelCall()
-    cb('ok')
-end)
+for _, name in ipairs({ 'CancelOutgoingCall', 'DenyIncomingCall', 'CancelOngoingCall' }) do
+    RegisterNUICallback(name, function(_, cb)
+        CancelCall()
+        cb('ok')
+    end)
+end
 
 RegisterNUICallback('AnswerCall', function(_, cb)
     AnswerCall(false)
@@ -535,6 +546,34 @@ RegisterNUICallback('phone:getRecentCalls', function(data, cb)
 
     cb(recentCalls)
     pushRecentCallsToNui()
+end)
+
+RegisterNUICallback('phone:getProfile', function(_, cb)
+    local phoneData = ensurePhoneData()
+    cb({ number = refreshOwnPhoneNumber(), name = phoneData.PlayerData.name })
+end)
+
+-- ids: a list of recent call ids, or 'all'.
+RegisterNUICallback('phone:deleteRecentCalls', function(data, cb)
+    local ids = type(data) == 'table' and data.ids or nil
+    local ok, done = pcall(lib.callback.await, 'SY_SmartPhone:server:DeleteRecentCalls', false, ids)
+    cb({ ok = ok and done == true })
+end)
+
+RegisterNUICallback('phone:getVoicemails', function(_, cb)
+    local ok, list = pcall(lib.callback.await, 'SY_SmartPhone:server:GetVoicemails', false)
+    cb(ok and type(list) == 'table' and list or {})
+end)
+
+RegisterNUICallback('phone:updateVoicemail', function(data, cb)
+    local payload = type(data) == 'table' and data or {}
+    local action = payload.action == 'delete' and 'delete' or 'read'
+    local ok, done = pcall(lib.callback.await, 'SY_SmartPhone:server:UpdateVoicemail', false, payload.id, action)
+    cb({ ok = ok and done == true })
+end)
+
+RegisterNetEvent('SY_SmartPhone:client:voicemailsUpdate', function(list)
+    SendNUIMessage({ action = 'phone:voicemailsUpdate', data = type(list) == 'table' and list or {} })
 end)
 
 RegisterNUICallback('phone:getContacts', function(_, cb)
@@ -644,79 +683,34 @@ RegisterNUICallback('phone:updateContact', function(data, cb)
         blocked = payload.blocked
     }
 
-    if lib and lib.callback and lib.callback.await then
-        local ok, response = pcall(function()
-            return lib.callback.await('SY_SmartPhone:server:UpdateContact', false, updatePayload)
-        end)
-
-        if ok and type(response) == 'table' then
-            if response.ok == true then
-                local updatedContact = normalizeContactEntry(response.contact)
-                if type(response.contacts) == 'table' then
-                    phoneData.Contacts = normalizeContacts(response.contacts)
-                else
-                    local updatedContacts, localUpdatedContact, localError = updateContactInList(
-                        phoneData.Contacts,
-                        currentNumber,
-                        updatePayload
-                    )
-                    if localError then
-                        cb({
-                            ok = false,
-                            error = localError
-                        })
-                        return
-                    end
-                    phoneData.Contacts = updatedContacts
-                    if not updatedContact then
-                        updatedContact = localUpdatedContact
-                    end
-                end
-
-                if not updatedContact then
-                    local _, localUpdatedContact = updateContactInList(phoneData.Contacts, currentNumber, updatePayload)
-                    updatedContact = localUpdatedContact
-                end
-
-                pushContactsToNui()
-
-                cb({
-                    ok = true,
-                    contact = updatedContact,
-                    contacts = phoneData.Contacts
-                })
-                return
-            end
-
-            cb({
-                ok = false,
-                error = toCleanString(response.error) or 'Failed to update contact.'
-            })
-            return
-        end
-    end
-
-    local updatedContacts, updatedContact, localError = updateContactInList(
-        phoneData.Contacts,
-        currentNumber,
-        updatePayload
-    )
-    if localError then
-        cb({
-            ok = false,
-            error = localError
-        })
+    local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:UpdateContact', false, updatePayload)
+    local answered = ok and type(response) == 'table'
+    if answered and response.ok ~= true then
+        cb({ ok = false, error = toCleanString(response.error) or 'Failed to update contact.' })
         return
     end
 
-    phoneData.Contacts = updatedContacts
-    pushContactsToNui()
+    local updatedContact = answered and normalizeContactEntry(response.contact) or nil
+    if answered and type(response.contacts) == 'table' then
+        phoneData.Contacts = normalizeContacts(response.contacts)
+    else
+        -- No list from the server, or no answer: apply the change here.
+        local updatedContacts, localContact, localError = updateContactInList(phoneData.Contacts, currentNumber, updatePayload)
+        if localError then
+            cb({ ok = false, error = localError })
+            return
+        end
+        phoneData.Contacts = updatedContacts
+        updatedContact = updatedContact or localContact
+    end
 
-    cb({
-        ok = true,
-        contact = updatedContact,
-        contacts = phoneData.Contacts
-    })
+    if not updatedContact then
+        local _, localContact = updateContactInList(phoneData.Contacts, currentNumber, updatePayload)
+        updatedContact = localContact
+    end
+
+    pushContactsToNui()
+    cb({ ok = true, contact = updatedContact, contacts = phoneData.Contacts })
 end)
 
 RegisterNUICallback('phone:deleteContact', function(data, cb)
@@ -732,66 +726,30 @@ RegisterNUICallback('phone:deleteContact', function(data, cb)
         return
     end
 
-    if lib and lib.callback and lib.callback.await then
-        local ok, response = pcall(function()
-            return lib.callback.await('SY_SmartPhone:server:DeleteContact', false, {
-                number = number
-            })
-        end)
-
-        if ok and type(response) == 'table' then
-            if response.ok == true then
-                if type(response.contacts) == 'table' then
-                    phoneData.Contacts = normalizeContacts(response.contacts)
-                else
-                    local filteredContacts, removed = removeContactByNumber(phoneData.Contacts, number)
-                    if not removed then
-                        cb({
-                            ok = false,
-                            error = 'Contact not found.'
-                        })
-                        return
-                    end
-                    phoneData.Contacts = filteredContacts
-                end
-
-                pushContactsToNui()
-
-                cb({
-                    ok = true,
-                    contacts = phoneData.Contacts
-                })
-                return
-            end
-
-            cb({
-                ok = false,
-                error = toCleanString(response.error) or 'Failed to delete contact.'
-            })
-            return
-        end
-    end
-
-    local filteredContacts, removed = removeContactByNumber(phoneData.Contacts, number)
-    if not removed then
-        cb({
-            ok = false,
-            error = 'Contact not found.'
-        })
+    local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:DeleteContact', false, { number = number })
+    local answered = ok and type(response) == 'table'
+    if answered and response.ok ~= true then
+        cb({ ok = false, error = toCleanString(response.error) or 'Failed to delete contact.' })
         return
     end
 
-    phoneData.Contacts = filteredContacts
-    pushContactsToNui()
+    if answered and type(response.contacts) == 'table' then
+        phoneData.Contacts = normalizeContacts(response.contacts)
+    else
+        -- No list from the server, or no answer: remove it here.
+        local filteredContacts, removed = removeContactByNumber(phoneData.Contacts, number)
+        if not removed then
+            cb({ ok = false, error = 'Contact not found.' })
+            return
+        end
+        phoneData.Contacts = filteredContacts
+    end
 
-    cb({
-        ok = true,
-        contacts = phoneData.Contacts
-    })
+    pushContactsToNui()
+    cb({ ok = true, contacts = phoneData.Contacts })
 end)
 
--- functions
-function GenerateCallId(caller, target)
+local function generateCallId(caller, target)
     local callerSeed = toNumberSeed(caller) or (GetPlayerServerId(PlayerId()) or 0)
     local targetSeed = toNumberSeed(target) or 0
     local timeSeed = GetGameTimer() % 100000
@@ -816,7 +774,8 @@ function CallContact(callData, anonymousCall)
     phoneData.CallData.InCall = true
     phoneData.CallData.TargetData = targetData
     phoneData.CallData.AnsweredCall = false
-    phoneData.CallData.CallId = GenerateCallId(ownPhoneNumber, targetData.number)
+    phoneData.CallData.CallId = generateCallId(ownPhoneNumber, targetData.number)
+    phoneData.CallData.Anonymous = anonymousCall == true
     syncCallDataToNui(phoneData)
 
     TriggerServerEvent('SY_SmartPhone:server:CallContact', phoneData.CallData.TargetData, phoneData.CallData.CallId,
@@ -826,6 +785,7 @@ function CallContact(callData, anonymousCall)
     local repeats = getCallRepeats()
     local timeout = getRepeatTimeout()
     local repeatCount = 0
+    startCallSound(false)
 
     for _ = 1, repeats + 1 do
         if phoneData.CallData.AnsweredCall then
@@ -833,7 +793,7 @@ function CallContact(callData, anonymousCall)
         end
 
         if repeatCount + 1 == repeats + 1 then
-            CancelCall()
+            CancelCall(true)
             break
         end
 
@@ -842,15 +802,16 @@ function CallContact(callData, anonymousCall)
         end
 
         repeatCount = repeatCount + 1
-        TriggerServerEvent('InteractSound_SV:PlayOnSource', 'demo', 0.1)
         Wait(timeout)
     end
 end
 
-function CancelCall()
-    local phoneData = ensurePhoneData()
-    TriggerServerEvent('SY_SmartPhone:server:CancelCall', phoneData.CallData)
-
+-- Clean-up for every call that ends on this side. offerVoicemailAfter: when our outgoing
+-- call was not answered, offer to leave a voicemail instead of just ending.
+local function finishCall(phoneData, offerVoicemailAfter)
+    local unanswered = phoneData.CallData.CallType == 'outgoing' and not phoneData.CallData.AnsweredCall
+    local target = phoneData.CallData.TargetData
+    local anonymous = phoneData.CallData.Anonymous
     if phoneData.CallData.CallType == 'ongoing' then
         safeRemoveFromVoiceCall(phoneData.CallData.CallId)
     end
@@ -860,15 +821,25 @@ function CancelCall()
     clearAnimationState(phoneData)
 
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
-    sendCallEndedNotification()
     syncCallDataToNui(phoneData)
     sendCancelOutgoingToNui()
+    if not (offerVoicemailAfter and unanswered and offerVoicemail(target, anonymous)) then
+        sendCallEndedNotification()
+    end
+end
+
+-- Hang up here. offerVoicemailAfter: the call rang out.
+function CancelCall(offerVoicemailAfter)
+    local phoneData = ensurePhoneData()
+    TriggerServerEvent('SY_SmartPhone:server:CancelCall', phoneData.CallData)
+    finishCall(phoneData, offerVoicemailAfter)
 end
 
 function AnswerCall(skipServerSync)
     local phoneData = ensurePhoneData()
     local hasIncomingOrOutgoing = phoneData.CallData.CallType == 'incoming' or phoneData.CallData.CallType == 'outgoing'
     if hasIncomingOrOutgoing and phoneData.CallData.InCall and not phoneData.CallData.AnsweredCall then
+        stopCallSound()
         phoneData.CallData.CallType = 'ongoing'
         phoneData.CallData.AnsweredCall = true
         phoneData.CallData.CallTime = 0
@@ -901,6 +872,23 @@ function AnswerCall(skipServerSync)
             end
         end)
 
+        -- Talking wave on the call pill: yours shows here, the others get it through the server.
+        CreateThread(function()
+            local sent = false
+            while phoneData.CallData.AnsweredCall do
+                local talking = not phoneData.CallData.Muted and NetworkIsPlayerTalking(PlayerId())
+                if talking ~= sent then
+                    sent = talking
+                    SendNUIMessage({ action = 'phone:callTalk', data = { id = 'me', talking = talking } })
+                    TriggerServerEvent('SY_SmartPhone:server:CallTalking', phoneData.CallData.CallId, talking)
+                end
+                Wait(250)
+            end
+            if sent then
+                SendNUIMessage({ action = 'phone:callTalk', data = { id = 'me', talking = false } })
+            end
+        end)
+
         if not skipServerSync then
             TriggerServerEvent('SY_SmartPhone:server:AnswerCall', phoneData.CallData)
         end
@@ -911,87 +899,84 @@ function AnswerCall(skipServerSync)
 
     resetCallData(phoneData)
 
-    local phoneTitle = Locale and type(Locale.t) == 'function' and Locale.t('phone.title') or 'Phone'
-    local noIncomingMsg = Locale and type(Locale.t) == 'function' and Locale.t('phone.noIncomingCall') or "You don't have an incoming call..."
-    if type(phoneNotification) == 'function' then
-        phoneNotification(phoneTitle, noIncomingMsg, 'phone')
-    else
-        SendNUIMessage({
-            action = 'phoneNotification',
-            data = {
-                visible = true,
-                title = phoneTitle,
-                message = noIncomingMsg,
-                appId = 'phone',
-                durationMs = 3500
-            }
-        })
-    end
-
-    SendNUIMessage({
-        action = 'PhoneNotification',
-        PhoneNotify = {
-            title = phoneTitle,
-            text = noIncomingMsg,
-            icon = 'fas fa-phone',
-            color = '#e84118',
-        },
-    })
+    phoneNotification(Locale.t('phone.title'), Locale.t('phone.noIncomingCall'), 'phone')
 end
 
-function IsNumberInContacts(num)
+-- Missed calls badge on the Phone icon. Kept in KVP per phone number, so it survives a relog.
+local function missedCallsKey()
     local phoneData = ensurePhoneData()
-    local fallback = num
-    for _, contact in pairs(phoneData.Contacts) do
-        if num == contact.number then
-            fallback = contact.name
-            break
+    local number = tostring(phoneData.PlayerData.charinfo.phone or ''):gsub('%D', '')
+    if number == '' then
+        number = tostring(refreshOwnPhoneNumber() or ''):gsub('%D', '')
+    end
+    return number ~= '' and ('sy_phone:missed:%s'):format(number) or nil
+end
+
+local function getMissedCalls()
+    local key = missedCallsKey()
+    return key and math.max(0, GetResourceKvpInt(key)) or 0
+end
+
+local function setMissedCalls(count)
+    local key = missedCallsKey()
+    local value = math.max(0, math.floor(tonumber(count) or 0))
+    if key then SetResourceKvpInt(key, value) end
+    SendNUIMessage({ action = 'phone:missedCalls', data = value })
+end
+
+RegisterNUICallback('phone:getMissedCalls', function(_, cb)
+    cb({ count = getMissedCalls() })
+end)
+
+RegisterNUICallback('phone:clearMissedCalls', function(_, cb)
+    setMissedCalls(0)
+    cb({ ok = true })
+end)
+
+--- Saved name for a number, or nil. "555-0101" matches "5550101".
+function GetPhoneContactName(num)
+    local key = ToPhoneKey(num)
+    if not key then return nil end
+    for _, contact in pairs(ensurePhoneData().Contacts) do
+        if ToPhoneKey(contact.number) == key then
+            return contact.name
         end
     end
-
-    return fallback
+    return nil
 end
 
--- events
+local function getContactName(num)
+    return GetPhoneContactName(num) or num
+end
+
 RegisterNetEvent('SY_SmartPhone:client:AnswerCall', function()
     AnswerCall(true)
 end)
 
+-- The other side declined, hung up or let it ring out.
 RegisterNetEvent('SY_SmartPhone:client:CancelCall', function()
     local phoneData = ensurePhoneData()
     if phoneData.CallData.CallType == 'ongoing' then
         SendNUIMessage({ action = 'CancelOngoingCall', data = {} })
-        safeRemoveFromVoiceCall(phoneData.CallData.CallId)
     end
-
-    resetCallData(phoneData)
-    stopPhoneAnimationAndPropIfClosed(phoneData)
-    clearAnimationState(phoneData)
-
-    TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
-    sendCallEndedNotification()
-    syncCallDataToNui(phoneData)
-    sendCancelOutgoingToNui()
+    finishCall(phoneData, true)
 end)
 
 RegisterNetEvent('SY_SmartPhone:client:AddRecentCall', function(data, time, callType)
     local phoneData = ensurePhoneData()
     local payload = type(data) == 'table' and data or {}
-    phoneData.RecentCalls[#phoneData.RecentCalls + 1] = {
-        name = IsNumberInContacts(payload.number),
+    -- Newest first, like the list the server returns.
+    table.insert(phoneData.RecentCalls, 1, {
+        name = getContactName(payload.number),
         time = time,
+        date = GetCloudTimeAsInt(),
         type = callType,
         number = payload.number,
         anonymous = payload.anonymous
-    }
+    })
 
-    if type(Config.PhoneApplications) == 'table' and type(Config.PhoneApplications.phone) == 'table' then
-        local alerts = tonumber(Config.PhoneApplications.phone.Alerts) or 0
-        Config.PhoneApplications.phone.Alerts = alerts + 1
-        SendNUIMessage({
-            action = 'RefreshAppAlerts',
-            AppData = Config.PhoneApplications
-        })
+    if callType == 'missed' then
+        setMissedCalls(getMissedCalls() + 1)
     end
 
     pushRecentCallsToNui()
@@ -1002,7 +987,7 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
     local repeatCount = 0
     local callData = {
         number = callerNumber,
-        name = IsNumberInContacts(callerNumber),
+        name = callerNumber and getContactName(callerNumber),
         anonymous = anonymousCall == true
     }
 
@@ -1030,6 +1015,7 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
 
         if repeatCount + 1 == repeats + 1 then
             notifyMissedIncomingCall(phoneData, callData, anonymousCall)
+            TriggerServerEvent('SY_SmartPhone:server:CancelCall', { CallId = callId })
             resetCallData(phoneData)
             TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
             syncCallDataToNui(phoneData)
@@ -1043,7 +1029,9 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
 
         if hasPhoneItem() then
             repeatCount = repeatCount + 1
-            TriggerServerEvent('InteractSound_SV:PlayOnSource', 'ringing', 0.2)
+            if repeatCount == 1 then
+                startCallSound(true)
+            end
 
             if not phoneData.isOpen then
                 sendIncomingCallAlert(phoneData.CallData.TargetData, false, anonymousCall)
@@ -1052,4 +1040,84 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
 
         Wait(timeout)
     end
+end)
+
+-- In-call controls.
+RegisterNUICallback('phone:callMute', function(data, cb)
+    local phoneData = ensurePhoneData()
+    local muted = type(data) == 'table' and data.muted == true
+    if not phoneData.CallData.AnsweredCall then return cb({ muted = false }) end
+
+    phoneData.CallData.Muted = muted
+    TriggerServerEvent('SY_SmartPhone:server:CallMute', phoneData.CallData.CallId, muted)
+    cb({ muted = muted })
+end)
+
+RegisterNUICallback('phone:callSpeaker', function(data, cb)
+    cb({ on = setSpeaker(type(data) == 'table' and data.on == true) })
+end)
+
+RegisterNUICallback('phone:addToCall', function(data, cb)
+    local phoneData = ensurePhoneData()
+    local number = type(data) == 'table' and tostring(data.number or ''):gsub('%D', '') or ''
+    if number == '' or not phoneData.CallData.AnsweredCall then
+        return cb({ ok = false, error = 'phone.unableToCall' })
+    end
+
+    local ok, added, err = pcall(lib.callback.await, 'SY_SmartPhone:server:AddToCall', false,
+        phoneData.CallData.CallId, number)
+    cb({ ok = ok and added == true, error = ok and err or 'phone.unableToCall' })
+end)
+
+RegisterNUICallback('phone:leaveVoicemail', function(data, cb)
+    local ok, done = pcall(lib.callback.await, 'SY_SmartPhone:server:LeaveVoicemail', false, data)
+    cb({ ok = ok and done == true })
+end)
+
+RegisterNetEvent('SY_SmartPhone:client:CallTalking', function(id, talking)
+    SendNUIMessage({ action = 'phone:callTalk', data = { id = tonumber(id), talking = talking == true } })
+end)
+
+-- The other people in the call, sent by the server whenever someone joins, leaves or mutes.
+RegisterNetEvent('SY_SmartPhone:client:CallMembers', function(callId, list)
+    local phoneData = ensurePhoneData()
+    if tonumber(phoneData.CallData.CallId) ~= tonumber(callId) or type(list) ~= 'table' then return end
+
+    local present = {}
+    local members = {}
+    for _, member in ipairs(list) do
+        local id = tonumber(member.id)
+        if id then
+            present[id] = true
+            setPeerMuted(id, member.muted == true and member.live == true, true)
+            members[#members + 1] = {
+                id = id,
+                number = member.number,
+                name = member.number and GetPhoneContactName(member.number) or nil,
+                live = member.live == true,
+                muted = member.muted == true,
+            }
+        end
+    end
+
+    for id in pairs(mutedPeers) do
+        if not present[id] then setPeerMuted(id, false, false) end
+    end
+
+    SendNUIMessage({ action = 'phone:callMembers', data = members })
+end)
+
+-- Video calls: the web UI runs WebRTC; the server only relays its handshake (server/apps/phone.lua).
+RegisterNUICallback('video:config', function(_, cb)
+    local ok, config = pcall(lib.callback.await, 'SY_SmartPhone:server:video:config', false)
+    cb(ok and type(config) == 'table' and config or { enabled = false })
+end)
+
+RegisterNUICallback('video:signal', function(data, cb)
+    cb({})
+    if type(data) == 'table' then TriggerServerEvent('SY_SmartPhone:server:video:signal', data) end
+end)
+
+RegisterNetEvent('SY_SmartPhone:client:video:signal', function(payload)
+    SendNUIMessage({ action = 'video:signal', data = payload })
 end)

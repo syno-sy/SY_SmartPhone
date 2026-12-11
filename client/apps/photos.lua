@@ -1,206 +1,98 @@
-local function pushPhotosToNui(media, albums)
-    SendNUIMessage({
-        action = 'photos:libraryUpdate',
-        data = {
-            media = type(media) == 'table' and media or {},
-            albums = type(albums) == 'table' and albums or {},
-        },
-    })
+local function callPhotos(action, ...)
+    local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:server:photos:' .. action, false, ...)
+    if ok then
+        return result
+    end
+end
+
+local function getEntries(action)
+    local entries = callPhotos(action)
+    if type(entries) == 'table' then
+        return entries
+    end
+end
+
+local function pushPhotosToNui(data)
+    if not data.media and not data.albums then return end
+
+    SendNUIMessage({ action = 'photos:libraryUpdate', data = data })
+end
+
+local function updateAlbums(action, cb, ...)
+    local success = callPhotos(action, ...) == true
+    if success then
+        pushPhotosToNui({ albums = getEntries('GetAlbums') })
+    end
+    cb({ ok = success })
 end
 
 RegisterNUICallback('photos:getLibrary', function(_, cb)
-    if not (lib and lib.callback and lib.callback.await) then
-        cb({ media = {}, albums = {} })
-        return
-    end
-
-    local ok, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-    local ok2, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-
-    media = (ok and type(media) == 'table') and media or {}
-    albums = (ok2 and type(albums) == 'table') and albums or {}
-
-    cb({ media = media, albums = albums })
+    cb({ media = getEntries('GetMedia'), albums = getEntries('GetAlbums') })
 end)
 
 RegisterNUICallback('photos:createAlbum', function(data, cb)
-    local payload = type(data) == 'table' and data or {}
-    local name = type(payload.name) == 'string' and payload.name:gsub('^%s+', ''):gsub('%s+$', '') or ''
-
-    if not (lib and lib.callback and lib.callback.await) then
+    local name = type(data) == 'table' and type(data.name) == 'string' and ToCleanString(data.name)
+    if not name then
         cb({ ok = false })
         return
     end
 
-    local ok, albumId = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:CreateAlbum', false, name)
-    end)
-
-    if not ok or not albumId then
+    local albumId = callPhotos('CreateAlbum', name)
+    if type(albumId) ~= 'string' then
         cb({ ok = false })
         return
     end
 
-    local _, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-    local _, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-
-    pushPhotosToNui(media or {}, albums or {})
-
+    pushPhotosToNui({ albums = getEntries('GetAlbums') })
     cb({ ok = true, albumId = albumId })
 end)
 
 RegisterNUICallback('photos:addPhotosToAlbum', function(data, cb)
     local payload = type(data) == 'table' and data or {}
-    local albumId = payload.albumId
-    local photoIds = type(payload.photoIds) == 'table' and payload.photoIds or {}
-
-    if not albumId or #photoIds == 0 then
+    local photoIds = payload.photoIds
+    if not payload.albumId or type(photoIds) ~= 'table' or #photoIds == 0 then
         cb({ ok = false })
         return
     end
 
-    if not (lib and lib.callback and lib.callback.await) then
-        cb({ ok = false })
-        return
-    end
-
-    local ok, success = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:AddPhotosToAlbum', false, albumId, photoIds)
-    end)
-
-    if not ok or not success then
-        cb({ ok = false })
-        return
-    end
-
-    local _, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-    local _, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-
-    pushPhotosToNui(media or {}, albums or {})
-
-    cb({ ok = true })
+    updateAlbums('AddPhotosToAlbum', cb, payload.albumId, photoIds)
 end)
 
 RegisterNUICallback('photos:removePhotoFromAlbum', function(data, cb)
     local payload = type(data) == 'table' and data or {}
-    local albumId = payload.albumId
-    local photoId = payload.photoId
-
-    if not albumId or not photoId then
+    if not payload.albumId or not payload.photoId then
         cb({ ok = false })
         return
     end
 
-    if not (lib and lib.callback and lib.callback.await) then
-        cb({ ok = false })
-        return
-    end
-
-    local ok, success = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:RemovePhotoFromAlbum', false, albumId, photoId)
-    end)
-
-    if not ok or not success then
-        cb({ ok = false })
-        return
-    end
-
-    local _, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-    local _, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-
-    pushPhotosToNui(media or {}, albums or {})
-
-    cb({ ok = true })
+    updateAlbums('RemovePhotoFromAlbum', cb, payload.albumId, payload.photoId)
 end)
 
 RegisterNUICallback('photos:deleteAlbum', function(data, cb)
-    local payload = type(data) == 'table' and data or {}
-    local albumId = payload.albumId
-
+    local albumId = type(data) == 'table' and data.albumId
     if not albumId then
         cb({ ok = false })
         return
     end
 
-    if not (lib and lib.callback and lib.callback.await) then
-        cb({ ok = false })
-        return
-    end
-
-    local ok, success = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:DeleteAlbum', false, albumId)
-    end)
-
-    if not ok or not success then
-        cb({ ok = false })
-        return
-    end
-
-    local _, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-    local _, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-
-    pushPhotosToNui(media or {}, albums or {})
-
-    cb({ ok = true })
+    updateAlbums('DeleteAlbum', cb, albumId)
 end)
 
 RegisterNUICallback('photos:addMediaByUrl', function(data, cb)
     local payload = type(data) == 'table' and data or {}
-    local url = type(payload.url) == 'string' and payload.url:gsub('^%s+', ''):gsub('%s+$', '') or ''
-    local mediaType = payload.type == 'video' and 'video' or 'image'
-
-    if url == '' then
+    local url = type(payload.url) == 'string' and ToCleanString(payload.url)
+    if not url then
         cb({ ok = false })
         return
     end
 
-    TriggerServerEvent('SY_SmartPhone:server:AddMedia', url, mediaType, 'other')
-
-    if lib and lib.callback and lib.callback.await then
-        local _, media = pcall(function()
-            return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-        end)
-        local _, albums = pcall(function()
-            return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-        end)
-        pushPhotosToNui(media or {}, albums or {})
-    end
-
-    cb({ ok = true })
+    local mediaType = payload.type == 'video' and 'video' or 'image'
+    cb({ ok = callPhotos('AddMediaByUrl', url, mediaType) == true })
 end)
 
 RegisterNetEvent('SY_SmartPhone:client:photos:MediaAdded', function()
-    if not (lib and lib.callback and lib.callback.await) then return end
-    local _, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-    local _, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-    pushPhotosToNui(media or {}, albums or {})
+    pushPhotosToNui({ media = getEntries('GetMedia') })
 end)
-
-local SHARE_NEARBY_RANGE = 10.0
 
 RegisterNUICallback('photos:getNearbyPlayers', function(_, cb)
     local result = {}
@@ -210,41 +102,12 @@ RegisterNUICallback('photos:getNearbyPlayers', function(_, cb)
         return
     end
 
-    local coords = GetEntityCoords(ped)
-    local nearby = {}
-
-    if lib and lib.getNearbyPlayers then
-        nearby = lib.getNearbyPlayers(coords, SHARE_NEARBY_RANGE, false)
-    else
-        local players = GetActivePlayers()
-        for _, pid in ipairs(players) do
-            if pid ~= PlayerId() then
-                local targetPed = GetPlayerPed(pid)
-                if targetPed and targetPed ~= 0 then
-                    local targetCoords = GetEntityCoords(targetPed)
-                    local dist = #(coords - targetCoords)
-                    if dist <= SHARE_NEARBY_RANGE then
-                        local serverId = GetPlayerServerId(pid)
-                        nearby[#nearby + 1] = { id = serverId, ped = targetPed, coords = targetCoords }
-                    end
-                end
-            end
-        end
-    end
-
-    for _, p in ipairs(nearby) do
-        local serverId = tonumber(p.id)
-        if not serverId or serverId < 1 then
-            -- skip
-        else
-            local name = 'Player'
-            local pid = GetPlayerFromServerId(serverId)
-            if pid and pid >= 0 then
-                name = GetPlayerName(pid) or ('Player ' .. tostring(serverId))
-            else
-                name = 'Player ' .. tostring(serverId)
-            end
-            result[#result + 1] = { serverId = serverId, name = name }
+    local nearby = lib.getNearbyPlayers(GetEntityCoords(ped), SHARE_NEARBY_RANGE, false)
+    for _, player in ipairs(nearby) do
+        local serverId = GetPlayerServerId(player.id)
+        if serverId and serverId >= 1 then
+            local name = GetPlayerName(player.id)
+            result[#result + 1] = { serverId = serverId, name = name or ('Player %s'):format(serverId) }
         end
     end
 
@@ -254,49 +117,40 @@ end)
 RegisterNUICallback('photos:shareToNearby', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local targetServerId = tonumber(payload.targetServerId) or 0
-    local mediaUrl = type(payload.mediaUrl) == 'string' and payload.mediaUrl:gsub('^%s+', ''):gsub('%s+$', '') or ''
-    local mediaType = payload.mediaType == 'video' and 'video' or 'image'
-
-    if targetServerId < 1 or mediaUrl == '' then
+    local mediaUrl = type(payload.mediaUrl) == 'string' and ToCleanString(payload.mediaUrl)
+    if targetServerId < 1 or not mediaUrl then
         cb({ ok = false })
         return
     end
 
-    TriggerServerEvent('SY_SmartPhone:server:ShareMediaToPlayer', targetServerId, mediaUrl, mediaType)
-    cb({ ok = true })
+    local mediaType = payload.mediaType == 'video' and 'video' or 'image'
+    cb({ ok = callPhotos('ShareMediaToPlayer', targetServerId, mediaUrl, mediaType) == true })
 end)
 
 RegisterNUICallback('photos:deleteMedia', function(data, cb)
-    local payload = type(data) == 'table' and data or {}
-    local mediaId = payload.mediaId
-
+    local mediaId = type(data) == 'table' and data.mediaId
     if not mediaId then
         cb({ ok = false })
         return
     end
 
-    if not (lib and lib.callback and lib.callback.await) then
+    local success = callPhotos('DeleteMedia', mediaId) == true
+    if success then
+        pushPhotosToNui({ media = getEntries('GetMedia'), albums = getEntries('GetAlbums') })
+    end
+    cb({ ok = success })
+end)
+
+RegisterNUICallback('photos:setFavourite', function(data, cb)
+    local payload = type(data) == 'table' and data or {}
+    if type(payload.mediaIds) ~= 'table' or #payload.mediaIds == 0 then
         cb({ ok = false })
         return
     end
 
-    local ok, success = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:DeleteMedia', false, mediaId)
-    end)
-
-    if not ok or not success then
-        cb({ ok = false })
-        return
+    local success = callPhotos('SetFavourite', payload.mediaIds, payload.favourite == true) == true
+    if success then
+        pushPhotosToNui({ media = getEntries('GetMedia') })
     end
-
-    local _, albums = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetAlbums', false)
-    end)
-    local _, media = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:photos:GetMedia', false)
-    end)
-
-    pushPhotosToNui(media or {}, albums or {})
-
-    cb({ ok = true })
+    cb({ ok = success })
 end)

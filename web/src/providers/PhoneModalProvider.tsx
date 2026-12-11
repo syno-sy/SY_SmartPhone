@@ -1,5 +1,4 @@
 import {
-  type ComponentProps,
   createContext,
   useCallback,
   useContext,
@@ -7,9 +6,11 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Button, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
+import type { TextInput } from '@mantine/core';
+import { GlassDialog } from '../components/Glass';
 import { useLocales } from '../providers/LocaleProvider';
 import classes from './PhoneModalProvider.module.css';
 
@@ -42,6 +43,16 @@ export type PhoneFormModalOptions = {
   closeOnOverlayClick?: boolean;
 };
 
+export type PhoneConfirmModalOptions = {
+  title: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Red confirm button, for deleting and other destructive actions. */
+  danger?: boolean;
+  closeOnOverlayClick?: boolean;
+};
+
 type ResolvedModalField = {
   key: string;
   label?: string;
@@ -51,19 +62,20 @@ type ResolvedModalField = {
 };
 
 type PhoneModalState = {
-  mode: 'text' | 'form';
   title: string;
   description: string;
   confirmLabel: string;
   cancelLabel: string;
   closeOnOverlayClick: boolean;
   fields: ResolvedModalField[];
+  danger: boolean;
 };
 
 type PhoneModalContextValue = {
   openTextModal: (options?: PhoneTextModalOptions) => Promise<string | null>;
   openFormModal: (options: PhoneFormModalOptions) => Promise<Record<string, string> | null>;
-  closeModal: () => void;
+  /** Yes/no question. Resolves true when confirmed. */
+  openConfirmModal: (options: PhoneConfirmModalOptions) => Promise<boolean>;
   isModalOpen: boolean;
 };
 
@@ -111,9 +123,10 @@ export function PhoneModalProvider({
   const { t } = useLocales();
   const [modalState, setModalState] = useState<PhoneModalState | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
-  const resolverRef = useRef<((value: unknown) => void) | null>(null);
+  const resolverRef = useRef<((value: Record<string, string> | null) => void) | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
-  const resolveAndClose = useCallback((value: unknown) => {
+  const resolveAndClose = useCallback((value: Record<string, string> | null) => {
     const resolver = resolverRef.current;
     resolverRef.current = null;
     setModalState(null);
@@ -125,75 +138,87 @@ export function PhoneModalProvider({
     resolveAndClose(null);
   }, [resolveAndClose]);
 
-  const openTextModal = useCallback((options: PhoneTextModalOptions = {}) => {
+  const showModal = useCallback((state: PhoneModalState, initialValues: Record<string, string>) => {
     if (resolverRef.current) {
       resolverRef.current(null);
-      resolverRef.current = null;
+    } else if (document.activeElement instanceof HTMLElement) {
+      openerRef.current = document.activeElement;
     }
-
-    const allowEmpty = options.allowEmpty ?? false;
-    const mergedState: PhoneModalState = {
-      mode: 'text',
-      title: options.title ?? t('modal.permissionRequest'),
-      description: options.description ?? t('modal.typeRequestToContinue'),
-      confirmLabel: options.confirmLabel ?? t('common.confirm'),
-      cancelLabel: options.cancelLabel ?? t('common.cancel'),
-      closeOnOverlayClick: options.closeOnOverlayClick ?? true,
-      fields: [
-        {
-          key: SINGLE_TEXT_FIELD_KEY,
-          placeholder: options.placeholder ?? t('modal.enterText'),
-          required: !allowEmpty,
-          type: 'text',
-        },
-      ],
-    };
-
-    setModalState(mergedState);
-    setFormValues({
-      [SINGLE_TEXT_FIELD_KEY]: options.initialValue ?? '',
-    });
-
-    return new Promise<string | null>((resolve) => {
-      resolverRef.current = resolve as (value: unknown) => void;
-    });
-  }, [t]);
-
-  const openFormModal = useCallback((options: PhoneFormModalOptions) => {
-    if (resolverRef.current) {
-      resolverRef.current(null);
-      resolverRef.current = null;
-    }
-
-    const normalized = normalizeFields(options.fields);
-    const fallbackField: ResolvedModalField = {
-      key: SINGLE_TEXT_FIELD_KEY,
-      placeholder: t('modal.enterText'),
-      required: false,
-      type: 'text',
-    };
-
-    const fields = normalized.fields.length > 0 ? normalized.fields : [fallbackField];
-    const initialValues =
-      normalized.fields.length > 0
-        ? normalized.initialValues
-        : { [SINGLE_TEXT_FIELD_KEY]: '' };
-
-    setModalState({
-      mode: 'form',
-      title: options.title ?? t('modal.permissionRequest'),
-      description: options.description ?? t('modal.typeRequestToContinue'),
-      confirmLabel: options.confirmLabel ?? t('common.confirm'),
-      cancelLabel: options.cancelLabel ?? t('common.cancel'),
-      closeOnOverlayClick: options.closeOnOverlayClick ?? true,
-      fields,
-    });
+    setModalState(state);
     setFormValues(initialValues);
-
     return new Promise<Record<string, string> | null>((resolve) => {
-      resolverRef.current = resolve as (value: unknown) => void;
+      resolverRef.current = resolve;
     });
-  }, [t]);
+  }, []);
+
+  const openConfirmModal = useCallback(
+    async (options: PhoneConfirmModalOptions) => {
+      const values = await showModal(
+        {
+          title: options.title,
+          description: options.description ?? '',
+          confirmLabel: options.confirmLabel ?? t('common.confirm'),
+          cancelLabel: options.cancelLabel ?? t('common.cancel'),
+          closeOnOverlayClick: options.closeOnOverlayClick ?? true,
+          fields: [],
+          danger: options.danger ?? false,
+        },
+        {}
+      );
+      return values !== null;
+    },
+    [showModal, t]
+  );
+
+  const openFormModal = useCallback(
+    (options: PhoneFormModalOptions) => {
+      const { fields, initialValues } = normalizeFields(
+        options.fields.length > 0
+          ? options.fields
+          : [{ key: SINGLE_TEXT_FIELD_KEY, placeholder: t('modal.enterText'), type: 'text' }]
+      );
+
+      return showModal(
+        {
+          title: options.title ?? t('modal.permissionRequest'),
+          description: options.description ?? t('modal.typeRequestToContinue'),
+          confirmLabel: options.confirmLabel ?? t('common.confirm'),
+          cancelLabel: options.cancelLabel ?? t('common.cancel'),
+          closeOnOverlayClick: options.closeOnOverlayClick ?? true,
+          fields,
+          danger: false,
+        },
+        initialValues
+      );
+    },
+    [showModal, t]
+  );
+
+  const openTextModal = useCallback(
+    async (options: PhoneTextModalOptions = {}) => {
+      const values = await openFormModal({
+        ...options,
+        fields: [
+          {
+            key: SINGLE_TEXT_FIELD_KEY,
+            placeholder: options.placeholder ?? t('modal.enterText'),
+            initialValue: options.initialValue,
+            required: !options.allowEmpty,
+            type: 'text',
+          },
+        ],
+      });
+      return values?.[SINGLE_TEXT_FIELD_KEY] ?? null;
+    },
+    [openFormModal, t]
+  );
+
+  useEffect(() => {
+    if (!modalState) {
+      openerRef.current?.focus({ preventScroll: true });
+      openerRef.current = null;
+    }
+  }, [modalState]);
 
   useEffect(() => {
     return () => {
@@ -225,11 +250,6 @@ export function PhoneModalProvider({
       values[field.key] = nextValue;
     }
 
-    if (modalState.mode === 'text') {
-      resolveAndClose(values[SINGLE_TEXT_FIELD_KEY] ?? '');
-      return;
-    }
-
     resolveAndClose(values);
   }, [formValues, modalState, resolveAndClose]);
 
@@ -237,73 +257,79 @@ export function PhoneModalProvider({
     () => ({
       openTextModal,
       openFormModal,
-      closeModal,
+      openConfirmModal,
       isModalOpen: modalState !== null,
     }),
-    [openTextModal, openFormModal, closeModal, modalState]
+    [openTextModal, openFormModal, openConfirmModal, modalState]
   );
+
+  // Keep the last content while the dialog animates out.
+  const lastState = useRef<PhoneModalState | null>(null);
+  if (modalState) lastState.current = modalState;
+  const shown = modalState ?? lastState.current;
 
   const rootClassName = `${classes.scope} ${className ?? ''}`.trim();
 
   return (
     <PhoneModalContext.Provider value={contextValue}>
-      <div className={rootClassName}>
+      <div
+        className={rootClassName}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Escape' &&
+            !event.defaultPrevented &&
+            !event.nativeEvent.isComposing &&
+            modalState
+          ) {
+            event.preventDefault();
+            closeModal();
+          }
+        }}
+      >
         {children}
-        {modalState ? (
-          <div
-            className={classes.overlay}
-            onClick={() => {
-              if (!modalState.closeOnOverlayClick) return;
-              closeModal();
-            }}
-          >
-            <Paper className={classes.modal} p="md" withBorder onClick={(event) => event.stopPropagation()}>
-              <Stack gap="sm">
-                <Text fw={600}>{modalState.title}</Text>
-                <Text size="sm" c="dimmed">
-                  {modalState.description}
-                </Text>
-                {modalState.fields.map((field, index) => (
-                  <TextInput
-                    key={field.key}
-                    autoFocus={index === 0}
-                    type={field.type}
-                    label={field.label}
-                    value={formValues[field.key] ?? ''}
-                    placeholder={field.placeholder}
-                    onChange={(event) => {
-                      const nextValue = event.currentTarget.value;
-                      setFormValues((current) => ({
-                        ...current,
-                        [field.key]: nextValue,
-                      }));
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        event.preventDefault();
-                        closeModal();
-                        return;
-                      }
-
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        handleConfirm();
-                      }
-                    }}
-                  />
-                ))}
-                <Group justify="flex-end">
-                  <Button variant="default" onClick={closeModal}>
-                    {modalState.cancelLabel}
-                  </Button>
-                  <Button onClick={handleConfirm} disabled={!canConfirm}>
-                    {modalState.confirmLabel}
-                  </Button>
-                </Group>
-              </Stack>
-            </Paper>
-          </div>
-        ) : null}
+        <GlassDialog
+          data-phone-overlay
+          opened={modalState !== null}
+          onClose={closeModal}
+          closeOnOverlayClick={shown?.closeOnOverlayClick}
+          title={shown?.title}
+          description={shown?.description || undefined}
+          onSubmit={handleConfirm}
+          actions={
+            shown
+              ? [
+                  { label: shown.cancelLabel, onClick: closeModal },
+                  {
+                    label: shown.confirmLabel,
+                    variant: shown.danger ? 'danger' : 'primary',
+                    submit: true,
+                    disabled: !canConfirm,
+                  },
+                ]
+              : []
+          }
+        >
+          {shown && shown.fields.length > 0 && (
+            <GlassDialog.Fields>
+              {shown.fields.map((field) => (
+                <GlassDialog.Input
+                  key={field.key}
+                  type={field.type}
+                  label={field.label}
+                  placeholder={field.placeholder}
+                  value={formValues[field.key] ?? ''}
+                  onChange={(event) => {
+                    const nextValue = event.currentTarget.value;
+                    setFormValues((current) => ({
+                      ...current,
+                      [field.key]: nextValue,
+                    }));
+                  }}
+                />
+              ))}
+            </GlassDialog.Fields>
+          )}
+        </GlassDialog>
       </div>
     </PhoneModalContext.Provider>
   );

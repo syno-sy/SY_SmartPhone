@@ -1,4 +1,10 @@
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+
 function AppStore() {
-  return <div>AppStore</div>;
+  return (
+    <PhoneAppPage>
+      <div>AppStore</div>
+    </PhoneAppPage>
+  );
 }
 export default AppStore;

@@ -1,176 +1,88 @@
-import { useCallback, useEffect } from 'react';
-import { useLocales } from '../../../providers/LocaleProvider';
+import { useState } from 'react';
 import { Icon } from '@iconify/react';
-import { ActionIcon, Box, Center, Group, SimpleGrid, Text } from '@mantine/core';
-import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { useLocales } from '../../../providers/LocaleProvider';
+import type { PhoneActions } from './Phone';
 import type { PhoneContact } from './phone.types';
+import { digitsOnly, findContact } from './phoneFormat';
 import classes from './Phone.module.css';
 
-const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'] as const;
+const KEYS: [string, string][] = [
+  ['1', ''],
+  ['2', 'ABC'],
+  ['3', 'DEF'],
+  ['4', 'GHI'],
+  ['5', 'JKL'],
+  ['6', 'MNO'],
+  ['7', 'PQRS'],
+  ['8', 'TUV'],
+  ['9', 'WXYZ'],
+  ['*', ''],
+  ['0', '+'],
+  ['#', ''],
+];
+/** GSM code: dialling #31# before a number hides your caller ID. */
+const HIDE_ID = '#31#';
 
-type PhoneKeyPadProps = {
-  dialNumber: string;
-  anonymousCall: boolean;
-  quickDialContacts: PhoneContact[];
-  onAppendDigit: (digit: string) => void;
-  onBackspace: () => void;
-  onClear: () => void;
-  onCall: () => void;
-  onAnonymousCallChange: (next: boolean) => void;
-  onQuickCall: (contact: PhoneContact, asAnonymous: boolean) => void;
-  onCreateContact: (name: string, number: string) => Promise<boolean>;
-};
-
-function PhoneKeyPad({
-  dialNumber,
-  anonymousCall,
-  onAppendDigit,
-  onBackspace,
-  onClear,
-  onCall,
-  onAnonymousCallChange,
-  onCreateContact,
-}: PhoneKeyPadProps) {
+export default function PhoneKeyPad({
+  contacts,
+  actions,
+}: {
+  contacts: PhoneContact[];
+  actions: PhoneActions;
+}) {
   const { t } = useLocales();
-  const { openFormModal } = usePhoneModal();
+  const [value, setValue] = useState('');
 
-  useEffect(() => {
-    const onKeyDown = (ev: KeyboardEvent) => {
-      const target = ev.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      ) {
-        return;
-      }
+  const hidden = value.startsWith(HIDE_ID);
+  const number = digitsOnly(hidden ? value.slice(HIDE_ID.length) : value);
+  const known = findContact(contacts, number);
 
-      if (ev.key >= '0' && ev.key <= '9') {
-        ev.preventDefault();
-        onAppendDigit(ev.key);
-        return;
-      }
-
-      if (ev.key === '*' || ev.key === '#') {
-        ev.preventDefault();
-        onAppendDigit(ev.key);
-        return;
-      }
-
-      if (ev.key === 'Backspace') {
-        ev.preventDefault();
-        onBackspace();
-        return;
-      }
-
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        onCall();
-        return;
-      }
-
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onAppendDigit, onBackspace, onCall]);
-
-  const createContacts = useCallback(async () => {
-    const number = dialNumber.replace(/\D/g, '');
-    const result = await openFormModal({
-      title: t('contacts.newContact'),
-      description: t('contacts.setDetails'),
-      confirmLabel: t('common.save'),
-      cancelLabel: t('common.cancel'),
-      fields: [
-        {
-          key: 'name',
-          label: t('setup.name'),
-          placeholder: t('contacts.contactName'),
-          initialValue: '',
-        },
-        {
-          key: 'number',
-          label: t('contacts.phoneNumber'),
-          placeholder: t('contacts.phoneNumber'),
-          initialValue: number,
-          required: true,
-        },
-      ],
-    });
-
-    if (result === null) {
-      return;
-    }
-
-    const created = await onCreateContact(result.name ?? '', result.number ?? '');
-    if (created) {
-      onClear();
-    }
-  }, [dialNumber, onClear, onCreateContact, openFormModal, t]);
+  const press = (key: string) =>
+    setValue((current) => (current.length >= 20 ? current : current + key));
 
   return (
-    <Box mt={34} className={classes.keyPadPanel}>
-      <Group justify="space-between" mt="sm">
-        <ActionIcon
-          variant={anonymousCall ? 'filled' : 'subtle'}
-          onClick={() => onAnonymousCallChange(!anonymousCall)}
-        >
-          <Icon icon="mdi:anonymous" width="18" height="18" />
-        </ActionIcon>
-        <ActionIcon
-          type="button"
-          variant="subtle"
-          onClick={() => void createContacts()}
-          aria-label="add-contact"
-        >
-          <Icon icon="solar:user-plus-bold" width="24" height="24" />
-        </ActionIcon>
-      </Group>
-      <Text fw={500} size="40px" ta="center" mt="xs">
-        {dialNumber === '' ? '0' : dialNumber}
-      </Text>
-      <SimpleGrid cols={3} spacing={14} className={classes.keypad}>
-        {KEYPAD_DIGITS.map((digit) => (
-          <Center>
-            <ActionIcon
-              key={digit}
-              type="button"
-              className={classes.keypadButton}
-              onClick={() => onAppendDigit(digit)}
-              aria-label={`digit-${digit}`}
-            >
-              <span className={classes.keypadNumber}>{digit}</span>
-            </ActionIcon>
-          </Center>
-        ))}
+    <div className={classes.kp}>
+      <div className={classes.kpNumber}>{value || ' '}</div>
+      {hidden ? (
+        <p className={classes.kpHint}>{t('phone.callerIdHidden')}</p>
+      ) : known ? (
+        <p className={classes.kpHint}>{known.name}</p>
+      ) : (
+        number && (
+          <button type="button" className={classes.kpAdd} onClick={() => actions.save(number)}>
+            {t('phone.addNumber')}
+          </button>
+        )
+      )}
 
-        <ActionIcon className={classes.keypadButtonGhost}></ActionIcon>
-        <Center>
-          <ActionIcon
-            type="button"
-            className={classes.keypadCallButton}
-            aria-label="call"
-            onClick={onCall}
-          >
-            <Icon className={classes.keypadNumber} icon="solar:phone-bold" />
-          </ActionIcon>
-        </Center>
-        <Center>
-          <ActionIcon
-            type="button"
-            className={classes.keypadButton}
-            onClick={onBackspace}
-            aria-label="backspace"
-          >
-            <Icon icon="solar:backspace-broken" width="24" height="24" />
-          </ActionIcon>
-        </Center>
-      </SimpleGrid>
-    </Box>
+      <div className={classes.kpGrid}>
+        {KEYS.map(([digit, letters]) => (
+          <button key={digit} type="button" className={classes.kpKey} onClick={() => press(digit)}>
+            <span className={classes.kpDigit}>{digit}</span>
+            {letters && <span className={classes.kpLetters}>{letters}</span>}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        className={classes.kpCall}
+        aria-label={t('phone.call')}
+        disabled={!number}
+        onClick={() => actions.call(number, known?.name, hidden)}
+      >
+        <Icon icon="solar:phone-bold" />
+      </button>
+      {value && (
+        <button
+          type="button"
+          className={classes.kpBack}
+          aria-label={t('common.delete')}
+          onClick={() => setValue((current) => current.slice(0, -1))}
+        >
+          <Icon icon="solar:backspace-linear" />
+        </button>
+      )}
+    </div>
   );
 }
-
-export default PhoneKeyPad;

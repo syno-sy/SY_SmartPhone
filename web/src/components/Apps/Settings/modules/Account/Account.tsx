@@ -1,123 +1,85 @@
-import { useEffect, useMemo, useState } from 'react';
 import { useLocales } from '../../../../../providers/LocaleProvider';
-import {
-  Avatar,
-  Box,
-  Button,
-  Group,
-  Stack,
-  Text,
-  TextInput,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { usePhoneModal } from '../../../../../providers/PhoneModalProvider';
 import {
   updatePhoneUiConfig,
   usePhoneUiConfigStore,
   type PhoneAccount,
 } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
-import SettingsModuleHeader from '../../SettingsModuleHeader';
-import SettingsModulePaper from '../../SettingsModulePaper';
+import {
+  SettingsGlyph,
+  SettingsGroup,
+  SettingsItem,
+  SettingsPage,
+  SettingsSection,
+} from '../../SettingsList';
+import classes from '../../Settings.module.css';
 
-function normalizeAccountForm(account: PhoneAccount): PhoneAccount {
-  return {
-    avatar: account.avatar?.trim() || './img/app_details/default.png',
-    name: account.name.trim(),
-    number: account.number.trim(),
-    mail: account.mail.trim(),
-  };
-}
+const FIELDS = [
+  { key: 'avatar', labelKey: 'settings.profilePhoto', icon: 'solar:camera-bold', color: '#32ade6' },
+  { key: 'name', labelKey: 'setup.name', icon: 'solar:user-bold', color: '#0a84ff' },
+  { key: 'mail', labelKey: 'setup.email', icon: 'solar:letter-bold', color: '#0a84ff' },
+  { key: 'number', labelKey: 'contacts.phoneNumber', icon: 'solar:phone-bold', color: '#30d158' },
+] as const;
 
+/** codem "Fruit ID": a profile card, then one row per account field; a row edits its field. */
 function Account({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
-  const { colorScheme } = useMantineColorScheme();
+  const { openTextModal } = usePhoneModal();
   const { phoneAccount } = usePhoneUiConfigStore();
-  const [form, setForm] = useState<PhoneAccount>(phoneAccount);
 
-  useEffect(() => {
-    setStatusBarOverride(colorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [colorScheme]);
-
-  useEffect(() => {
-    setForm(phoneAccount);
-  }, [phoneAccount.avatar, phoneAccount.mail, phoneAccount.name, phoneAccount.number]);
-
-  const nextPhoneAccount = useMemo(
-    () => normalizeAccountForm({ ...phoneAccount, ...form }),
-    [form, phoneAccount]
-  );
-
-  const hasChanges = useMemo(
-    () =>
-      nextPhoneAccount.avatar !== phoneAccount.avatar ||
-      nextPhoneAccount.name !== phoneAccount.name ||
-      nextPhoneAccount.number !== phoneAccount.number ||
-      nextPhoneAccount.mail !== phoneAccount.mail,
-    [nextPhoneAccount, phoneAccount]
-  );
-
-  function updateField<K extends keyof PhoneAccount>(key: K, value: string) {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function saveAccount() {
-    updatePhoneUiConfig({ phoneAccount: nextPhoneAccount });
-  }
-
-  function resetForm() {
-    setForm(phoneAccount);
+  async function edit(key: keyof PhoneAccount, label: string) {
+    const value = await openTextModal({
+      title: label,
+      initialValue: phoneAccount[key] ?? '',
+      placeholder: key === 'avatar' ? 'https://example.com/avatar.png' : label,
+      confirmLabel: t('common.save'),
+    });
+    const next = value?.trim();
+    if (next) updatePhoneUiConfig({ phoneAccount: { [key]: next } });
   }
 
   return (
-    <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsModuleHeader title={t('settings.account')} onBack={onBack} />
+    <SettingsPage title={t('settings.fruitId')} onBack={onBack}>
+      <section className={classes.idCard}>
+        <span className={classes.idTag}>{t('settings.personal')}</span>
+        <button
+          type="button"
+          className={classes.idAvatar}
+          onClick={() => void edit('avatar', t('settings.profilePhoto'))}
+          aria-label={t('settings.profilePhoto')}
+        >
+          <img src={phoneAccount.avatar} alt="" />
+        </button>
+        <span className={classes.name}>{phoneAccount.name}</span>
+        <span className={classes.sub}>{phoneAccount.mail}</span>
+      </section>
 
-      <SettingsModulePaper title={t('settings.profile')}>
-        <Stack w="100%" gap="xs">
-          <Group justify="center" mt={2} mb={6}>
-            <Avatar src={nextPhoneAccount.avatar} size="xl" />
-          </Group>
-          <TextInput
-            label={t('contacts.avatarUrl')}
-            placeholder="https://example.com/avatar.png"
-            value={form.avatar}
-            onChange={(event) => updateField('avatar', event.currentTarget.value)}
+      <SettingsSection label={t('settings.account')}>
+        <SettingsGroup>
+          {FIELDS.map(({ key, labelKey, icon, color }) => (
+            <SettingsItem
+              key={key}
+              label={t(labelKey)}
+              icon={<SettingsGlyph icon={icon} from={color} />}
+              value={
+                key === 'avatar' ? (
+                  <img className={classes.appIcon} src={phoneAccount.avatar} alt="" />
+                ) : (
+                  phoneAccount[key]
+                )
+              }
+              onClick={() => void edit(key, t(labelKey))}
+            />
+          ))}
+          <SettingsItem
+            label={t('settings.password')}
+            icon={<SettingsGlyph icon="solar:key-bold" from="#8e8e93" />}
+            disabled
           />
-          <TextInput
-            label={t('setup.name')}
-            placeholder={t('contacts.yourDisplayName')}
-            value={form.name}
-            onChange={(event) => updateField('name', event.currentTarget.value)}
-          />
-          <TextInput
-            label={t('contacts.phoneNumber')}
-            placeholder="5551234"
-            value={form.number}
-            onChange={(event) => updateField('number', event.currentTarget.value)}
-          />
-          <TextInput
-            label={t('setup.email')}
-            placeholder="name@syphone.in"
-            value={form.mail}
-            onChange={(event) => updateField('mail', event.currentTarget.value)}
-          />
-        </Stack>
-      </SettingsModulePaper>
-
-      <Group mt="sm" grow>
-        <Button onClick={saveAccount} disabled={!hasChanges}>
-          {t('common.save')}
-        </Button>
-        <Button variant="light" onClick={resetForm} disabled={!hasChanges}>
-          {t('settings.reset')}
-        </Button>
-      </Group>
-
-      <Text size="xs" c="dimmed" mt="xs">
-        {t('settings.accountInfoStored')}
-      </Text>
-    </Box>
+        </SettingsGroup>
+      </SettingsSection>
+      <p className={classes.note}>{t('settings.accountInfoStored')}</p>
+    </SettingsPage>
   );
 }
 

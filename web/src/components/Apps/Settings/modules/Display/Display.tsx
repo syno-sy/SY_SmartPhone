@@ -1,113 +1,128 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
-import {
-  Box,
-  CheckIcon,
-  Flex,
-  Group,
-  Image,
-  Radio,
-  ScrollArea,
-  Slider,
-  useComputedColorScheme,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { Slider } from '@mantine/core';
+import { usePhoneTime } from '../../../../../hooks/usePhoneTime';
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { useBrightnessStore } from '../../../../../stores/brightness';
-import OffsetSegmentedControl from '../../../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
-import { setStatusBarOverride } from '../../../../../stores/statusBar';
-import SettingsModuleHeader from '../../SettingsModuleHeader';
-import SettingsModulePaper from '../../SettingsModulePaper';
+import { PillSwitch } from '../../../../Switch/PillSwitch';
+import { SettingsItem, SettingsPage, SettingsSection, SettingsTick } from '../../SettingsList';
+import classes from '../../Settings.module.css';
+
+// codem's case colours; only Rose has a frame image (img/frames/rose.png) so far.
+const CASES = [
+  { id: 'black', color: '#2b2b2e' },
+  { id: 'white', color: '#f2f2f2' },
+  { id: 'cream', color: '#efe3c8' },
+  { id: 'mint', color: '#bfe6d4' },
+  { id: 'rose', color: '#d9a7a0', available: true },
+  { id: 'fuchsia', color: '#c2418f' },
+  { id: 'lightGreen', color: '#b9dd8f' },
+  { id: 'orange', color: '#f29a52' },
+];
 
 function Display({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const { timeLabel } = usePhoneTime();
   const { brightness, setBrightness } = useBrightnessStore();
-  const { phoneScale, timeDisplay } = usePhoneUiConfigStore();
-  const computedColorScheme = useComputedColorScheme('light', {
-    getInitialValueInEffect: true,
-  });
+  const { phoneScale, darkMode, appearanceAuto, wallpaperSrc } = usePhoneUiConfigStore();
+  // The size slider moves freely; the phone only resizes when the drag ends.
+  const [scale, setScale] = useState(() => Math.round(phoneScale * 100));
+  useEffect(() => setScale(Math.round(phoneScale * 100)), [phoneScale]);
 
-  useEffect(() => {
-    setStatusBarOverride(computedColorScheme === 'dark' ? 'light' : 'dark');
-    return () => setStatusBarOverride(null);
-  }, [computedColorScheme]);
+  const mode = (dark: boolean) => (
+    <button
+      type="button"
+      className={classes.mode}
+      onClick={() => updatePhoneUiConfig({ darkMode: dark, appearanceAuto: false })}
+    >
+      <span
+        className={classes.modePhone}
+        data-light={!dark || undefined}
+        style={{ backgroundImage: `url(${wallpaperSrc})` }}
+      >
+        <b>{timeLabel}</b>
+        <i />
+        <i />
+      </span>
+      <span>{t(dark ? 'settings.dark' : 'settings.light')}</span>
+      <SettingsTick on={darkMode === dark} />
+    </button>
+  );
+
   return (
-    <Box p="sm" h="100%" w="100%" bg={colorScheme === 'dark' ? 'black' : 'white'} pt="xl">
-      <SettingsModuleHeader title={t('settings.display')} onBack={onBack} />
-      <ScrollArea h={550}>
-        <SettingsModulePaper title={t('settings.theme')}>
-          <Radio.Group
-            value={computedColorScheme}
-            onChange={(value) => {
-              const scheme = value === 'dark' ? 'dark' : 'light';
-              setColorScheme(scheme);
-              updatePhoneUiConfig({ darkMode: scheme === 'dark' });
-            }}
-          >
-            <Group mt="xs">
-              <Flex gap="md" justify="center" align="center" direction="column">
-                <Box w={90} h={200}>
-                  <Image src="./img/backgrounds/light.png" fit="cover" h={200} radius="lg" />
-                </Box>
-                <Radio value="light" label={t('settings.light')} icon={CheckIcon} />
-              </Flex>
-
-              <Flex gap="md" justify="center" align="center" direction="column">
-                <Box w={90} h={200}>
-                  <Image src="./img/backgrounds/dark.png" fit="cover" h={200} radius="lg" />
-                </Box>
-                <Radio value="dark" label={t('settings.dark')} icon={CheckIcon} />
-              </Flex>
-            </Group>
-          </Radio.Group>
-        </SettingsModulePaper>
-
-        <SettingsModulePaper title={t('settings.brightness')}>
-          <Group justify="space-between" w={'100%'}>
-            <Icon icon="solar:sun-bold" width="24" height="24" />
-            <Slider
-              label={null}
-              value={brightness}
-              onChange={setBrightness}
-              max={100}
-              min={10}
-              step={1}
-              w="60%"
-            />
-            <Icon icon="solar:sun-2-bold" width="24" height="24" />
-          </Group>
-        </SettingsModulePaper>
-
-        <SettingsModulePaper title={t('settings.scale')}>
-          <Group justify="space-between" w="100%">
-            <Icon icon="solar:minimize-square-2-bold" width="24" height="24" />
-            <Slider
-              value={Math.round(phoneScale * 100)}
-              onChange={(v) => updatePhoneUiConfig({ phoneScale: v / 100 })}
-              min={80}
-              max={110}
-              step={5}
-              w="60%"
-              label={(val) => `${val}%`}
-              marks={[{ value: 80 }, { value: 90 }, { value: 100 }, { value: 110 }]}
-            />
-            <Icon icon="solar:maximize-square-2-bold" width="24" height="24" />
-          </Group>
-        </SettingsModulePaper>
-        <SettingsModulePaper title={t('settings.timeDisplay')}>
-          <OffsetSegmentedControl
-            value={timeDisplay}
-            onChange={(v: string) => updatePhoneUiConfig({ timeDisplay: v === 'game' ? 'game' : 'local' })}
-            data={[
-              { label: t('settings.timeLocal'), value: 'local' },
-              { label: t('settings.timeGame'), value: 'game' },
-            ]}
+    <SettingsPage title={t('settings.display')} onBack={onBack}>
+      <SettingsSection label={t('settings.appearance')}>
+        <section className={classes.card}>
+          <div className={classes.modes}>
+            {mode(false)}
+            {mode(true)}
+          </div>
+          <SettingsItem
+            label={t('settings.automatic')}
+            hint={t('settings.automaticHint')}
+            right={
+              <PillSwitch
+                aria-label={t('settings.automatic')}
+                checked={appearanceAuto}
+                onChange={(e) => updatePhoneUiConfig({ appearanceAuto: e.currentTarget.checked })}
+              />
+            }
           />
-        </SettingsModulePaper>
-      </ScrollArea>
-    </Box>
+        </section>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.brightness')}>
+        <div className={`${classes.card} ${classes.slider}`}>
+          <Icon icon="solar:sun-2-linear" aria-hidden="true" />
+          <Slider
+            flex={1}
+            label={null}
+            value={brightness}
+            onChange={setBrightness}
+            min={10}
+            max={100}
+            aria-label={t('settings.brightness')}
+          />
+          <Icon icon="solar:sun-bold" aria-hidden="true" />
+        </div>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.size')} aside={`${scale}%`}>
+        <div className={`${classes.card} ${classes.slider}`}>
+          <small>A</small>
+          <Slider
+            flex={1}
+            label={null}
+            value={scale}
+            onChange={setScale}
+            onChangeEnd={(v) => updatePhoneUiConfig({ phoneScale: v / 100 })}
+            min={50}
+            max={150}
+            aria-label={t('settings.size')}
+          />
+          <b>A</b>
+        </div>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.phoneCase')}>
+        <div className={classes.cases}>
+          {CASES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={classes.case}
+              disabled={!c.available}
+              data-on={c.id === 'rose' || undefined}
+            >
+              <span style={{ background: c.color }} />
+              {t(`settings.case.${c.id}`)}
+            </button>
+          ))}
+        </div>
+        <p className={classes.note}>{t('settings.caseNote')}</p>
+      </SettingsSection>
+    </SettingsPage>
   );
 }
 

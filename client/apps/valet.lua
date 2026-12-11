@@ -1,24 +1,30 @@
-local ESX = exports['es_extended']:getSharedObject()
-local spawnedVehicle = nil
-local spawnedPlate = nil
+local spawnedVehicle
+
+local function getESX()
+  if Config.Framework ~= 'esx' or GetResourceState('es_extended') ~= 'started' then return end
+
+  return exports['es_extended']:getSharedObject()
+end
 
 local function notify(message, isError)
-  local text = type(message) == 'string' and message:gsub('~%w~', '') or message
-  if lib and lib.notify then
-    lib.notify({ type = isError and 'error' or 'success', description = text })
-  elseif ESX and ESX.ShowNotification then
-    ESX.ShowNotification(message)
-  end
+  lib.notify({ type = isError and 'error' or 'success', description = message })
 end
 
 RegisterNUICallback('getVehicles', function(_, cb)
+  if not getESX() then
+    SendNUIMessage({ action = 'setVehicles', data = {} })
+    cb({ ok = false })
+    return
+  end
+
   TriggerServerEvent('valet:getVehicles')
   cb({ ok = true })
 end)
 
 RegisterNUICallback('getPlayerName', function(_, cb)
   local name = 'Bank Account'
-  local xPlayer = ESX.GetPlayerData()
+  local ESX = getESX()
+  local xPlayer = ESX and ESX.GetPlayerData()
   if xPlayer and xPlayer.firstName and xPlayer.lastName then
     name = xPlayer.firstName .. ' ' .. xPlayer.lastName
   elseif xPlayer and xPlayer.name then
@@ -28,68 +34,68 @@ RegisterNUICallback('getPlayerName', function(_, cb)
 end)
 
 RegisterNUICallback('requestVehicle', function(data, cb)
-  if spawnedVehicle and DoesEntityExist(spawnedVehicle) then
-    notify(Locale and type(Locale.t) == 'function' and Locale.t('valet.alreadyHaveVehicle') or 'You already have a valet vehicle out!', true)
+  if not getESX() then
     cb({ ok = false })
     return
   end
-  TriggerServerEvent('valet:requestVehicle', data.plate)
-  cb({ ok = true })
+
+  if spawnedVehicle and DoesEntityExist(spawnedVehicle) then
+    cb({ ok = false, error = 'valet.alreadyHaveVehicle' })
+    return
+  end
+
+  local plate = type(data) == 'table' and data.plate or nil
+  local ok, result = pcall(lib.callback.await, 'valet:requestVehicle', false, plate)
+  cb(ok and type(result) == 'table' and result or { ok = false })
 end)
 
 RegisterNUICallback('trackVehicle', function(data, cb)
-  local plate = data.plate
-  local found = false
-  local vehicles = GetGamePool('CVehicle')
-  local searchPlate = plate and string.gsub(plate, '%s+', '') or ''
-  for _, veh in ipairs(vehicles) do
-    local vehPlate = string.gsub(GetVehicleNumberPlateText(veh), '%s+', '')
-    if string.upper(vehPlate) == string.upper(searchPlate) then
+  local plate = type(data) == 'table' and data.plate or nil
+  if type(plate) ~= 'string' or not plate:find('%S') then
+    cb({ ok = false, found = false })
+    return
+  end
+
+  local searchPlate = plate:gsub('%s+', ''):upper()
+  for _, veh in ipairs(GetGamePool('CVehicle')) do
+    local vehPlate = GetVehicleNumberPlateText(veh):gsub('%s+', ''):upper()
+    if vehPlate == searchPlate then
       local coords = GetEntityCoords(veh)
       SetNewWaypoint(coords.x, coords.y)
-      found = true
-      break
+      notify(Locale.t('valet.waypointSet'), false)
+      cb({ ok = true, found = true })
+      return
     end
   end
-  if not found then
-    notify(Locale and type(Locale.t) == 'function' and Locale.t('valet.couldNotLocate') or 'Could not locate vehicle on map.', true)
-  else
-    notify(Locale and type(Locale.t) == 'function' and Locale.t('valet.waypointSet') or 'Waypoint set to your vehicle!', false)
-  end
-  cb({ ok = true, found = found })
-end)
 
-RegisterNUICallback('closeApp', function(_, cb)
-  SetNuiFocus(false, false)
-  cb({ ok = true })
+  notify(Locale.t('valet.couldNotLocate'), true)
+  cb({ ok = true, found = false })
 end)
 
 RegisterNetEvent('valet:showUI')
 AddEventHandler('valet:showUI', function(vehicles)
-  if not vehicles or #vehicles == 0 then
+  if type(vehicles) ~= 'table' then
     SendNUIMessage({ action = 'setVehicles', data = {} })
     return
   end
 
   local uiVehicles = {}
   for i, v in ipairs(vehicles) do
-    local props = v.vehicle or {}
-    local bodyHealth = math.floor(((props.bodyHealth or 1000) / 1000) * 100)
-    local engineHealth = math.floor(((props.engineHealth or 1000) / 1000) * 100)
-    local fuel = math.floor(props.fuelLevel or 100)
-
-    uiVehicles[#uiVehicles + 1] = {
-      id = i,
-      make = GetMakeNameFromVehicleModel(props.model),
-      model = GetDisplayNameFromVehicleModel(props.model),
-      plate = v.plate,
-      state = 'San Andreas',
-      city = 'Los Santos',
-      inGarage = (v.stored == 1),
-      bodyHealth = bodyHealth,
-      engineHealth = engineHealth,
-      fuel = fuel,
-    }
+    local props = type(v) == 'table' and v.vehicle
+    if type(props) == 'table' and props.model then
+      uiVehicles[#uiVehicles + 1] = {
+        id = i,
+        make = GetMakeNameFromVehicleModel(props.model),
+        model = GetDisplayNameFromVehicleModel(props.model),
+        plate = v.plate,
+        state = 'San Andreas',
+        city = 'Los Santos',
+        inGarage = v.stored == 1,
+        bodyHealth = math.floor((props.bodyHealth or 1000) / 10),
+        engineHealth = math.floor((props.engineHealth or 1000) / 10),
+        fuel = math.floor(props.fuelLevel or 100),
+      }
+    end
   end
 
   SendNUIMessage({ action = 'setVehicles', data = uiVehicles })
@@ -97,8 +103,11 @@ end)
 
 RegisterNetEvent('valet:spawnVehicle')
 AddEventHandler('valet:spawnVehicle', function(data)
+  local ESX = getESX()
+  if not ESX then return end
+
   if spawnedVehicle and DoesEntityExist(spawnedVehicle) then
-    notify(Locale and type(Locale.t) == 'function' and Locale.t('valet.alreadyHaveVehicle') or 'You already have a valet vehicle out!', true)
+    notify(Locale.t('valet.alreadyHaveVehicle'), true)
     return
   end
 
@@ -113,20 +122,15 @@ AddEventHandler('valet:spawnVehicle', function(data)
     TaskWarpPedIntoVehicle(playerPed, vehicle, -1)
 
     spawnedVehicle = vehicle
-    spawnedPlate = data.plate
 
     SendNUIMessage({ action = 'closeUI', data = {} })
-    if type(phoneNotification) == 'function' then
-      phoneNotification(
-        Locale and type(Locale.t) == 'function' and Locale.t('valet.title') or 'Valet',
-        Locale and type(Locale.t) == 'function' and Locale.t('valet.vehicleDelivered') or 'Vehicle delivered!',
-        'garages'
-      )
-    end
+    phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'garages')
   end)
 end)
 
 RegisterNetEvent('valet:notify')
 AddEventHandler('valet:notify', function(msg)
-  notify(msg, msg and msg:find('~r~'))
+  if type(msg) ~= 'string' then return end
+
+  notify(msg:gsub('~%w~', ''), msg:find('~r~', 1, true))
 end)
