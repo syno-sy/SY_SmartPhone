@@ -1,5 +1,7 @@
 .idea
 .claude
+.WEB_AGENTS_AUDIT.md
+.AGENTS.md
 
 # Local server credentials
 /server/config_local.json
