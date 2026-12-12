@@ -268,17 +268,6 @@ function normalizeWallpaper(value: unknown, fallback: string) {
   return typeof value === 'string' && value.length > 0 ? value : fallback;
 }
 
-function normalizeDarkMode(value: unknown, fallback: boolean) {
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'number') return value !== 0;
-  if (typeof value === 'string') {
-    const lowered = value.toLowerCase();
-    if (lowered === 'true' || lowered === '1') return true;
-    if (lowered === 'false' || lowered === '0') return false;
-  }
-  return fallback;
-}
-
 function normalizeBoolean(value: unknown, fallback: boolean) {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return value !== 0;
@@ -352,7 +341,7 @@ function normalizeConfig(
     ...normalizePrefs(record, base),
     islandZoo: normalizeBoolean(record.islandZoo, base.islandZoo),
     islandZooAnimal: normalizeIslandZooAnimal(record.islandZooAnimal, base.islandZooAnimal),
-    darkMode: normalizeDarkMode(record.darkMode, base.darkMode),
+    darkMode: normalizeBoolean(record.darkMode, base.darkMode),
     homePassword: normalizeHomePassword(record.homePassword, base.homePassword),
     setupFinished: normalizeBoolean(record.setupFinished, base.setupFinished),
     setupHasCredentials: normalizeBoolean(record.setupHasCredentials, base.setupHasCredentials),
@@ -461,7 +450,7 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
         : phoneUiConfig.wallpaperSrc,
     darkMode:
       patch.darkMode !== undefined
-        ? normalizeDarkMode(patch.darkMode, phoneUiConfig.darkMode)
+        ? normalizeBoolean(patch.darkMode, phoneUiConfig.darkMode)
         : phoneUiConfig.darkMode,
     homePassword:
       patch.homePassword !== undefined
