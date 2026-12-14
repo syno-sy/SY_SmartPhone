@@ -1,13 +1,14 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { fetchNui } from '../utils/fetchNui';
 import { createGameCapture } from '../utils/gameCapture';
+import { isEnvBrowser } from '../utils/misc';
 
-const maxSize = 25 * 1024 * 1024;
 const FPS = 30;
 
 export type CameraFeedOptions = {
   /** Selfie camera (client/apps/camera.lua). */
   front: boolean;
+  zoom?: number;
   /** CSS filter applied to the preview and to everything captured from it. */
   filter?: string;
   /** Phone rotation in degrees (0, 90, -90): the picture is drawn upright on screen. */
@@ -27,9 +28,9 @@ export function useCameraFeed(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   options: CameraFeedOptions
 ) {
-  const { front, filter = 'none', rotation = 0, aspect, active } = options;
-  const settings = useRef({ filter, rotation, aspect });
-  settings.current = { filter, rotation, aspect };
+  const { front, zoom = 1, filter = 'none', rotation = 0, aspect, active } = options;
+  const settings = useRef({ filter, rotation, aspect, zoom, front });
+  settings.current = { filter, rotation, aspect, zoom, front };
 
   useEffect(() => {
     if (!active) return;
@@ -48,13 +49,16 @@ export function useCameraFeed(
     const ctx = canvas?.getContext('2d');
     if (!active || !canvas || !ctx) return;
 
-    let game: ReturnType<typeof createGameCapture> | null = null;
+    const preview = import.meta.env.DEV && isEnvBrowser() ? new Image() : null;
+    let game: ReturnType<typeof createGameCapture> | undefined;
     try {
-      game = createGameCapture(1920, 1080);
+      if (preview) preview.src = './img/backgrounds/b28.png';
+      else game = createGameCapture(1920, 1080);
     } catch {
       return;
     }
-    const source = game;
+    const source = preview ?? game?.canvas;
+    if (!source) return;
     let frame = 0;
     let last = 0;
 
@@ -63,7 +67,7 @@ export function useCameraFeed(
       if (now - last < 1000 / FPS - 2) return;
       last = now;
 
-      const { filter, rotation, aspect } = settings.current;
+      const { filter, rotation, aspect, zoom, front } = settings.current;
       const box = canvas.parentElement;
       if (!box) return;
       // The phone is rotated on screen, so a sideways phone shows a landscape picture.
@@ -79,29 +83,21 @@ export function useCameraFeed(
         canvas.height = height;
       }
 
-      source.draw();
-      const sw = source.canvas.width;
-      const sh = source.canvas.height;
-      const cropW = Math.min(sw, sh * outAspect);
+      if (!source.width || !source.height) return;
+      game?.draw();
+      const sw = source.width;
+      const sh = source.height;
+      const cropW = Math.min(sw, sh * outAspect) / (preview ? Math.max(1, zoom * 1.4) : 1);
+      ctx.setTransform(preview && front ? -1 : 1, 0, 0, 1, preview && front ? width : 0, 0);
       const cropH = cropW / outAspect;
       ctx.filter = filter;
-      ctx.drawImage(
-        source.canvas,
-        (sw - cropW) / 2,
-        (sh - cropH) / 2,
-        cropW,
-        cropH,
-        0,
-        0,
-        width,
-        height
-      );
+      ctx.drawImage(source, (sw - cropW) / 2, (sh - cropH) / 2, cropW, cropH, 0, 0, width, height);
     };
     frame = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(frame);
-      source.dispose();
+      game?.dispose();
     };
   }, [active, canvasRef]);
 }
@@ -152,7 +148,6 @@ export async function uploadMedia(
   getTarget: (size: number) => Promise<unknown>,
   signal?: AbortSignal
 ): Promise<{ url: string } | { error: string }> {
-  if (media.size > maxSize) return { error: 'tooLarge' };
   if (media.size === 0) return { error: 'captureFailed' };
   const target = await getTarget(media.size);
   signal?.throwIfAborted();

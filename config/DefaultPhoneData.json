@@ -1,0 +1,51 @@
+{
+  "darkMode": true,
+  "brightness": 100,
+  "volume": 80,
+  "phoneScale": 1.0,
+  "wallpaperSrc": "./img/backgrounds/b7.png",
+  "timeDisplay": "local",
+  "timeFormat": "24",
+  "iconSet": "prism",
+  "notificationSound": true,
+  "notificationsOff": false,
+  "quickControls": {
+    "airplaneMode": false,
+    "sdrop": true,
+    "silentMode": false,
+    "streamerMode": false,
+    "hideNumber": false
+  },
+  "widgets": {
+    "weather": true,
+    "clock": false,
+    "calendar": false,
+    "music": false,
+    "wallet": false,
+    "battery": false
+  },
+  "myapps": [
+    { "slot": 1, "name": "photos", "label": "apps.photos", "component": "Photos/Photos.tsx", "path": "/photos", "defaultapp": true, "iconTheme": "prism", "icon": "gallery.webp", "monoIcon": "sy_album.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 2, "name": "banking", "label": "apps.banking", "component": "Banking/Banking.tsx", "path": "/banking", "defaultapp": true, "iconTheme": "prism", "icon": "wallet.webp", "monoIcon": "sy_purse.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 3, "name": "calculator", "label": "apps.calculator", "component": "Calculator/Calculator.tsx", "path": "/calculator", "defaultapp": true, "iconTheme": "prism", "icon": "calculator.webp", "monoIcon": "sy_numix.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 4, "name": "notes", "label": "apps.notes", "component": "Notes/Notes.tsx", "path": "/notes", "defaultapp": true, "iconTheme": "prism", "icon": "sy_jot.webp", "monoIcon": "sy_jot.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 5, "name": "appstore", "label": "apps.appstore", "component": "AppStore/AppStore.tsx", "path": "/appstore", "defaultapp": true, "iconTheme": "prism", "icon": "appstore.webp", "monoIcon": "sy_hub.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 6, "name": "maps", "label": "apps.maps", "component": "Maps/Maps.tsx", "path": "/maps", "defaultapp": true, "iconTheme": "prism", "icon": "maps.webp", "monoIcon": "sy_atlas.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 7, "name": "clock", "label": "apps.clock", "component": "Clock/Clock.tsx", "path": "/clock", "defaultapp": true, "iconTheme": "prism", "icon": "sy_tempo.webp", "monoIcon": "sy_tempo.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 8, "name": "weather", "label": "apps.weather", "component": "Weather/Weather.tsx", "path": "/weather", "defaultapp": true, "iconTheme": "prism", "icon": "sy_climo.webp", "monoIcon": "sy_climo.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 9, "name": "browser", "label": "apps.browser", "component": "Browser/Browser.tsx", "path": "/browser", "defaultapp": true, "iconTheme": "prism", "icon": "sy_surf.webp", "monoIcon": "sy_surf.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 10, "name": "calendar", "label": "apps.calendar", "component": "Calendar/Calendar.tsx", "path": "/calendar", "defaultapp": true, "iconTheme": "prism", "icon": "calender.webp", "monoIcon": "sy_agenda.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 11, "name": "health", "label": "apps.health", "component": "Health.tsx", "path": "/health", "defaultapp": true, "iconTheme": "prism", "icon": "sy_sparkd.webp", "monoIcon": "sy_sparkd.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 12, "name": "valet", "label": "apps.valet", "component": "Valet/Valet.tsx", "path": "/valet", "defaultapp": true, "iconTheme": "prism", "icon": "valet.webp", "monoIcon": "sy_garage.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 13, "name": "framez", "label": "apps.framez", "component": "Framez/Framez.tsx", "path": "/framez", "defaultapp": false, "iconTheme": "prism", "icon": "sy_framez.webp", "monoIcon": "sy_framez.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 14, "name": "events", "label": "apps.events", "component": "Events.tsx", "path": "/events", "defaultapp": false, "iconTheme": "prism", "icon": "sy_gather.webp", "monoIcon": "sy_gather.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 15, "name": "stopwatch", "label": "apps.stopwatch", "component": "AppStore/StopwatchApp.tsx", "path": "/stopwatch", "defaultapp": false, "iconTheme": "prism", "icon": "sy_pulse.webp", "monoIcon": "sy_pulse.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 16, "name": "pairs", "label": "apps.pairs", "component": "AppStore/Pairs.tsx", "path": "/pairs", "defaultapp": false, "iconTheme": "prism", "icon": "sy_quadra.webp", "monoIcon": "sy_quadra.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 17, "name": "voicememo", "label": "apps.voicememo", "component": "VoiceMemos/VoiceMemos.tsx", "path": "/voicememo", "defaultapp": true, "iconTheme": "prism", "icon": "sy_memo.webp", "monoIcon": "sy_memo.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 18, "name": "bills", "label": "apps.bills", "component": "Bills/Bills.tsx", "path": "/bills", "defaultapp": true, "iconTheme": "prism", "icon": "sy_dues.webp", "monoIcon": "sy_dues.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 9999, "name": "phone", "label": "apps.phone", "component": "Phone/Phone.tsx", "path": "/phone", "defaultapp": true, "iconTheme": "prism", "icon": "phone.webp", "monoIcon": "sy_dial.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 9999, "name": "message", "label": "apps.message", "component": "Message/Message.tsx", "path": "/message", "defaultapp": true, "iconTheme": "prism", "icon": "message.webp", "monoIcon": "sy_chats.webp", "notification": true, "notificationSound": 0.5 },
+    { "slot": 9999, "name": "settings", "label": "apps.settings", "component": "Settings/Settings.tsx", "path": "/settings", "defaultapp": true, "iconTheme": "prism", "icon": "settings.webp", "monoIcon": "sy_config.webp", "notification": true, "notificationSound": 0.5 },
+     { "slot": 9999, "name": "camera", "label": "apps.camera", "component": "Camera/Camera.tsx", "path": "/camera", "defaultapp": true, "iconTheme": "prism", "icon": "camera.webp", "monoIcon": "sy_lens.webp", "notification": true, "notificationSound": 0.5 }
+  ]
+}

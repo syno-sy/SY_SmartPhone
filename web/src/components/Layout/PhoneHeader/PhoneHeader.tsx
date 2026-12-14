@@ -47,10 +47,10 @@ const Airplane = () => (
   <Icon icon="material-symbols:flight-rounded" className={classes.planeIcon} />
 );
 
-/** The battery fill is green while charging and red under 20%. */
+/** The battery fill is green while charging and red at 20% or less. */
 function Battery({ percentage, charging }: { percentage: number; charging: boolean }) {
   const pct = clamp(percentage, 0, 100);
-  const fill = charging ? '#78D97D' : pct < 20 ? '#EF6262' : 'currentColor';
+  const fill = charging ? '#78D97D' : pct <= 20 ? '#EF6262' : 'currentColor';
   return (
     <svg
       className={classes.batteryIcon}
@@ -66,6 +66,14 @@ function Battery({ percentage, charging }: { percentage: number; charging: boole
         opacity="0.4"
       />
       <rect fill={fill} height="9" rx="2.5" width={(pct / 100) * 21} x="2" y="2" />
+      {charging && (
+        <path
+          d="M14.3 0 8 7.4h4L10.9 13 17 5.5h-4z"
+          fill="#fff"
+          stroke="#146e38"
+          strokeWidth=".7"
+        />
+      )}
     </svg>
   );
 }
@@ -125,6 +133,7 @@ export default function PhoneHeader({
         opened={controlCenterOpen}
         onClose={() => setControlCenterOpen(false)}
         battery={batteryPercentage}
+        charging={batteryCharging}
         locked={locked}
       />
     </>

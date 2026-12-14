@@ -1,0 +1,76 @@
+.feature {
+  position: relative;
+  padding: 22px;
+  border-radius: 28px;
+  color: white;
+  background:
+    radial-gradient(circle at 88% 0%, #54bfc4, transparent 56%),
+    linear-gradient(135deg, #123762, #10223c);
+}
+.feature[data-game='true'] {
+  background:
+    radial-gradient(circle at 88% 0%, #ff8a5b, transparent 55%),
+    linear-gradient(135deg, #7a3897, #331850);
+}
+.art {
+  transform: rotate(9deg);
+  filter: drop-shadow(0 10px 18px #0004);
+}
+.row {
+  padding-bottom: 12px;
+  border-bottom: 1px solid light-dark(#0001, #fff2);
+}
+
+.cardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.feature button:not(.cardLink) {
+  position: relative;
+  z-index: 1;
+}
+.overview.overview {
+  --tint: #903354;
+  background:
+    linear-gradient(var(--tint), transparent calc(315 * var(--u))), light-dark(#f5f5f9, #000);
+}
+.overview[data-game='true'] {
+  --tint: #236d98;
+}
+.facts {
+  padding-block: 16px;
+  border-block: 1px solid light-dark(#0002, #fff2);
+}
+.facts > * + * {
+  border-left: 1px solid light-dark(#0002, #fff2);
+}
+.preview {
+  width: 100%;
+  height: calc(470 * var(--u));
+  border-radius: 24px;
+  overflow: hidden;
+  background: light-dark(#f3f4f8, #151519);
+  display: flex;
+  justify-content: center;
+}
+.preview > * {
+  width: calc(426 * var(--u));
+  height: calc(927 * var(--u));
+  flex: none;
+  transform: scale(0.5);
+  transform-origin: top center;
+  pointer-events: none;
+}
+
+.installLoader {
+  position: relative;
+}
+.installLoader::before {
+  content: '';
+  position: absolute;
+  inset: 33%;
+  border-radius: 1px;
+  background: currentColor;
+}

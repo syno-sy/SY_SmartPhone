@@ -3,10 +3,10 @@ import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { BackButton } from '../../PillButton/PillButton';
 import type { PhoneContact } from '../Phone/phone.types';
-import { MediaPicker } from './ComposerExtras';
 import MessageAvatar from './MessageAvatar';
 import { normalizePhoneKey } from './messageFormat';
 import { MessageSheet, useMountedSheet } from './MessageSheet';
@@ -274,7 +274,8 @@ export default function GroupInfoSheet({
       )}
 
       {pickingPhoto && (
-        <MediaPicker
+        <GalleryPicker
+          imagesOnly
           max={1}
           onClose={() => setPickingPhoto(false)}
           onAdd={(items) => {

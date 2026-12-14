@@ -210,6 +210,10 @@ end
 RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhone or 'f1')
 
 local function openPhone()
+  if not HasPhoneItem() then
+    notifyUnavailable(Locale.t('phone.itemRequired'))
+    return
+  end
   if PhoneBattery.IsDead() then
     notifyUnavailable(Locale.t('battery.dead'))
     return

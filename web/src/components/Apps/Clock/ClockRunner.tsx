@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useVisibility } from '../../../providers/VisibilityProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import {
   dueAlarms,
   setPhoneClock,
@@ -21,7 +22,7 @@ import { alarmTone } from '../../../utils/tones';
 import { playVibrate } from '../../../utils/vibrate';
 
 /** An unanswered alarm or timer stops ringing after a minute (the longest a peek lasts). */
-export const RING_MS = 60000;
+export const RING_MS = phoneSettings.clock.RingSeconds * 1000;
 
 /**
  * Keeps the phone's minute for the Clock app, starts alarms, snoozes and timers ringing, and

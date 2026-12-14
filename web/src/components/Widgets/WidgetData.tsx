@@ -4,7 +4,14 @@ import { networkBlock, useSignalLevel } from '../../stores/signal';
 import { fetchNui } from '../../utils/fetchNui';
 import { isEnvBrowser } from '../../utils/misc';
 
-type Weather = { condition: string; zone?: string };
+type Weather = {
+  condition: string;
+  zone?: string;
+  nextCondition?: string;
+  wind?: number;
+  rain?: number;
+  hour?: number;
+};
 type Radio = { inVehicle: boolean; canTune: boolean; station?: string };
 export type RadioAction = 'previous' | 'toggle' | 'next';
 
@@ -51,7 +58,7 @@ function readWorld(value: World | undefined): World {
     weather:
       weather && typeof weather.condition === 'string'
         ? {
-            condition: weather.condition,
+            ...weather,
             zone: typeof weather.zone === 'string' ? weather.zone : undefined,
           }
         : undefined,
@@ -66,7 +73,7 @@ function readWorld(value: World | undefined): World {
   };
 }
 
-async function readBalance() {
+export async function readBalance() {
   if (networkBlock(BALANCE_EVENT)) return null;
   const response = await fetchNui<{ ok?: boolean; balance?: unknown }>(
     BALANCE_EVENT,
@@ -78,6 +85,26 @@ async function readBalance() {
     Number.isFinite(response.balance)
     ? response.balance
     : null;
+}
+
+const previewWeather = {
+  condition: 'clouds',
+  zone: 'Vespucci Beach',
+  wind: 14,
+  rain: 0,
+  nextCondition: 'clear',
+  hour: 14,
+};
+async function loadWeather() {
+  const world = await fetchNui<World>(
+    'widgets:read',
+    { weather: true },
+    { weather: previewWeather }
+  ).catch(() => undefined);
+  return readWorld(world);
+}
+export function useWeather() {
+  return useReading(loadWeather, 3500);
 }
 
 export function WidgetDataProvider({ active, children }: { active: boolean; children: ReactNode }) {
@@ -93,7 +120,7 @@ export function WidgetDataProvider({ active, children }: { active: boolean; chil
       'widgets:read',
       { weather, music },
       {
-        weather: weather ? { condition: 'clouds', zone: 'Vespucci Beach' } : undefined,
+        weather: weather ? previewWeather : undefined,
         radio: music
           ? {
               inVehicle: true,

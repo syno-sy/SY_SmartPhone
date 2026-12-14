@@ -1,0 +1,650 @@
+/* Palette. Dark is the default; [data-tone='light'] swaps the surfaces. */
+.home,
+.detail,
+.admin {
+  --bl-accent: #0a84ff;
+  --bl-card: #1c1c1e;
+  --bl-line: #ffffff14;
+  --bl-text: #fff;
+  --bl-dim: #ebebf599;
+  --bl-late: #ff453a;
+  --bl-soon: #ff9f0a;
+  --bl-later: #8e8e93;
+  --bl-paid: #30d158;
+  --pill-accent: var(--bl-accent);
+}
+[data-tone='light'].home,
+[data-tone='light'].detail,
+[data-tone='light'].admin {
+  --bl-card: #fff;
+  --bl-line: #3c3c4321;
+  --bl-text: #000;
+  --bl-dim: #3c3c4399;
+  /* Deeper status colours, so small text stays readable on white cards. */
+  --bl-late: #d70015;
+  --bl-soon: #b35c00;
+  --bl-paid: #248a3d;
+  --bl-accent: #007aff;
+  --bl-later: #8e8e93;
+}
+
+.home {
+  padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(120 * var(--u));
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  margin-bottom: calc(16 * var(--u));
+}
+.top h1 {
+  margin: 0;
+  font-size: calc(30 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Summary card */
+.hero {
+  display: flex;
+  flex-direction: column;
+  padding: calc(18 * var(--u));
+  border-radius: calc(20 * var(--u));
+  background: var(--bl-card);
+  margin-bottom: calc(14 * var(--u));
+}
+.heroLabel {
+  font-size: calc(14 * var(--u));
+  font-weight: 500;
+  color: var(--bl-dim);
+}
+.heroAmount {
+  font-size: calc(42 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.heroMeta {
+  font-size: calc(14 * var(--u));
+  color: var(--bl-dim);
+}
+.heroMeta b {
+  font-weight: 600;
+  color: var(--bl-late);
+}
+.meter {
+  display: block;
+  height: calc(6 * var(--u));
+  margin-top: calc(14 * var(--u));
+  border-radius: 99px;
+  background: var(--bl-line);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bl-late);
+}
+.payAll {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  margin-top: calc(16 * var(--u));
+  height: calc(46 * var(--u));
+  border-radius: 99px;
+  background: var(--bl-accent);
+  color: white;
+  font-size: calc(16 * var(--u));
+  font-weight: 600;
+  transition: transform 0.12s;
+}
+.payAll svg {
+  font-size: calc(20 * var(--u));
+}
+.payAll:active {
+  transform: scale(0.97);
+}
+
+/* Grouped list */
+.group h2 {
+  margin: calc(18 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u));
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bl-dim);
+}
+.list {
+  background: var(--bl-card);
+  border-radius: calc(20 * var(--u));
+  overflow: hidden;
+}
+.detail .list {
+  margin: 0 calc(16 * var(--u)) calc(14 * var(--u));
+}
+.row {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  position: relative;
+}
+.row + .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(66 * var(--u));
+  border-top: 1px solid var(--bl-line);
+}
+.row:active {
+  background: var(--bl-line);
+}
+.mark {
+  flex: none;
+  width: calc(var(--size) * var(--u));
+  height: calc(var(--size) * var(--u));
+  border-radius: 32%;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-weight: 700;
+  font-size: calc(var(--size) * 0.45 * var(--u));
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+.rowText,
+.rowEnd {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rowText {
+  flex: 1;
+}
+.rowEnd {
+  align-items: flex-end;
+  flex: none;
+}
+.rowTitle,
+.rowSub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rowTitle {
+  font-size: calc(16 * var(--u));
+  font-weight: 600;
+}
+.rowSub {
+  font-size: calc(14 * var(--u));
+  color: var(--bl-dim);
+}
+.rowAmount {
+  font-size: calc(16 * var(--u));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.rowStatus {
+  font-size: calc(13 * var(--u));
+  font-weight: 500;
+  color: var(--bl-dim);
+}
+.rowStatus[data-stage='late'] {
+  color: var(--bl-late);
+}
+.rowStatus[data-stage='soon'] {
+  color: var(--bl-soon);
+}
+.rowStatus[data-stage='paid'] {
+  color: var(--bl-paid);
+}
+
+/* Empty, loading and error states */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  margin-top: calc(110 * var(--u));
+  color: var(--bl-dim);
+  font-size: calc(16 * var(--u));
+}
+.empty p {
+  margin: 0;
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  border-radius: 50%;
+  font-size: calc(32 * var(--u));
+  color: var(--bl-dim);
+  background: var(--bl-card);
+}
+.ghost {
+  all: unset;
+  cursor: pointer;
+  padding: calc(9 * var(--u)) calc(20 * var(--u));
+  border-radius: 99px;
+  background: var(--bl-card);
+  color: var(--bl-accent);
+  font-weight: 600;
+}
+
+/* Bill detail */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.receipt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(22 * var(--u));
+}
+.receiptIssuer {
+  margin: calc(12 * var(--u)) 0 0;
+  font-size: calc(19 * var(--u));
+  font-weight: 650;
+}
+.receiptReason {
+  margin: calc(2 * var(--u)) 0 0;
+  font-size: calc(15 * var(--u));
+  color: var(--bl-dim);
+}
+.receiptAmount {
+  margin-top: calc(12 * var(--u));
+  font-size: calc(48 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  margin-top: calc(8 * var(--u));
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: 99px;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+  color: var(--bl-later);
+  background: color-mix(in srgb, var(--bl-later) 16%, transparent);
+}
+.chip[data-stage='late'] {
+  color: var(--bl-late);
+  background: color-mix(in srgb, var(--bl-late) 16%, transparent);
+}
+.chip[data-stage='soon'] {
+  color: var(--bl-soon);
+  background: color-mix(in srgb, var(--bl-soon) 16%, transparent);
+}
+.chip[data-stage='paid'] {
+  color: var(--bl-paid);
+  background: color-mix(in srgb, var(--bl-paid) 16%, transparent);
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  padding: calc(13 * var(--u)) calc(16 * var(--u));
+  font-size: calc(15 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+.line + .line {
+  border-top: 1px solid var(--bl-line);
+}
+.line > span:first-child {
+  color: var(--bl-dim);
+}
+.line[data-stage='late'] > span {
+  color: var(--bl-late);
+}
+.line[data-total] {
+  font-weight: 700;
+  font-size: calc(17 * var(--u));
+}
+.line[data-total] > span:first-child {
+  color: inherit;
+}
+.note {
+  margin: 0 calc(28 * var(--u)) calc(20 * var(--u));
+  font-size: calc(13 * var(--u));
+  color: var(--bl-dim);
+}
+.footer {
+  padding: calc(24 * var(--u)) calc(24 * var(--u)) calc(48 * var(--u));
+  background: linear-gradient(transparent, var(--page-bg, #000) calc(24 * var(--u)));
+}
+.payBtn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  height: calc(54 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  color: white;
+  font-size: calc(17 * var(--u));
+  font-weight: 600;
+  background: var(--bl-accent);
+  transition: transform 0.12s;
+}
+.payBtn:active {
+  transform: scale(0.98);
+}
+
+/* ---- Business, Individual and Administration screens ---- */
+.admin {
+  /* The shared Settings rows take their colours from these. */
+  --settings-card: var(--bl-card);
+  --settings-hair: var(--bl-line);
+  --settings-dim: var(--bl-dim);
+  --settings-text: currentColor;
+  --settings-accent: var(--bl-accent);
+  --app-accent: var(--bl-accent);
+}
+.adminBar {
+  display: grid;
+  grid-template-columns: calc(44 * var(--u)) 1fr calc(44 * var(--u));
+  align-items: center;
+  gap: calc(8 * var(--u));
+}
+.adminTitle {
+  text-align: center;
+  font-size: calc(18 * var(--u));
+  font-weight: 650;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.adminSpacer {
+  width: calc(44 * var(--u));
+}
+.alert {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  margin: calc(10 * var(--u)) 0 0;
+  padding: calc(10 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(14 * var(--u));
+  font-size: calc(14 * var(--u));
+  color: var(--bl-late);
+  background: color-mix(in srgb, var(--bl-late) 14%, transparent);
+}
+.adminBody {
+  display: flex;
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  padding-top: calc(12 * var(--u));
+}
+.adminBody > .hero {
+  margin-bottom: calc(10 * var(--u));
+}
+.heroStats {
+  display: flex;
+  gap: calc(8 * var(--u));
+  margin-top: calc(14 * var(--u));
+}
+.heroStats > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: calc(10 * var(--u)) calc(12 * var(--u));
+  border-radius: calc(12 * var(--u));
+  background: color-mix(in srgb, var(--bl-text) 7%, transparent);
+  font-size: calc(12 * var(--u));
+  color: var(--bl-dim);
+}
+.heroStats b {
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  color: var(--bl-text);
+}
+
+.smallBtn,
+.linkBtn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: none;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+}
+.smallBtn {
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  border-radius: 99px;
+  color: white;
+  background: var(--bl-accent);
+}
+.smallBtn[data-danger] {
+  color: var(--bl-late);
+  background: color-mix(in srgb, var(--bl-late) 16%, transparent);
+}
+.linkBtn {
+  color: var(--bl-accent);
+}
+.linkBtn[data-danger] {
+  color: var(--bl-late);
+}
+.smallBtn:disabled,
+.linkBtn:disabled,
+.payBtn:disabled,
+.addLine:disabled,
+.action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.none {
+  margin: 0;
+  padding: calc(18 * var(--u));
+  text-align: center;
+  font-size: calc(14 * var(--u));
+  color: var(--bl-dim);
+}
+
+/* Search box and form fields, laid out like grouped list rows. */
+.search {
+  margin-bottom: calc(10 * var(--u));
+  border-radius: 99px;
+  background: var(--bl-card);
+  padding-inline: calc(4 * var(--u));
+}
+.search input {
+  height: calc(40 * var(--u));
+  color: inherit;
+}
+.form {
+  background: var(--bl-card);
+  border-radius: calc(20 * var(--u));
+  overflow: hidden;
+  margin-bottom: calc(6 * var(--u));
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  min-height: calc(50 * var(--u));
+}
+.field + .field {
+  border-top: 1px solid var(--bl-line);
+}
+.fieldLabel {
+  flex: none;
+  min-width: calc(110 * var(--u));
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  color: var(--bl-dim);
+}
+.field > div {
+  flex: 1;
+}
+.fieldInput {
+  text-align: right;
+  font-size: calc(16 * var(--u));
+  font-weight: 600;
+  color: inherit;
+}
+.addLine {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  height: calc(48 * var(--u));
+  margin-top: calc(8 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: var(--bl-card);
+  color: var(--bl-accent);
+  font-size: calc(15 * var(--u));
+  font-weight: 600;
+}
+.addLine[data-danger] {
+  color: var(--bl-late);
+}
+.addLine svg {
+  font-size: calc(20 * var(--u));
+}
+
+/* Lists inside the role screens */
+.admin .list {
+  margin-bottom: calc(6 * var(--u));
+}
+.admin .row {
+  cursor: default;
+  align-items: center;
+}
+.admin .rowEnd {
+  gap: calc(4 * var(--u));
+}
+.rowSub[data-stage='paid'] {
+  color: var(--bl-paid);
+}
+.rowAmount[data-in] {
+  color: var(--bl-paid);
+}
+.rank {
+  flex: none;
+  width: calc(32 * var(--u));
+  height: calc(32 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: calc(14 * var(--u));
+  color: var(--bl-dim);
+  background: var(--bl-line);
+}
+.rank[data-top='1'] {
+  color: var(--bl-accent);
+  background: color-mix(in srgb, var(--bl-accent) 16%, transparent);
+}
+.meterRow {
+  display: block;
+  height: calc(5 * var(--u));
+  margin-top: calc(6 * var(--u));
+  border-radius: 99px;
+  background: var(--bl-line);
+  overflow: hidden;
+}
+.meterRow i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bl-accent);
+}
+.flow {
+  flex: none;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: calc(18 * var(--u));
+  color: var(--bl-late);
+  background: color-mix(in srgb, var(--bl-late) 16%, transparent);
+}
+.flow[data-in] {
+  color: var(--bl-paid);
+  background: color-mix(in srgb, var(--bl-paid) 16%, transparent);
+}
+
+/* Vault buttons */
+.actions {
+  display: flex;
+  gap: calc(8 * var(--u));
+  margin-bottom: calc(6 * var(--u));
+}
+.action {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(12 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(18 * var(--u));
+  background: var(--bl-card);
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  text-align: center;
+}
+.action svg {
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  padding: calc(8 * var(--u));
+  box-sizing: border-box;
+  border-radius: 50%;
+  color: var(--bl-accent);
+  background: color-mix(in srgb, var(--bl-accent) 16%, transparent);
+}
+
+/* Repeat interval chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--u));
+  margin-bottom: calc(10 * var(--u));
+}
+.preset {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: calc(8 * var(--u)) calc(14 * var(--u));
+  border-radius: 99px;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+  color: inherit;
+  background: var(--bl-card);
+  margin: 0;
+}
+.preset[data-on] {
+  color: white;
+  background: var(--bl-accent);
+}
+.admin .receipt {
+  padding-top: calc(6 * var(--u));
+}
+.admin .note {
+  margin-inline: calc(6 * var(--u));
+}

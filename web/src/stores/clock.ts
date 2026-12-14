@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { settings as phoneSettings } from '../publicConfig';
 import type { Alarm } from './phoneUiConfig';
 
 /** The phone's clock (game or local time, Settings > Date & Time). `day` is 0 (Sunday) to 6. */
@@ -19,7 +20,7 @@ export type Ringing =
 export type Snoozed = { alarm: Alarm; until: number };
 
 /** iOS snoozes for 9 minutes (real time). */
-export const SNOOZE_MINUTES = 9;
+export const SNOOZE_MINUTES = phoneSettings.clock.SnoozeMinutes;
 
 type ClockState = {
   now: PhoneClock;

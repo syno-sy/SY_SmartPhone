@@ -5,6 +5,21 @@ function GetPhoneZone(coords)
     return zone and zone ~= 'NULL' and zone ~= '' and zone or nil
 end
 
+RegisterNUICallback('maps:position', function(_, cb)
+    local ped = cache.ped
+    if not ped then return cb({}) end
+    local coords = GetEntityCoords(ped)
+    cb({ x = coords.x, y = coords.y, heading = GetEntityHeading(ped), area = GetPhoneZone(coords) })
+end)
+
+-- The area name at a spot picked on the phone map (Events location picker).
+RegisterNUICallback('maps:area', function(data, cb)
+    local x, y = tonumber(data and data.x), tonumber(data and data.y)
+    if not x or not y then return cb({}) end
+    local coords = vector3(x, y, GetHeightmapTopZForPosition(x, y))
+    cb({ area = GetPhoneZone(coords) or GetPhoneStreet(coords) })
+end)
+
 function EnsurePhoneData()
     PhoneData = PhoneData or {}
     PhoneData.isOpen = PhoneData.isOpen == true
@@ -66,4 +81,18 @@ function GenerateNotificationId(prefix)
         tostring(notificationIdCounter),
         tostring(randomPart)
     )
+end
+
+function GetPhoneStreet(coords)
+    local streetHash, crossingHash = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
+    local street = GetStreetNameFromHashKey(streetHash)
+    local crossing = crossingHash ~= 0 and GetStreetNameFromHashKey(crossingHash) or nil
+
+    return street, crossing
+end
+
+function HasPhoneItem()
+    if not Config.ItemRequired then return true end
+    local ok, allowed = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false)
+    return ok and allowed == true
 end

@@ -2,6 +2,7 @@ local DEFAULT_CHANNELS_TABLE = 'sy_smartphone_message_channels'
 local DEFAULT_MEMBERS_TABLE = 'sy_smartphone_message_members'
 local DEFAULT_MESSAGES_TABLE = 'sy_smartphone_messages'
 local MAX_MONEY_AMOUNT = 1000000
+local TRANSFERS_TABLE = 'sy_smartphone_bank_transactions'
 
 local CHANNELS_TABLE = DEFAULT_CHANNELS_TABLE
 local MEMBERS_TABLE = DEFAULT_MEMBERS_TABLE
@@ -53,6 +54,19 @@ end
 -- hidden: the conversation is deleted from this member's inbox until a new message.
 -- reactions (messages): JSON object of phone -> emoji, one reaction per person.
 local function ensureTables()
+    MySQL.query.await(([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `from_phone` VARCHAR(50) NOT NULL,
+            `to_phone` VARCHAR(50) NOT NULL,
+            `amount` INT UNSIGNED NOT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`),
+            KEY `idx_from` (`from_phone`, `id`),
+            KEY `idx_to` (`to_phone`, `id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ]]):format(TRANSFERS_TABLE))
+
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
             `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -567,6 +581,9 @@ local function writeMessage(channelId, senderPhone, payload, trusted)
     else
         content = sanitizeContent(messageType, data.content)
     end
+    if messageType == 'text' and PhoneTextBlocked('message', content) then
+        return nil, 'Message contains a blocked word.'
+    end
     local replyToId = math.floor(tonumber(data.replyToId or data.reply_to_id) or 0)
     if replyToId > 0 then
         local replyChannel = MySQL.scalar.await(
@@ -650,14 +667,24 @@ local function notifyChannelMembers(channelId, senderSource, senderPhone, previe
         local memberPhone = toCleanString(row.phone_number)
         if memberPhone then
             local targetSource = getSourceByPhoneNumber(memberPhone)
+            local shouldNotify = not silent and (not senderSource or targetSource ~= senderSource)
+                and toPhoneKey(memberPhone) ~= toPhoneKey(safeSenderPhone)
+            local notificationId
+            if shouldNotify then
+                notificationId = QueuePhoneNotification(memberPhone, {
+                    appId = 'message',
+                    title = groupName or safeSenderPhone,
+                    message = groupName and (safeSenderPhone .. ': ' .. safePreview) or safePreview
+                })
+            end
             if targetSource then
-                local shouldNotify = not silent and (senderSource == nil or targetSource ~= senderSource)
 
                 TriggerClientEvent('SY_SmartPhone:client:message:refresh', targetSource, {
                     channelId = safeChannelId,
                     senderPhone = safeSenderPhone,
                     preview = safePreview,
                     groupName = groupName,
+                    notificationId = notificationId,
                     notify = shouldNotify
                 })
             end
@@ -711,6 +738,7 @@ local function sendMessageForSource(source, payload, senderPhone, trusted)
         }
     end
 
+    PhoneLog('message', source, 'Message sent')
     notifyChannelMembers(channelId, source, senderPhone, previewFor(messageRow))
 
     local channels = fetchChannelsByPhone(senderPhone, 80)
@@ -845,7 +873,7 @@ end
 -- framework, offline straight into their saved bank (Framework.AddOfflineBankMoney). Refunds on failure.
 -- shortcut: an owner who logs in mid-transfer can have the offline credit overwritten by their
 -- first save; rare, upgrade by queueing credits for login if it ever matters.
-local function transferBank(fromSrc, toPhone, amount, reason)
+local function performTransfer(fromSrc, toPhone, amount, reason)
     local toSrc = getSourceByPhoneNumber(toPhone)
     if not toSrc and not Framework.AddOfflineBankMoney then return false, 'The recipient is not available.' end
 
@@ -867,7 +895,44 @@ local function transferBank(fromSrc, toPhone, amount, reason)
         return false, 'Payment failed.'
     end
 
+    PhoneLog('bank', fromSrc, 'Transfer completed: ' .. amount)
+    -- The Bank app's history. A failed log must not undo money that already moved.
+    local fromPhone = GetOwnPhoneKey(fromSrc)
+    if fromPhone then
+        local logged, logError = pcall(MySQL.insert.await,
+            ('INSERT INTO `%s` (`from_phone`, `to_phone`, `amount`) VALUES (?, ?, ?)'):format(TRANSFERS_TABLE),
+            { fromPhone, toPhoneKey(toPhone), amount })
+        if not logged then print(('[SY_SmartPhone] Bank history not saved: %s'):format(logError)) end
+    end
+
     return true, nil
+end
+
+local transferring = {}
+local function transferBank(fromSrc, toPhone, amount, reason)
+    local phone = GetOwnPhoneKey(fromSrc)
+    if not phone or transferring[phone] then return false, 'Bank is unavailable.' end
+    transferring[phone] = true
+    local ok, paid, err = pcall(function()
+        local limits = Config.Bank.TransferLimits
+        if limits.daily.enabled or limits.weekly.enabled then
+            local totals = MySQL.single.await(([=[
+                SELECT COALESCE(SUM(IF(created_at >= CURDATE(), amount, 0)),0) AS daily,
+                       COALESCE(SUM(amount),0) AS weekly
+                FROM `%s` WHERE from_phone = ? AND created_at >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)
+            ]=]):format(TRANSFERS_TABLE), { phone })
+            for period, limit in pairs(limits) do
+                if limit.enabled and tonumber(totals[period]) + amount > limit.amount then
+                    return false, 'Transfer exceeds the ' .. period .. ' limit.'
+                end
+            end
+        end
+        if GetOwnPhoneKey(fromSrc) ~= phone then return false, 'Bank is unavailable.' end
+        return performTransfer(fromSrc, toPhone, amount, reason)
+    end)
+    transferring[phone] = nil
+    if not ok then return false, 'Bank is unavailable.' end
+    return paid, err
 end
 
 local function normalizeAmount(value)
@@ -901,6 +966,55 @@ end
 lib.callback.register('SY_SmartPhone:server:message:GetBalance', function(source)
     local balance = getBankBalance(source)
     return { ok = balance ~= nil, balance = balance }
+end)
+
+-- Bank app. shortcut: history holds phone transfers only (not ATM, salary or other resources),
+-- newest 100; add paging or a framework hook if players need more.
+lib.callback.register('SY_SmartPhone:server:bank:GetData', function(source)
+    local balance = getBankBalance(source)
+    if not balance then return { ok = false } end
+    local phone = GetOwnPhoneKey(source)
+    -- A player without a number can still see the balance and send.
+    if not phone then return { ok = true, balance = balance, history = {} } end
+
+    local rows = MySQL.query.await(([[
+        SELECT `id`, `from_phone`, `to_phone`, `amount`, UNIX_TIMESTAMP(`created_at`) AS `date`
+        FROM `%s` WHERE `from_phone` = ? OR `to_phone` = ? ORDER BY `id` DESC LIMIT 100
+    ]]):format(TRANSFERS_TABLE), { phone, phone }) or {}
+
+    local history = {}
+    for i = 1, #rows do
+        local row = rows[i]
+        local sent = row.from_phone == phone
+        history[i] = {
+            id = tonumber(row.id),
+            number = sent and row.to_phone or row.from_phone,
+            amount = sent and -row.amount or row.amount,
+            date = tonumber(row.date)
+        }
+    end
+
+    return { ok = true, balance = balance, history = history }
+end)
+
+lib.callback.register('SY_SmartPhone:server:bank:Transfer', function(source, payload)
+    if TooSoon(source, 'bankTransfer', 1000) then return { ok = false, error = 'Payment failed.' } end
+
+    local data = type(payload) == 'table' and payload or {}
+    local amount = normalizeAmount(data.amount)
+    if not amount then return { ok = false, error = 'Enter an amount.' } end
+    if not bankAvailable() then return { ok = false, error = 'Bank is unavailable.' } end
+
+    local target = type(data.target) == 'string' and data.target:gsub('%D', '') or ''
+    if #target < 3 or #target > 20 then return { ok = false, error = 'The recipient is not available.' } end
+    if target == toPhoneKey(getPhoneBySource(source)) then
+        return { ok = false, error = 'The recipient is not available.' }
+    end
+
+    local ok, transferError = transferBank(source, target, amount, 'Phone transfer')
+    if not ok then return { ok = false, error = transferError } end
+
+    return { ok = true, balance = getBankBalance(source) }
 end)
 
 lib.callback.register('SY_SmartPhone:server:message:SendMoney', function(source, payload)

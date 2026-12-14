@@ -1,7 +1,8 @@
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import defaults from '../config/DefaultPhoneData.json' with { type: 'json' };
 
 const FONT_EXTENSIONS = new Set(['.ttf', '.otf', '.woff', '.woff2', '.eot']);
 const IMAGE_EXTENSIONS = new Set([
@@ -58,12 +59,43 @@ function copyStaticResourceFolders(): Plugin {
   };
 }
 
-// https://vitejs.dev/config/
+// Keep lazy chunks limited to the app entry points listed in the phone config.
+function phoneApps(): Plugin {
+  const id = 'virtual:phone-apps';
+  return {
+    name: 'phone-apps',
+    resolveId(source) {
+      if (source === id) return '\0' + id;
+    },
+    load(source) {
+      if (source !== '\0' + id) return;
+      const entries = new Set(defaults.myapps.map((app) => app.component));
+      const loaders = Array.from(entries, (entry) => {
+        if (!/^(?:[\w-]+\/)*[\w-]+\.tsx$/.test(entry))
+          throw new Error('Invalid phone app entry: ' + entry);
+        return (
+          JSON.stringify(entry) +
+          ': () => import(' +
+          JSON.stringify(APP_SOURCE_MARKER + entry) +
+          ')'
+        );
+      });
+      return 'export default {' + loaders.join(',') + '}';
+    },
+  };
+}
+
 export default defineConfig(() => {
+  // Browser previews have no Lua runtime. Expose only the configured avatar.
+  const config = readFileSync(new URL('../config/Config.lua', import.meta.url), 'utf8');
+  const avatar = config.match(/^\s*Config\.DefaultProfilePhoto\s*=\s*(['"])(.+?)\1/m)?.[2];
+  if (!avatar) throw new Error('Config.DefaultProfilePhoto must be a quoted path or URL');
+
   const appChunkNames = new Set<string>();
 
   return {
-    plugins: [react(), copyStaticResourceFolders()],
+    define: { 'import.meta.env.VITE_DEFAULT_PROFILE_PHOTO': JSON.stringify(avatar) },
+    plugins: [react(), phoneApps(), copyStaticResourceFolders()],
     base: './',
     server: {
       port: 4444,

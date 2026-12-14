@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
 import { PhoneDrawer, type PhoneDrawerProps } from '../../PhoneDrawer/PhoneDrawer';
 import classes from './Messages.module.css';
+
+export { useMountedSheet } from '../../PhoneDrawer/useMountedSheet';
 
 type MessageSheetProps = Omit<PhoneDrawerProps, 'height' | 'classNames'> & {
   /** Screen left above the sheet, in phone units. Without it the sheet fits its content. */
@@ -20,24 +21,4 @@ export function MessageSheet({ top, ...props }: MessageSheetProps) {
       }}
     />
   );
-}
-
-/**
- * For a sheet that is mounted to open: it slides in after mounting. `close(then)` slides it
- * out and then runs `then`, or `onClosed` when there is none.
- */
-export function useMountedSheet(onClosed: () => void) {
-  const [opened, setOpened] = useState(false);
-  const after = useRef(onClosed);
-  useEffect(() => setOpened(true), []);
-
-  const close = (then?: () => void) => {
-    after.current = then ?? onClosed;
-    setOpened(false);
-  };
-
-  return {
-    close,
-    sheetProps: { opened, onClose: () => close(), onExitTransitionEnd: () => after.current() },
-  };
 }

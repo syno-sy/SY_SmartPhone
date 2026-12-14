@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
+import { useVoiceRecorder } from '../../../hooks/useVoiceRecorder';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { fetchNui } from '../../../utils/fetchNui';
-import { micAudio } from '../../../utils/microphone';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import type { PhoneContact } from '../Phone/phone.types';
 import {
@@ -232,13 +232,6 @@ export function MoneyPanel({
 
 const WAVE_BARS = 28;
 
-function pickAudioType() {
-  const types = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm'];
-  return types.find(
-    (type) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)
-  );
-}
-
 function blobToDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -257,125 +250,30 @@ export function VoicePanel({
   onClose: () => void;
 }) {
   const { t } = useLocales();
-  const [elapsed, setElapsed] = useState(0);
-  const [levels, setLevels] = useState<number[]>(() => Array(WAVE_BARS).fill(0.08));
-  const [error, setError] = useState<string | null>(null);
+  const recording = useVoiceRecorder({
+    bars: WAVE_BARS,
+    maxSeconds: VOICE_MAX_SECONDS,
+    bitsPerSecond: 12000,
+  });
+  const { elapsed, levels, ready } = recording;
+  const [failure, setError] = useState<string | null>(null);
+  const error = recording.failed ? t('message.micUnavailable') : failure;
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const startedRef = useRef(0);
-  const finishRef = useRef<((blob: Blob | null) => void) | null>(null);
-  // Read through a ref so a new translator never restarts the recording.
-  const tRef = useRef(t);
-  tRef.current = t;
-
-  useEffect(() => {
-    let cancelled = false;
-    let stream: MediaStream | null = null;
-    let context: AudioContext | null = null;
-    let frame = 0;
-    let timer = 0;
-
-    const start = async () => {
-      const mimeType = pickAudioType();
-      if (!navigator.mediaDevices?.getUserMedia || !mimeType) {
-        setError(tRef.current('message.micUnavailable'));
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: micAudio() });
-      } catch {
-        if (!cancelled) setError(tRef.current('message.micUnavailable'));
-        return;
-      }
-      if (cancelled) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-
-      const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 12000 });
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) =>
-        event.data.size > 0 && chunksRef.current.push(event.data);
-      recorder.onstop = () => {
-        const blob =
-          chunksRef.current.length > 0 ? new Blob(chunksRef.current, { type: mimeType }) : null;
-        finishRef.current?.(blob);
-        finishRef.current = null;
-      };
-      recorder.start(250);
-      recorderRef.current = recorder;
-      startedRef.current = performance.now();
-      setReady(true);
-
-      // Live level meter for the waveform.
-      context = new AudioContext();
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 256;
-      context.createMediaStreamSource(stream).connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      let last = 0;
-      const tick = (now: number) => {
-        frame = requestAnimationFrame(tick);
-        if (now - last < 90) return;
-        last = now;
-        analyser.getByteTimeDomainData(data);
-        let peak = 0;
-        for (const value of data) peak = Math.max(peak, Math.abs(value - 128) / 128);
-        setLevels((current) => [...current.slice(1), Math.max(0.08, Math.min(1, peak * 2.4))]);
-      };
-      frame = requestAnimationFrame(tick);
-
-      timer = window.setInterval(() => {
-        const seconds = (performance.now() - startedRef.current) / 1000;
-        setElapsed(seconds);
-        if (seconds >= VOICE_MAX_SECONDS && recorder.state === 'recording') recorder.stop();
-      }, 200);
-    };
-
-    void start();
-
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-      window.clearInterval(timer);
-      const recorder = recorderRef.current;
-      if (recorder && recorder.state !== 'inactive') {
-        finishRef.current = null;
-        recorder.stop();
-      }
-      stream?.getTracks().forEach((track) => track.stop());
-      void context?.close().catch(() => {});
-    };
-  }, []);
-
-  const stopRecording = () =>
-    new Promise<Blob | null>((resolve) => {
-      const recorder = recorderRef.current;
-      if (!recorder) return resolve(null);
-      if (recorder.state === 'inactive') {
-        const chunks = chunksRef.current;
-        return resolve(chunks.length > 0 ? new Blob(chunks, { type: recorder.mimeType }) : null);
-      }
-      finishRef.current = resolve;
-      recorder.stop();
-    });
 
   const send = async () => {
     if (busy) return;
     setBusy(true);
-    const duration = Math.max(1, Math.round((performance.now() - startedRef.current) / 1000));
-    const blob = await stopRecording();
-    if (!blob) {
+    const result = await recording.stop();
+    if (!result) {
       setBusy(false);
       setError(t('message.micUnavailable'));
       return;
     }
-    const src = await blobToDataUrl(blob);
-    const failure = await onSend({ src, duration: Math.min(duration, VOICE_MAX_SECONDS) });
+    const src = await blobToDataUrl(result.blob);
+    const duration = Math.max(1, Math.round(result.duration));
+    const sendError = await onSend({ src, duration: Math.min(duration, VOICE_MAX_SECONDS) });
     setBusy(false);
-    if (failure) setError(failure);
+    if (sendError) setError(sendError);
   };
 
   return (

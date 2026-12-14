@@ -4,9 +4,9 @@ local privateJson = LoadResourceFile(GetCurrentResourceName(), 'server/config_lo
 local parsed, localConfig = pcall(json.decode, privateJson or '{}')
 localConfig = parsed and type(localConfig) == 'table' and localConfig or {}
 
-ServerConfig = {}
+ServerConfig = { uploadToken = GetConvar('sy_phone_fivemanage_token', localConfig.uploadToken or '') }
 
--- GIF picker keys (the provider is chosen with Config.Gif.provider in shared/config.lua).
+-- GIF picker keys (the provider is chosen with Config.Gif.provider in config/Config.lua).
 --   Tenor: https://developers.google.com/tenor/guides/quickstart
 --   Giphy: https://developers.giphy.com/dashboard/
 ServerConfig.Gif = {

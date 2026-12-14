@@ -124,7 +124,7 @@ AddEventHandler('valet:spawnVehicle', function(data)
     spawnedVehicle = vehicle
 
     SendNUIMessage({ action = 'closeUI', data = {} })
-    phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'garages')
+    phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'valet')
   end)
 end)
 

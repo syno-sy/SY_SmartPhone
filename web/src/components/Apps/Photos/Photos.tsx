@@ -22,37 +22,6 @@ import type { Grouping, MediaCategory } from './photoLibrary';
 import { useCreateCollection } from './usePhotoActions';
 import classes from './Photos.module.css';
 
-const previewLibrary = {
-  media: [
-    {
-      id: '1',
-      src: './img/backgrounds/b7.png',
-      type: 'image',
-      createdAt: new Date().toISOString(),
-      source: 'other',
-      favourite: true,
-    },
-    {
-      id: '2',
-      src: 'https://r2.fivemanage.com/iuLBssTdT597lSVBqbxIw/ScreenRecording2026-02-08031932.mp4',
-      type: 'video',
-      createdAt: new Date(Date.now() - 86_400_000).toISOString(),
-      source: 'other',
-    },
-    {
-      id: '3',
-      src: './img/backgrounds/b8.png',
-      type: 'image',
-      createdAt: new Date(Date.now() - 86_400_000).toISOString(),
-      source: 'camera',
-    },
-  ],
-  albums: [
-    { id: '1', name: 'Favorites', photoIds: ['1', '2'], createdAt: new Date().toISOString() },
-    { id: '2', name: 'Screenshots', photoIds: ['1'], createdAt: new Date().toISOString() },
-  ],
-} satisfies Parameters<typeof fetchPhotosLibrary>[0];
-
 type Route =
   | { kind: 'root' }
   | { kind: 'album' | 'picker'; id: string }
@@ -74,9 +43,7 @@ export default function Photos() {
   const mediaById = useMemo(() => new Map(media.map((item) => [item.id, item])), [media]);
 
   useEffect(() => {
-    void fetchPhotosLibrary(import.meta.env.DEV ? previewLibrary : undefined).catch(() =>
-      setImportFailed(true)
-    );
+    void fetchPhotosLibrary().catch(() => setImportFailed(true));
   }, []);
 
   const importMedia = async () => {

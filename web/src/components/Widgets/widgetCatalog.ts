@@ -16,7 +16,7 @@ export type WidgetId = (typeof WIDGETS)[number]['id'];
 export type WidgetPrefs = Record<WidgetId, boolean>;
 
 export const DEFAULT_WIDGETS: WidgetPrefs = {
-  weather: true,
+  weather: false,
   clock: false,
   calendar: false,
   music: false,

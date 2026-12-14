@@ -83,12 +83,13 @@ type ControlCenterProps = {
   opened: boolean;
   onClose: () => void;
   battery: number;
+  charging: boolean;
   /** On the lock screen, app shortcuts stay disabled. */
   locked: boolean;
 };
 
 /** Control Center opens from the status icons and closes when the backdrop is tapped. */
-export function ControlCenter({ opened, onClose, battery, locked }: ControlCenterProps) {
+export function ControlCenter({ opened, onClose, battery, charging, locked }: ControlCenterProps) {
   const { t } = useLocales();
   const { setColorScheme } = useMantineColorScheme();
   const { quickControls, brightness, volume, darkMode, phoneAccount } = usePhoneUiConfigStore();
@@ -130,9 +131,13 @@ export function ControlCenter({ opened, onClose, battery, locked }: ControlCente
                   : t('controlCenter.carrier')}
               </span>
               <span className={classes.battery}>
-                <i className={classes.batteryTrack} data-low={battery <= 20 || undefined}>
+                <i
+                  className={classes.batteryTrack}
+                  data-low={(!charging && battery <= 20) || undefined}
+                >
                   <i style={{ width: `${battery}%` }} />
                 </i>
+                {charging && <Icon icon="solar:bolt-bold" aria-hidden />}
                 {battery}%
               </span>
             </div>

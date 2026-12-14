@@ -1,5 +1,6 @@
 ﻿import { useRef, useState } from 'react';
-import { Box, Group, Stack, Text } from '@mantine/core';
+import { Icon } from '@iconify/react';
+import { ActionIcon, Box, Group, Stack, Text } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { deleteMedia, type Album, type MediaItem } from '../../../stores/photosStore';
@@ -7,8 +8,11 @@ import { ensureSecureUrl } from '../../../utils/cdn';
 import { notifyAction } from '../../../utils/notify';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
 import { BackButton } from '../../PillButton/PillButton';
+import { ImageEditor } from './ImageEditor';
+import { MediaPreviewDialog } from './MediaPreviewDialog';
 import { formatMediaDate } from './photoLibrary';
 import { PhotoActionBar } from './usePhotoActions';
+import { VideoPlayer, type Playback } from './VideoPlayer';
 import classes from './Photos.module.css';
 
 const dayFormat = new Intl.DateTimeFormat(undefined, {
@@ -34,6 +38,9 @@ export default function MediaDetailPage({
   const [activeId, setActiveId] = useState(initialId);
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const playback = useRef<Playback | null>(null);
   const swipeStart = useRef<number | null>(null);
   const index = Math.max(
     0,
@@ -50,6 +57,32 @@ export default function MediaDetailPage({
         </Text>
         {subtitle && <Text className={classes.viewerTime}>{subtitle}</Text>}
       </Stack>
+      {item && (
+        <Group className={classes.viewerActions} gap={4} wrap="nowrap">
+          {item.type === 'image' && (
+            <ActionIcon
+              radius="xl"
+              size="sm"
+              variant="light"
+              color="gray"
+              aria-label={t('common.edit')}
+              onClick={() => setEditing(true)}
+            >
+              <Icon icon="solar:pen-bold" width={14} height={14} />
+            </ActionIcon>
+          )}
+          <ActionIcon
+            size="sm"
+            radius="xl"
+            variant="light"
+            color="gray"
+            aria-label={t('photos.fullscreen')}
+            onClick={() => setPreview(true)}
+          >
+            <Icon icon="lucide:maximize" width={14} height={14} />
+          </ActionIcon>
+        </Group>
+      )}
     </Group>
   );
 
@@ -87,6 +120,8 @@ export default function MediaDetailPage({
   };
 
   const src = ensureSecureUrl(item.src);
+  if (editing) return <ImageEditor onSaved={onBack} src={src} close={() => setEditing(false)} />;
+
   const unknown = t('photos.unknownDate');
   const day = formatMediaDate(item.createdAt, dayFormat, unknown);
   const time = formatMediaDate(item.createdAt, timeFormat, unknown);
@@ -120,11 +155,19 @@ export default function MediaDetailPage({
         }}
       >
         {item.type === 'video' ? (
-          <video key={item.id} src={src} aria-label={t('photos.video')} controls playsInline />
+          !preview && <VideoPlayer key={item.id} src={src} playback={playback} />
         ) : (
           <img src={src} alt={t('photos.image')} draggable={false} />
         )}
       </Box>
+      {preview && (
+        <MediaPreviewDialog
+          playback={playback}
+          src={src}
+          type={item.type}
+          close={() => setPreview(false)}
+        />
+      )}
       {failed && (
         <Text c="red" size="sm" ta="center" role="alert">
           {t('photos.actionFailed')}

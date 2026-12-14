@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { isVideoUrl } from '../../../utils/cdn';
+import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { Glass } from '../../Glass';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { BackButton, PillButton } from '../../PillButton/PillButton';
@@ -21,7 +22,6 @@ import {
   GifPanel,
   loadGifEnabled,
   MAX_PENDING_MEDIA,
-  MediaPicker,
   PendingMediaRail,
   type PendingMedia,
 } from './ComposerExtras';
@@ -690,7 +690,7 @@ export default function MessageThread({
       </div>
 
       {pickerOpen && (
-        <MediaPicker
+        <GalleryPicker
           max={MAX_PENDING_MEDIA - pending.length}
           onClose={() => setPickerOpen(false)}
           onAdd={(items) =>

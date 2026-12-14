@@ -1,0 +1,24 @@
+.screen {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  color: #fff;
+  z-index: 2147483646;
+  touch-action: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .charge {
+    transition: stroke-dashoffset 0.65s ease-out;
+    @starting-style {
+      stroke-dashoffset: 100;
+    }
+  }
+  .pulse {
+    animation: dim 2.5s ease-in-out infinite;
+  }
+}
+@keyframes dim {
+  50% {
+    opacity: 0.5;
+  }
+}

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { Box, Text } from '@mantine/core';
+import { ActionIcon, Box, Text } from '@mantine/core';
 import { useLocales } from '../../../../providers/LocaleProvider';
 import { useMessageUnread } from '../../../../stores/messageUnread';
 import { useMissedCalls } from '../../../../stores/missedCalls';
+import { useStoreApps } from '../../../Apps/AppStore/useStoreApps';
+import { STORE_APPS } from '../../../Apps/registry';
 import type { RegistryItem } from '../engine/homeTypes';
 import classes from '../HomeLayout.module.css';
 
@@ -16,7 +18,6 @@ export function HomeTile({
   onClick,
   showTitle = true,
   editMode = false,
-  onDelete,
   onHoldToEdit,
 }: {
   item: RegistryItem;
@@ -24,10 +25,12 @@ export function HomeTile({
   onClick?: (icon: DOMRect) => void;
   showTitle?: boolean;
   editMode?: boolean;
-  onDelete?: (id: string) => void;
   onHoldToEdit?: () => void;
 }) {
   const { t } = useLocales();
+  const { storeApps, change } = useStoreApps();
+  const removable =
+    editMode && storeApps.includes(item.id) && STORE_APPS.some((app) => app.id === item.id);
   const isWidget = item.kind === 'widget';
   const iconRef = useRef<HTMLDivElement>(null);
   const holdTimerRef = useRef<number | null>(null);
@@ -115,21 +118,21 @@ export function HomeTile({
           className={`${isWidget ? classes.widgetBody : classes.icon} ${editMode && !isWidget ? classes.iconEditing : ''}`}
         >
           {item.icon}
-          {editMode && !isWidget && !isDragging && (
-            <button
-              type="button"
-              className={classes.deleteBadge}
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDelete?.(item.id);
-              }}
+          {removable && !isDragging && (
+            <ActionIcon
+              className={classes.removeApp}
+              radius="xl"
+              color="gray"
+              size="xs"
               aria-label={t('common.deleteItem', { name: item.title })}
-            />
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                void change(item.id, false);
+              }}
+            >
+              −
+            </ActionIcon>
           )}
           {unreadBadgeCount > 0 && (
             <span className={classes.appUnreadBadge}>

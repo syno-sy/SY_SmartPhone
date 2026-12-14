@@ -1,0 +1,92 @@
+.page {
+  --pill-accent: #ff6b5b;
+  --panel: light-dark(#fff, #141417);
+  background: light-dark(#f4f4f6, #09090b);
+  color: light-dark(#17171a, #f4f4f6);
+  font-variant-numeric: tabular-nums;
+}
+.page .content {
+  min-height: calc(927 * var(--u) - var(--page-safe-top));
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  padding: 0 calc(16 * var(--u)) calc(14 * var(--u)) calc(20 * var(--u));
+}
+.title {
+  font-size: calc(28 * var(--u));
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.header button:not(.title) {
+  width: calc(35 * var(--u));
+  height: calc(35 * var(--u));
+  padding: 0;
+}
+.grid {
+  padding: 0 calc(12 * var(--u)) calc(16 * var(--u));
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: calc(46 * var(--u));
+  padding-top: calc(6 * var(--u));
+  gap: calc(3 * var(--u));
+  border-top: 1px solid light-dark(#0001, #ffffff10);
+}
+.num,
+.count {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  font-size: calc(16 * var(--u));
+  border-radius: 50%;
+}
+.cell[aria-current] {
+  color: var(--pill-accent);
+}
+.cell[aria-pressed='true'] .num,
+.count,
+.next {
+  background: light-dark(#0001, #ffffff16);
+}
+.cell[aria-current][aria-pressed='true'] .num,
+.page .add {
+  background: var(--pill-accent);
+  color: #210602;
+}
+.panel {
+  flex: 1;
+  background: var(--panel);
+  padding: calc(20 * var(--u)) calc(18 * var(--u)) calc(100 * var(--u));
+  border-radius: calc(26 * var(--u)) calc(26 * var(--u)) 0 0;
+}
+.next {
+  padding: calc(12 * var(--u));
+  border-radius: var(--mantine-radius-card);
+}
+.dot,
+.node {
+  width: calc(5 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.node {
+  width: calc(10 * var(--u));
+  margin-top: calc(6 * var(--u));
+}
+.page .add {
+  position: absolute;
+  right: calc(18 * var(--u));
+  bottom: calc(30 * var(--u));
+  width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+  box-shadow: 0 6px 16px #ff6b5b33;
+}
+.editor :is(input, textarea, label, p) {
+  font-size: calc(15 * var(--u));
+}
+.editor input {
+  min-width: 0;
+}

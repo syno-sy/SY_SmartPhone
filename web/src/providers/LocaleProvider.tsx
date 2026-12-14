@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import enLocale from '../../../locales/en.json';
+import { appDefaults } from '../appConfig';
 import { usePhoneUiConfigStore } from '../stores/phoneUiConfig';
 import { fetchNui } from '../utils/fetchNui';
 
@@ -36,6 +37,12 @@ export default function LocaleProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback<LocaleContextValue['t']>(
     (key, vars) => {
+      const label = key.startsWith('apps.') ? appDefaults(key.slice(5))?.label : undefined;
+      if (
+        label &&
+        (locale.translations[label] || english.translations[label] || !label.startsWith('apps.'))
+      )
+        key = label;
       // "<key>_one" holds the singular form, used when count is 1.
       const one = vars?.count === 1 ? key + '_one' : undefined;
       const text =

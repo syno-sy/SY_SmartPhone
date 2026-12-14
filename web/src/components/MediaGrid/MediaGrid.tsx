@@ -30,15 +30,17 @@ export function MediaGrid<T extends Preview & { id: string }>({
   items,
   onPick,
   selectedIds,
+  className,
 }: {
   items: T[];
   onPick: (item: T) => void;
+  className?: string;
   selectedIds?: ReadonlySet<string>;
 }) {
   const { t } = useLocales();
 
   return (
-    <SimpleGrid cols={3} spacing={lpx(2)}>
+    <SimpleGrid className={className} cols={3} spacing={lpx(2)}>
       {items.map((item, index) => {
         const selected = selectedIds?.has(item.id);
         return (

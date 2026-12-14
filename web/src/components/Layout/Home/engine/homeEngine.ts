@@ -11,7 +11,6 @@ function containerCapacity(state: HomeLayoutState, c: ContainerKey) {
 function cloneState(state: HomeLayoutState): HomeLayoutState {
   return {
     ...state,
-    hiddenAppIds: state.hiddenAppIds ? [...state.hiddenAppIds] : [],
     placements: state.placements.map((p) => ({ ...p })),
   };
 }
@@ -22,7 +21,6 @@ export function defaultState(): HomeLayoutState {
     rows: 6,
     dockCols: 4,
     pages: 2,
-    hiddenAppIds: [],
     placements: [],
   };
 }
@@ -32,14 +30,13 @@ export function normalizeWithRegistry(
 ): HomeLayoutState {
   const next = cloneState(state);
   const regIds = new Set(registry.map((r) => r.id));
-  const hidden = new Set((next.hiddenAppIds ?? []).filter((id) => regIds.has(id)));
-  next.hiddenAppIds = Array.from(hidden);
-  next.placements = next.placements.filter((p) => regIds.has(p.id) && !hidden.has(p.id));
+  delete next.hiddenAppIds;
+  next.placements = next.placements.filter((p) => regIds.has(p.id));
   if (next.pages < 1) next.pages = 1;
   // Layouts saved with the old 5-row grid grow to fill the page; placements stay put.
   next.rows = Math.max(next.rows, defaultState().rows);
   const existing = new Set(next.placements.map((p) => p.id));
-  const missing = registry.filter((r) => !existing.has(r.id) && !hidden.has(r.id));
+  const missing = registry.filter((r) => !existing.has(r.id));
   for (const item of missing) {
     const kind = item.kind ?? 'app';
     const size = item.defaultSize ?? { w: 1, h: 1 };

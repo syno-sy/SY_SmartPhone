@@ -1,132 +1,290 @@
 import { useEffect, useRef } from 'react';
-import { Button, Paper, SimpleGrid, Stack } from '@mantine/core';
+import { Icon } from '@iconify/react';
+import {
+  Box,
+  Button,
+  Divider,
+  Group,
+  Paper,
+  ScrollArea,
+  SimpleGrid,
+  Slider,
+  Stack,
+  Text,
+} from '@mantine/core';
 import { useLocales } from '../../providers/LocaleProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
+import { useBattery } from '../../stores/battery';
 import { requestLockScreen } from '../../stores/lockScreen';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
-import { PillSwitch } from '../Switch/PillSwitch';
+import { useSignalLevel } from '../../stores/signal';
+import classes from './DevVisibilityPanel.module.css';
 
-interface DevVisibilityPanelProps {
-  style?: React.CSSProperties;
+const Control = Button.withProps({
+  size: 'xs',
+  radius: 'md',
+  variant: 'default',
+  fw: 500,
+  px: 6,
+  h: 34,
+});
+function Section({ icon, title }: { icon: string; title: string }) {
+  return (
+    <Group gap={7}>
+      <Icon icon={'solar:' + icon + '-linear'} width={16} />
+      <Text size="sm" fw={600}>
+        {title}
+      </Text>
+    </Group>
+  );
 }
 
-export default function DevVisibilityPanel({ style }: DevVisibilityPanelProps) {
+export default function DevVisibilityPanel() {
   const { t } = useLocales();
   const sample = useRef(0);
   const sdropSample = useRef(0);
   const { visible, setVisible, phoneVisible, isPeekMode, triggerPeek, clearPeek } = useVisibility();
-  const { setupFinished, homePassword } = usePhoneUiConfigStore();
+  const { setupFinished, homePassword, darkMode } = usePhoneUiConfigStore();
 
   return (
     <Paper
+      className={classes.panel}
       withBorder
-      p="sm"
-      shadow="lg"
-      style={{
-        position: 'fixed',
-        top: 10,
-        left: 10,
-        zIndex: 999999,
-        width: 220,
-        ...style,
-      }}
+      radius="md"
+      shadow="sm"
+      pos="fixed"
+      top={16}
+      left={10}
+      w="min(282px, calc(100vw - 32px))"
+      style={{ zIndex: 999999 }}
     >
-      <Stack gap="xs">
-        <Stack gap={4}>
-          <small style={{ color: 'var(--mantine-color-dimmed)', fontWeight: 600 }}>
-            Visibility
-          </small>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            <StatusBadge label="visible" active={visible} />
-            <StatusBadge label="phoneVisible" active={phoneVisible} />
-            <StatusBadge label="isPeekMode" active={isPeekMode} />
-            <StatusBadge label="inSetup" active={!setupFinished} />
-          </div>
-        </Stack>
-        <Stack gap={4}>
-          <PillSwitch
-            aria-label={t('dev.showPhone')}
-            checked={visible}
-            onChange={(e) => setVisible(e.currentTarget.checked)}
+      <ScrollArea.Autosize mah="calc(100dvh - 34px)" type="never">
+        <Stack gap={14} p={16}>
+          <Group justify="space-between" gap={6} wrap="nowrap">
+            <Group gap={8}>
+              <Icon
+                icon="solar:code-square-linear"
+                width={21}
+                color="var(--mantine-color-blue-5)"
+              />
+              <Text size="sm" fw={600}>
+                {t('dev.simulator')}
+              </Text>
+            </Group>
+            <Control
+              px={9}
+              color="blue"
+              variant={visible ? 'light' : 'filled'}
+              onClick={() => setVisible(!visible)}
+            >
+              {t(visible ? 'dev.hidePhone' : 'dev.showPhone')}
+            </Control>
+          </Group>
+          <SimpleGrid cols={2} spacing={8} verticalSpacing={6}>
+            {(
+              [
+                ['visible', visible],
+                ['phoneVisible', phoneVisible],
+                ['peekMode', isPeekMode],
+                ['setup', !setupFinished],
+              ] as const
+            ).map(([key, active]) => (
+              <Group key={key} gap={7}>
+                <Box
+                  aria-hidden
+                  w={7}
+                  h={7}
+                  bg={active ? 'teal.5' : 'var(--mantine-color-dimmed)'}
+                  style={{ borderRadius: '50%' }}
+                />
+                <Text size="xs" c={active ? undefined : 'dimmed'}>
+                  {t('dev.' + key)} · {t(active ? 'dev.on' : 'dev.off')}
+                </Text>
+              </Group>
+            ))}
+          </SimpleGrid>
+          <Divider />
+          <Stack gap={8}>
+            <Group justify="space-between">
+              <Section icon="smartphone" title={t('dev.device')} />
+              <Control
+                aria-label={t('settings.theme')}
+                aria-pressed={darkMode}
+                px={10}
+                leftSection={
+                  <Icon icon={darkMode ? 'solar:moon-linear' : 'solar:sun-linear'} width={16} />
+                }
+                onClick={() => updatePhoneUiConfig({ darkMode: !darkMode, appearanceAuto: false })}
+              >
+                {t('settings.theme')} · {t(darkMode ? 'settings.dark' : 'settings.light')}
+              </Control>
+            </Group>
+            <SimpleGrid cols={2} spacing={8}>
+              <Control onClick={() => triggerPeek(5000)}>{t('dev.peek')}</Control>
+              <Control onClick={clearPeek}>{t('dev.clearPeek')}</Control>
+              <Control
+                onClick={() => {
+                  setVisible(true);
+                  requestLockScreen();
+                }}
+              >
+                {t('dev.lock')}
+              </Control>
+              <Control
+                onClick={() =>
+                  SAMPLE_NOTIFICATIONS.forEach((make) => nui('phoneNotification', make(t)))
+                }
+              >
+                {t('dev.burst')}
+              </Control>
+              <Control
+                onClick={() => {
+                  setVisible(true);
+                  updatePhoneUiConfig({ setupFinished: false });
+                }}
+              >
+                {t('dev.startSetup')}
+              </Control>
+              <Control
+                disabled={setupFinished}
+                onClick={() => updatePhoneUiConfig({ setupFinished: true })}
+              >
+                {t('dev.exitSetup')}
+              </Control>
+            </SimpleGrid>
+            <Control
+              leftSection={<Icon icon="solar:lock-keyhole-linear" width={15} />}
+              onClick={() => {
+                updatePhoneUiConfig({ homePassword: homePassword ? '' : '1234' });
+                if (!homePassword) requestLockScreen();
+              }}
+            >
+              {t(homePassword ? 'dev.clearPin' : 'dev.setPin')}
+            </Control>
+          </Stack>
+          <Divider />
+          <BatteryControls show={() => setVisible(true)} />
+          <Divider />
+          <Stack gap={8}>
+            <Section icon="bell" title={t('dev.alerts')} />
+            <SimpleGrid cols={2} spacing={8}>
+              <Control
+                onClick={() =>
+                  nui(
+                    'phoneNotification',
+                    SAMPLE_NOTIFICATIONS[sample.current++ % SAMPLE_NOTIFICATIONS.length](t)
+                  )
+                }
+              >
+                {t('dev.testNotification')}
+              </Control>
+              <Control
+                onClick={() =>
+                  nui('sdropOffer', SAMPLE_SDROP[sdropSample.current++ % SAMPLE_SDROP.length])
+                }
+              >
+                {t('dev.testSDrop')}
+              </Control>
+            </SimpleGrid>
+          </Stack>
+          <Divider />
+          <DevCallButtons
+            onShowPhone={() => setVisible(true)}
+            onHidePhone={() => setVisible(false)}
           />
-          <Button size="xs" variant={visible ? 'filled' : 'light'} onClick={() => setVisible(true)}>
-            {t('dev.showPhone')}
-          </Button>
-          <Button
-            size="xs"
-            variant={!visible ? 'filled' : 'light'}
-            onClick={() => setVisible(false)}
-          >
-            {t('dev.hidePhone')}
-          </Button>
-          <Button size="xs" variant="light" color="teal" onClick={() => triggerPeek(5000)}>
-            Peek (5s)
-          </Button>
-          <Button size="xs" variant="light" color="red" onClick={clearPeek}>
-            Clear peek
-          </Button>
-          <Button
-            size="xs"
-            variant={!setupFinished ? 'filled' : 'light'}
-            color="violet"
-            onClick={() => {
-              setVisible(true);
-              updatePhoneUiConfig({ setupFinished: false });
-            }}
-          >
-            {t('dev.startSetup')}
-          </Button>
-          <Button
-            size="xs"
-            variant="light"
-            color="violet"
-            disabled={setupFinished}
-            onClick={() => updatePhoneUiConfig({ setupFinished: true })}
-          >
-            {t('dev.exitSetup')}
-          </Button>
-          <Button
-            size="xs"
-            variant={homePassword ? 'filled' : 'light'}
-            color="orange"
-            onClick={() => {
-              // Test PIN only; setting it also locks the phone so the keypad shows at once.
-              updatePhoneUiConfig({ homePassword: homePassword ? '' : '1234' });
-              if (!homePassword) requestLockScreen();
-            }}
-          >
-            {t(homePassword ? 'dev.clearPin' : 'dev.setPin')}
-          </Button>
-          <Button
-            size="xs"
-            variant="light"
-            onClick={() =>
-              // Rotates through apps so the lock-screen list fills with different cards.
-              nui('phoneNotification', SAMPLE_NOTIFICATIONS[sample.current++ % 3](t))
-            }
-          >
-            {t('dev.testNotification')}
-          </Button>
-          <Button
-            size="xs"
-            variant="light"
-            onClick={() =>
-              // Alternates a 3-photo offer and a contact offer.
-              nui('sdropOffer', SAMPLE_SDROP[sdropSample.current++ % 2])
-            }
-          >
-            {t('dev.testSDrop')}
-          </Button>
         </Stack>
-        <DevCallButtons
-          onShowPhone={() => setVisible(true)}
-          onHidePhone={() => setVisible(false)}
-        />
-      </Stack>
+      </ScrollArea.Autosize>
     </Paper>
   );
 }
-
+function BatteryControls({ show }: { show: () => void }) {
+  const { t } = useLocales();
+  const { level, charging } = useBattery();
+  const signal = useSignalLevel();
+  const apply = (percent: number, plugged = false) => {
+    show();
+    nui('batteryCharging', Number(plugged));
+    nui('batteryUpdate', percent);
+  };
+  useEffect(() => {
+    if (!charging) return;
+    if (level >= 100) {
+      nui('batteryCharging', 0);
+      return;
+    }
+    const timer = window.setTimeout(() => nui('batteryUpdate', Math.min(100, level + 2)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [level, charging]);
+  return (
+    <Stack gap={9}>
+      <Group justify="space-between">
+        <Section icon="battery-charge" title={t('settings.battery')} />
+        <Text size="xs" fw={600} aria-live="polite">
+          {charging ? t('widgets.charging') + ' · ' : ''}
+          {level}%
+        </Text>
+      </Group>
+      <Slider
+        aria-label={t('settings.battery')}
+        thumbLabel={t('settings.battery')}
+        radius="md"
+        mx={6}
+        size="sm"
+        color={charging ? 'teal' : level <= 20 ? 'red' : 'blue'}
+        value={level}
+        onChange={(value) => apply(value)}
+        label={(value) => value + '%'}
+      />
+      <SimpleGrid cols={2} spacing={8}>
+        {(
+          [
+            [100, 'full'],
+            [20, 'low'],
+            [15, 'below'],
+            [5, 'critical'],
+            [0, 'dead'],
+          ] as const
+        ).map(([value, label]) => (
+          <Control
+            key={value}
+            variant={!charging && level === value ? 'light' : 'default'}
+            aria-pressed={!charging && level === value}
+            onClick={() => apply(value)}
+          >
+            {t('dev.' + label)} · {value}%
+          </Control>
+        ))}
+        <Control
+          variant={charging ? 'light' : 'default'}
+          aria-pressed={charging}
+          onClick={() => apply(!charging && level === 100 ? 15 : level, !charging)}
+        >
+          {t(charging ? 'dev.unplug' : 'dev.charge')}
+        </Control>
+      </SimpleGrid>
+      <Divider my={4} />
+      <Section icon="signal" title={t('dev.signal')} />
+      <SimpleGrid cols={3} spacing={8}>
+        {(
+          [
+            [0, 'offline'],
+            [1, 'weak'],
+            [4, 'full'],
+          ] as const
+        ).map(([value, label]) => (
+          <Control
+            key={value}
+            aria-pressed={signal === value}
+            variant={signal === value ? 'light' : 'default'}
+            onClick={() => nui('signalUpdate', value)}
+          >
+            {t('dev.' + label)}
+          </Control>
+        ))}
+      </SimpleGrid>
+    </Stack>
+  );
+}
 const SAMPLE_NOTIFICATIONS = [
   (t: (key: string) => string) => ({
     title: CALLER_NAME,
@@ -174,6 +332,7 @@ function DevCallButtons({
   onShowPhone: () => void;
   onHidePhone: () => void;
 }) {
+  const { t } = useLocales();
   const timer = useRef<number | null>(null);
 
   const stopClock = () => {
@@ -222,64 +381,40 @@ function DevCallButtons({
   };
 
   return (
-    <Stack gap={4}>
-      <small style={{ color: 'var(--mantine-color-dimmed)', fontWeight: 600 }}>Calls</small>
-      <SimpleGrid cols={2} spacing={4} verticalSpacing={4}>
-        <Button size="xs" variant="light" color="green" onClick={() => ring(false)}>
-          Incoming
-        </Button>
-        <Button size="xs" variant="light" color="green" onClick={() => ring(true)}>
-          Island ring
-        </Button>
-        <Button
-          size="xs"
-          variant="light"
+    <Stack gap={8}>
+      <Section icon="phone" title={t('dev.calls')} />
+      <SimpleGrid cols={2} spacing={8}>
+        <Control onClick={() => ring(false)}>{t('dev.incoming')}</Control>
+        <Control onClick={() => ring(true)}>{t('dev.island')}</Control>
+        <Control
           onClick={() => {
             stopClock();
             onShowPhone();
             nui('SetupHomeCall', { InCall: true, CallType: 'outgoing', TargetData: CALLER });
           }}
         >
-          Outgoing
-        </Button>
-        <Button size="xs" variant="light" onClick={() => answered([{ ...GROUP[0] }])}>
-          In call
-        </Button>
-        <Button size="xs" variant="light" onClick={() => answered(GROUP)}>
-          Group call
-        </Button>
-        <Button
-          size="xs"
-          variant="light"
-          color="orange"
+          {t('dev.outgoing')}
+        </Control>
+        <Control onClick={() => answered([{ ...GROUP[0] }])}>{t('dev.inCall')}</Control>
+        <Control onClick={() => answered(GROUP)}>{t('dev.group')}</Control>
+        <Control
           onClick={() => {
             end();
             onShowPhone();
             nui('phone:voicemailOffer', { ...CALLER, anonymous: false });
           }}
         >
-          Voicemail
-        </Button>
+          {t('dev.voicemail')}
+        </Control>
       </SimpleGrid>
-      <Button size="xs" variant="light" color="red" onClick={end}>
-        End call
-      </Button>
+      <Control
+        variant="light"
+        color="red"
+        leftSection={<Icon icon="solar:end-call-linear" width={16} />}
+        onClick={end}
+      >
+        {t('dev.end')}
+      </Control>
     </Stack>
-  );
-}
-
-function StatusBadge({ label, active }: { label: string; active: boolean }) {
-  return (
-    <span
-      style={{
-        fontSize: 10,
-        padding: '2px 6px',
-        borderRadius: 4,
-        background: active ? 'var(--mantine-color-green-6)' : 'var(--mantine-color-gray-6)',
-        color: 'white',
-      }}
-    >
-      {label}: {active ? '✓' : '−'}
-    </span>
   );
 }

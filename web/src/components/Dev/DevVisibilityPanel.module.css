@@ -1,0 +1,21 @@
+.panel {
+  --mantine-color-body: #1c1c1e;
+  --mantine-color-text: #f5f5f7;
+  --mantine-color-dimmed: #a0a0aa;
+  --mantine-color-default: #2c2c2e;
+  --mantine-color-default-hover: #39393d;
+  --mantine-color-default-color: #f5f5f7;
+  --mantine-color-default-border: #424246;
+  --mantine-color-blue-light: #18334a;
+  --mantine-color-blue-light-hover: #204462;
+  --mantine-color-blue-light-color: #74c0fc;
+  --mantine-color-red-light: #412326;
+  --mantine-color-red-light-hover: #532a30;
+  --mantine-color-red-light-color: #ff8787;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  border-color: var(--mantine-color-default-border);
+}
+.panel :global(.mantine-Divider-root) {
+  --divider-color: var(--mantine-color-default-border);
+}

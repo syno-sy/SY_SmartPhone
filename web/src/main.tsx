@@ -25,12 +25,10 @@ debugData([
   },
 ]);
 
-if (isEnvBrowser()) {
-  const root = document.getElementById('root');
-  root!.style.backgroundColor = 'black';
-}
+const root = document.getElementById('root')!;
+if (isEnvBrowser()) root.classList.add('dev-stage');
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <VisibilityProvider>
       <LocaleProvider>

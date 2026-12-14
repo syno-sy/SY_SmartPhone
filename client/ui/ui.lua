@@ -151,19 +151,20 @@ CreateThread(function()
 end)
 
 --- iconUrl and idPrefix are optional: the app's icon in the player's icon set, and 'notif'.
-function phoneNotification(title, message, app, iconUrl, idPrefix)
+function phoneNotification(title, message, app, iconUrl, idPrefix, notificationId)
     -- A phone with a dead battery shows nothing.
     if PhoneBattery and PhoneBattery.IsDead() then return end
 
     local safeTitle = type(title) == 'string' and title or Locale.t('common.notification')
     local safeMessage = type(message) == 'string' and message or ''
-    local safeApp = type(app) == 'string' and app or nil
+    local safeApp = ResolvePhoneApp(app)
+    if not PhoneNotificationsAllowed(safeApp) then return end
 
     SendNUIMessage({
         action = 'phoneNotification',
         data = {
             visible = true,
-            id = GenerateNotificationId(idPrefix or 'notif'),
+            id = notificationId or GenerateNotificationId(idPrefix or 'notif'),
             title = safeTitle,
             message = safeMessage,
             -- No icon: the web UI shows the app's icon in the player's icon set.
@@ -175,7 +176,7 @@ function phoneNotification(title, message, app, iconUrl, idPrefix)
 end
 
 -- For other resources:
---   exports.SY_SmartPhone:SendNotification('Bank', 'You received $500', 'bank')
+--   exports.SY_SmartPhone:SendNotification('Bank', 'You received $500', 'banking')
 --   exports.SY_SmartPhone:PeekPhone(4000) -- slide the phone up for 4 s
 exports('SendNotification', function(title, message, app)
     phoneNotification(title, message, app)
@@ -185,6 +186,25 @@ exports('PeekPhone', function(durationMs)
     SendNUIMessage({
         action = 'peekPhone',
         data = { durationMs = tonumber(durationMs) }
+    })
+end)
+
+RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
+    cb({
+        defaultProfilePhoto = Config.DefaultProfilePhoto,
+        defaults = Config.DefaultPhoneData,
+        catalog = Config.AppStore,
+        disabled = Config.DisabledApps,
+        clock = Config.Clock,
+        freeze = Config.CameraFreeze,
+        cameraFilters = Config.CameraFilters,
+        eventInterval = Config.Events.StatusUpdateIntervalMinutes,
+        showEvents = Config.Calendar.ShowEvents,
+        roll = Config.CameraRoll,
+        browser = Config.Browser,
+        calendar = Config.Calendar,
+        weather = Config.Weather,
+        valet = { fee = Config.Valet.DeliveryFee, vat = Config.Valet.VAT },
     })
 end)
 
@@ -222,6 +242,27 @@ end
 for _, action in ipairs({ 'list', 'save', 'delete', 'share' }) do
     local name = 'notes:' .. action
     forwardUiCallback(name, 'sy_smartphone:' .. name)
+end
+
+for _, action in ipairs({ 'list', 'rename', 'delete' }) do
+    local name = 'voicememo:' .. action
+    forwardUiCallback(name, 'sy_smartphone:' .. name)
+end
+
+-- A new recording is tagged with the area the player stood in.
+RegisterNUICallback('voicememo:save', function(data, cb)
+    local payload = type(data) == 'table' and data or {}
+    payload.location = GetPhoneZone(GetEntityCoords(PlayerPedId()))
+    local ok, response = pcall(lib.callback.await, 'sy_smartphone:voicememo:save', false, payload)
+    cb(ok and type(response) == 'table' and response or { ok = false })
+end)
+
+RegisterNetEvent('SY_SmartPhone:client:notification', function(payload)
+    phoneNotification(payload.title, payload.message, payload.appId, payload.iconUrl, nil, payload.id)
+end)
+
+for _, action in ipairs({ 'list', 'dismiss' }) do
+    forwardUiCallback('phoneNotification:' .. action, 'sy_smartphone:notifications:' .. action)
 end
 
 RegisterNUICallback('phoneNotification:save', function(data, cb)

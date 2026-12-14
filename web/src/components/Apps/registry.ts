@@ -1,138 +1,64 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+import { lazy } from 'react';
+import loaders from 'virtual:phone-apps';
+import { appDefaults, configuredApps, resolveAppId } from '../../appConfig';
+import { settings as phoneSettings } from '../../publicConfig';
 import { getPhoneUiConfigSnapshot, type IconStyle } from '../../stores/phoneUiConfig';
 
 // Every icon of every set, by "<set>/<file>".
 const ICON_URLS = Object.fromEntries(
   Object.entries(
     import.meta.glob<string>('../../../sy-assets/apps/*/*.webp', { eager: true, import: 'default' })
-  ).map(([path, url]) => [path.split('/').slice(-2).join('/').replace('.webp', ''), url])
+  ).map(([path, url]) => [path.split('/').slice(-2).join('/'), url])
 );
 
-/** Each app's file in the Prism set, and in Frost and Onyx (same name in both). */
-const ICON_FILES: Record<string, { prism: string; mono: string }> = {
-  phone: { prism: 'phone', mono: 'sy_dial' },
-  message: { prism: 'message', mono: 'sy_chats' },
-  calculator: { prism: 'calculator', mono: 'sy_numix' },
-  camera: { prism: 'camera', mono: 'sy_lens' },
-  settings: { prism: 'settings', mono: 'sy_config' },
-  appstore: { prism: 'appstore', mono: 'sy_hub' },
-  valet: { prism: 'valet', mono: 'sy_garage' },
-  banking: { prism: 'wallet', mono: 'sy_purse' },
-  socials: { prism: 'sy_chirp', mono: 'sy_chirp' },
-  photos: { prism: 'gallery', mono: 'sy_album' },
-  notes: { prism: 'sy_jot', mono: 'sy_jot' },
-  clock: { prism: 'sy_tempo', mono: 'sy_tempo' },
-};
+export type AppId = string;
 
-/** An app's icon in one set. */
 export function appIconIn(id: AppId, style: IconStyle): string {
-  const files = ICON_FILES[id];
-  if (!files) return '';
-  return ICON_URLS[`${style}/${style === 'prism' ? files.prism : files.mono}`] ?? '';
+  const app = appDefaults(id);
+  if (!app) return '';
+  const file = style === 'prism' ? app.icon : app.monoIcon || app.icon;
+  return ICON_URLS[style + '/' + file] ?? ICON_URLS['prism/' + app.icon] ?? '';
 }
 
 /** The style an app shows with the phone's icon setting (Settings > App Icons). */
 export function appIconStyle(id: AppId, config = getPhoneUiConfigSnapshot()): IconStyle {
-  return config.iconSet === 'custom' ? (config.customIcons[id] ?? 'prism') : config.iconSet;
+  const theme = appDefaults(id)?.iconTheme;
+  if (config.iconSet === 'custom' && config.customIcons[id]) return config.customIcons[id];
+  if (config.iconSet !== 'custom' && config.iconSet !== phoneSettings.defaults.iconSet)
+    return config.iconSet;
+  if (theme === 'onyx' || theme === 'frost' || theme === 'prism') return theme;
+  return config.iconSet === 'custom' ? 'prism' : config.iconSet;
 }
 
 export const appIcon = (id: AppId, config = getPhoneUiConfigSnapshot()) =>
   appIconIn(id, appIconStyle(id, config));
 
-const Phone = lazy(() => import('./Phone/Phone'));
-const Message = lazy(() => import('./Message/Message'));
-const Calculator = lazy(() => import('./Calculator/Calculator'));
-const Camera = lazy(() => import('./Camera/Camera'));
-const Settings = lazy(() => import('./Settings/Settings'));
-const AppStore = lazy(() => import('./AppStore/AppStore'));
-const Valet = lazy(() => import('./Valet/Valet'));
-const Banking = lazy(() => import('./Banking/Banking'));
-const Socials = lazy(() => import('./Socials/Socials'));
-const Photos = lazy(() => import('./Photos/Photos'));
-const Notes = lazy(() => import('./Notes/Notes'));
-const Clock = lazy(() => import('./Clock/Clock'));
-export type AppId = string;
-type AppComponent = LazyExoticComponent<ComponentType<any>>;
+const apps = configuredApps.flatMap((app) => {
+  const load = loaders[app.component];
+  if (!load || phoneSettings.disabled.includes(app.name)) return [];
+  return [{ ...app, id: app.name, load, component: lazy(load) }];
+});
 
-export type AppMeta = {
-  id: AppId;
-  name: string;
-  component: AppComponent;
-};
+export type AppMeta = (typeof apps)[number];
+export const APP_LIST = apps.filter((app) => app.defaultapp).sort((a, b) => a.slot - b.slot);
+export const DEFAULT_DOCK_APP_IDS = APP_LIST.filter((app) => app.slot === 9999).map(
+  (app) => app.id
+);
 
-export const APP_LIST: AppMeta[] = [
-  {
-    id: 'phone',
-    name: 'Phone',
-    component: Phone,
-  },
-  {
-    id: 'message',
-    name: 'Message',
-    component: Message,
-  },
-  {
-    id: 'calculator',
-    name: 'Calculator',
-    component: Calculator,
-  },
-  {
-    id: 'camera',
-    name: 'Camera',
-    component: Camera,
-  },
-  {
-    id: 'settings',
-    name: 'Settings',
-    component: Settings,
-  },
-  {
-    id: 'appstore',
-    name: 'App Store',
-    component: AppStore,
-  },
-  {
-    id: 'valet',
-    name: 'Valet',
-    component: Valet,
-  },
-  {
-    id: 'banking',
-    name: 'Banking',
-    component: Banking,
-  },
-  {
-    id: 'socials',
-    name: 'Socials',
-    component: Socials,
-  },
-  {
-    id: 'photos',
-    name: 'Photos',
-    component: Photos,
-  },
-  {
-    id: 'notes',
-    name: 'Notes',
-    component: Notes,
-  },
-  {
-    id: 'clock',
-    name: 'Clock',
-    component: Clock,
-  },
-];
+export const STORE_APPS = phoneSettings.catalog.flatMap((entry) => {
+  const app = apps.find((candidate) => candidate.id === entry.name);
+  if (!entry.enable || !app || app.defaultapp) return [];
+  return [{ ...entry, ...app }];
+});
+export type StoreApp = (typeof STORE_APPS)[number];
 
-const legacyIconIds: Record<string, AppId> = {
-  bank: 'banking',
-  gallery: 'photos',
-  garages: 'valet',
-  messages: 'message',
-};
+export function installedApps(ids: string[]) {
+  return [...APP_LIST, ...STORE_APPS.filter((app) => ids.includes(app.id))];
+}
 
 export function getNotificationIcon(appId: AppId | null, iconUrl?: string) {
   const legacyName = iconUrl?.match(/^\.\/img\/apps\/([\w-]+)\.png$/)?.[1];
   if (iconUrl && !legacyName) return iconUrl;
-  const id = legacyName ?? appId;
-  return (id && appIcon(legacyIconIds[id] ?? id)) || iconUrl;
+  const id = resolveAppId(legacyName ?? appId);
+  return (id && appIcon(id)) || (appId && appIcon(appId)) || iconUrl;
 }

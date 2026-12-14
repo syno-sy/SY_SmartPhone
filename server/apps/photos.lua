@@ -83,8 +83,7 @@ end
 
 lib.callback.register('SY_SmartPhone:server:photos:SaveCapture', function(player, url, kind)
     if kind ~= 'image' and kind ~= 'video' then return false end
-    if type(url) ~= 'string' or #url > 2048
-        or not url:match('^https://r2%.fivemanage%.com/[^%s"<>]+$') then return false end
+    if not IsCaptureUrl(url) then return false end
     if TooSoon(player, 'cameraSave', 1000) then return false end
 
     return addMedia(player, url, kind, 'camera')

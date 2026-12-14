@@ -1,5 +1,5 @@
-local DELIVERY_FEE = 120
-local VAT = 2
+local DELIVERY_FEE = Config.Valet.DeliveryFee
+local VAT = math.floor(DELIVERY_FEE * Config.Valet.VAT + 0.5)
 local TOTAL_COST = DELIVERY_FEE + VAT
 
 RegisterNetEvent('valet:getVehicles')
@@ -36,7 +36,7 @@ AddEventHandler('valet:getVehicles', function()
 end)
 
 lib.callback.register('valet:requestVehicle', function(src, plate)
-  if Config.Framework ~= 'esx' or type(plate) ~= 'string' or not plate:find('%S') then
+  if not Config.Valet.RequestVehicle or Config.Framework ~= 'esx' or type(plate) ~= 'string' or not plate:find('%S') then
     return { ok = false }
   end
 
@@ -92,6 +92,7 @@ lib.callback.register('valet:requestVehicle', function(src, plate)
   end
 
   xPlayer.removeAccountMoney('bank', TOTAL_COST)
+  PhoneLog('valet', src, 'Delivery paid')
 
   TriggerClientEvent('valet:spawnVehicle', src, {
     plate = plate,

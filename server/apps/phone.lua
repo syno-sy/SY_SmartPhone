@@ -842,24 +842,24 @@ lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, cont
 end)
 
 lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
-    local itemName = toCleanString(Config.PhoneItem)
-    if not itemName then
-        return true
+    if not Config.ItemRequired then return true end
+    if GetResourceState('ox_inventory') ~= 'started' then return false end
+    local identifier = SySmartPhone.GetPlayerIdentifier(source)
+    if not identifier then return false end
+    for _, item in pairs(exports.ox_inventory:GetInventoryItems(source) or {}) do
+        if Config.IsPhoneItem(item.name) and item.count > 0 then
+            if not Config.UniquePhone then return true end
+            local metadata = type(item.metadata) == 'table' and item.metadata or {}
+            local owner = metadata.phoneOwner or metadata.owner
+            if not owner then
+                metadata.phoneOwner = identifier
+                exports.ox_inventory:SetMetadata(source, item.slot, metadata)
+                return true
+            end
+            if owner == identifier or Config.AllowStolenPhones then return true end
+        end
     end
-
-    if GetResourceState('ox_inventory') ~= 'started' then
-        return true
-    end
-
-    local ok, count = pcall(function()
-        return exports.ox_inventory:Search(source, 'count', itemName)
-    end)
-
-    if not ok then
-        return true
-    end
-
-    return (tonumber(count) or 0) > 0
+    return false
 end)
 
 lib.callback.register('SY_SmartPhone:server:GetRecentCalls', function(source, limit)
@@ -1051,7 +1051,7 @@ end)
 
 local VOICEMAIL_TABLE = 'sy_smartphone_voicemails'
 local VOICEMAIL_AUDIO_LIMIT = 400000 -- base64 characters, about 60 s of webm/opus
-local MAX_VOICEMAIL_SECONDS = 60
+local MAX_VOICEMAIL_SECONDS = Config.Voicemail.MaxSeconds
 
 local function ensureVoicemailTable()
     MySQL.query.await(([[
@@ -1112,6 +1112,7 @@ end)
 
 -- Leaves a recorded message for a number that did not answer.
 lib.callback.register('SY_SmartPhone:server:LeaveVoicemail', function(source, payload)
+    if not Config.Voicemail.Enabled then return false end
     local data = type(payload) == 'table' and payload or {}
     local caller = getPhoneBySource(source)
     local target = normalizeContactPhone(data.number)
@@ -1135,6 +1136,7 @@ lib.callback.register('SY_SmartPhone:server:LeaveVoicemail', function(source, pa
         { target, caller, data.anonymous == true and 1 or 0, audio, duration }
     )
 
+    SendPhoneNotification(target, 'Voicemail', data.anonymous == true and 'New voicemail' or caller, 'phone')
     local targetSource = getSourceByPhoneNumber(target)
     if targetSource then
         TriggerClientEvent('SY_SmartPhone:client:voicemailsUpdate', targetSource, getVoicemails(target))
@@ -1255,13 +1257,17 @@ local function videoPeer(src)
     end
 end
 
-lib.callback.register('SY_SmartPhone:server:video:config', function(source)
+function PhoneVideoConfig(source, authorized)
     local config = videoConfig()
-    if not config or not videoPeer(source) or TooSoon(source, 'videoIce', 2000) then return { enabled = config ~= nil } end
+    if not config or not authorized or TooSoon(source, 'videoIce', 2000) then return { enabled = config ~= nil } end
 
     local servers, relayOnly = iceServers(config)
     if not servers then return { enabled = false } end
     return { enabled = true, iceServers = servers, relayOnly = relayOnly }
+end
+
+lib.callback.register('SY_SmartPhone:server:video:config', function(source)
+    return PhoneVideoConfig(source, videoPeer(source))
 end)
 
 local VIDEO_SIGNALS = { offer = true, answer = true, ice = true, stop = true }

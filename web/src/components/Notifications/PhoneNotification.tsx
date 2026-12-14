@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { appDefaults, notificationVolume, resolveAppId } from '../../appConfig';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { usePhoneTime } from '../../hooks/usePhoneTime';
 import { useLocales } from '../../providers/LocaleProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
 import { upsertPhoneNotification } from '../../stores/notifications';
 import { getPhoneUiConfigSnapshot, getPhoneVolume } from '../../stores/phoneUiConfig';
-import { fetchNui } from '../../utils/fetchNui';
 import { playVibrate } from '../../utils/vibrate';
 import { NotificationCard } from './NotificationCard';
 import classes from './Notification.module.css';
@@ -19,10 +19,7 @@ type NotifPayload = {
   appId?: string;
   app?: string;
   openApp?: string;
-  /** A phone's own notice (No Signal): title and message are locale keys, and it is not saved. */
   notice?: boolean;
-  /** Feedback for the user's own action (notifyAction): shown, not kept in the Notification Center. */
-  transient?: boolean;
 };
 
 type NotifItem = {
@@ -58,16 +55,8 @@ function makeId(payload?: NotifPayload) {
   return String(seed);
 }
 
-function normalizeAppId(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const next = value.trim().toLowerCase();
-  return next.length > 0 ? next : null;
-}
-
 function resolvePayloadAppId(payload: NotifPayload): string | null {
-  return (
-    normalizeAppId(payload.appId) ?? normalizeAppId(payload.app) ?? normalizeAppId(payload.openApp)
-  );
+  return resolveAppId(payload.appId) ?? resolveAppId(payload.app) ?? resolveAppId(payload.openApp);
 }
 
 export default function PhoneNotification({ onNotificationOpen }: PhoneNotificationProps) {
@@ -83,7 +72,6 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const bufferRef = useRef<AudioBuffer | null>(null);
-  const gainRef = useRef<GainNode | null>(null);
   const lastSoundAtRef = useRef<number>(0);
   const [audioReady, setAudioReady] = useState(false);
 
@@ -92,10 +80,6 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
   useEffect(() => {
     const Ctx = window.AudioContext || (window as any).webkitAudioContext;
     audioCtxRef.current = new Ctx();
-
-    gainRef.current = audioCtxRef.current.createGain();
-    gainRef.current.gain.value = 0.6;
-    gainRef.current.connect(audioCtxRef.current.destination);
 
     let cancelled = false;
     (async () => {
@@ -111,13 +95,8 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
       timeoutsRef.current.forEach((t) => window.clearTimeout(t));
       timeoutsRef.current.clear();
 
-      try {
-        gainRef.current?.disconnect();
-      } catch {}
-
       audioCtxRef.current?.close?.();
       audioCtxRef.current = null;
-      gainRef.current = null;
       bufferRef.current = null;
     };
   }, [soundSrc]);
@@ -145,15 +124,15 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
     };
   }, [audioReady]);
 
-  const playSound = () => {
+  const playSound = (volume: number) => {
+    if (!volume) return;
     const now = Date.now();
     if (now - lastSoundAtRef.current < SOUND_COOLDOWN_MS) return;
     lastSoundAtRef.current = now;
 
     const ctx = audioCtxRef.current;
     const buf = bufferRef.current;
-    const gain = gainRef.current;
-    if (!ctx || !buf || !gain) return;
+    if (!ctx || !buf) return;
 
     if (ctx.state !== 'running') {
       ctx.resume().catch(() => {});
@@ -162,7 +141,10 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
     try {
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      gain.gain.value = 0.6 * getPhoneVolume();
+      const gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      src.onended = () => gain.disconnect();
+      gain.gain.value = volume * getPhoneVolume();
       src.connect(gain);
       src.start(0);
     } catch {}
@@ -187,21 +169,14 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
 
       // Settings > Notifications: an app turned off shows nothing; "Close All" keeps them
       // in the Notification Center only.
-      if (!payload.notice && appMode === 'off') return;
-      if (!payload.notice && config.notificationsOff) {
-        if (!payload.transient) saveNotification();
+      if (appDefaults(appId)?.notification === false || (!payload.notice && appMode === 'off'))
         return;
-      }
+      const entry = { id, title, message, iconUrl: payload.iconUrl, appId, time: timeLabel };
+      upsertPhoneNotification({ ...entry, createdAt });
+      if (!payload.notice && config.notificationsOff) return;
 
       // One banner at a time. A new one replaces the current one.
-      setBanner({
-        id,
-        title,
-        message,
-        iconUrl: payload.iconUrl,
-        appId,
-        time: timeLabel,
-      });
+      setBanner(entry);
       setBannerState('enter');
       later('enter', 30, () => setBannerState('shown'));
       later('leave', durationMs, () => {
@@ -209,36 +184,10 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
         later('remove', LEAVE_MS, () => setBanner(null));
       });
 
-      if (!payload.notice && !payload.transient) saveNotification();
-
       // Silent mode buzzes once instead of ringing, like a real phone.
       if (config.quickControls.silentMode) playVibrate(1);
-      else if (config.notificationSound && appMode !== 'silent') playSound();
-
-      function saveNotification() {
-        upsertPhoneNotification({
-          id,
-          title: payload.title ?? t('common.notification'),
-          message: payload.message ?? '',
-          iconUrl: payload.iconUrl,
-          appId,
-          createdAt,
-          time: timeLabel,
-        });
-
-        void fetchNui<{ ok: boolean }>(
-          'phoneNotification:save',
-          {
-            id,
-            title: payload.title ?? t('common.notification'),
-            message: payload.message ?? '',
-            iconUrl: payload.iconUrl,
-            appId,
-            createdAt,
-          },
-          { ok: true }
-        ).catch(() => {});
-      }
+      else if (config.notificationSound && appMode !== 'silent')
+        playSound(notificationVolume(appId));
     },
     [t, timeLabel]
   );
@@ -261,9 +210,8 @@ export default function PhoneNotification({ onNotificationOpen }: PhoneNotificat
       durationMs: data.durationMs,
       appId: data.appId,
       app: data.app,
-      openApp: data.openApp,
+      openApp: data.openApp ?? data.path,
       notice: data.notice === true,
-      transient: data.transient === true,
     });
   });
 

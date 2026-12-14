@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from 'react';
+import { settings as phoneSettings } from '../../publicConfig';
 import { getNotificationIcon } from '../Apps/registry';
 import classes from './Notification.module.css';
 
@@ -27,7 +28,7 @@ export function NotificationCard({
     <div className={`${classes.card} ${classes[variant]} ${className ?? ''}`} {...props}>
       <img
         className={classes.icon}
-        src={getNotificationIcon(appId, iconUrl) || './img/app_details/default.png'}
+        src={getNotificationIcon(appId, iconUrl) || phoneSettings.defaultProfilePhoto}
         alt=""
       />
       <div className={classes.body}>

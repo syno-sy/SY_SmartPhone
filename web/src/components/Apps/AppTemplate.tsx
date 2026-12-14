@@ -14,13 +14,15 @@ import classes from './AppTemplate.module.css';
 export type AppTabInput = {
   key?: string;
   label: string;
-  icon: string;
+  icon: GlassDockItem['icon'];
   /** @deprecated Dock icons have a fixed size. */
   iconSize?: number;
   /** Counter shown on the tab. */
   badge?: ReactNode;
   disabled?: boolean;
-  panel: ReactNode;
+  panel: ReactNode | ((selectTab: (value: string) => void) => ReactNode);
+  /** Run an action without leaving the current panel. */
+  onPress?: () => void;
   dockAction?: GlassDockAction;
   /**
    * The panel scrolls with a PhoneScrollArea that runs under the floating tab bar
@@ -58,8 +60,13 @@ export type AppTemplateProps = {
    */
   dockSearch?: GlassDockSearch & { tab?: string };
 
+  /** Status bar colour for an app that looks the same in light and dark mode. */
+  statusBar?: 'light' | 'dark';
+
   /** Hides the dock, e.g. while a full-screen detail page covers the tabs. */
   hideDock?: boolean;
+  subpage?: ReactNode;
+  onExitSubpage?: () => void;
 
   /** Extra props for the page (className, padding, Styles API). */
   pageProps?: Omit<PhoneAppPageProps, 'header' | 'footer' | 'scrollable' | 'children'>;
@@ -102,15 +109,21 @@ export default function AppTemplate({
   storagePrefix = 'app-template:last-tab:',
   dockAction,
   dockSearch,
+  statusBar,
   hideDock,
+  subpage,
+  onExitSubpage,
   pageProps,
   children,
 }: AppTemplateProps) {
   const { colorScheme } = useMantineColorScheme();
 
-  useAppStatusBar(colorScheme === 'dark' ? 'light' : 'dark');
+  useAppStatusBar(statusBar ?? (colorScheme === 'dark' ? 'light' : 'dark'));
 
-  const allowedValues = useMemo(() => new Set(tabs.map((t) => t.value)), [tabs]);
+  const allowedValues = useMemo(
+    () => new Set(tabs.filter((t) => !t.onPress).map((t) => t.value)),
+    [tabs]
+  );
 
   const initialValue = useMemo(() => {
     if (persistKey) {
@@ -137,12 +150,13 @@ export default function AppTemplate({
     if (!dockRef) return;
 
     const update = () => {
-      const page = dockRef.closest('.mantine-PhoneAppPage-root');
-      if (!page) return;
-      const gap = dockRef.offsetHeight / 4;
-      const next = Math.round(
-        page.getBoundingClientRect().bottom - dockRef.getBoundingClientRect().top + gap
-      );
+      const page = dockRef.closest<HTMLElement>('.mantine-PhoneAppPage-root');
+      if (!page || !dockRef.offsetHeight) return;
+      // Layout offsets, not screen rects: those are shrunk while the app zooms open.
+      let top = 0;
+      let el: HTMLElement | null = dockRef;
+      for (; el && el !== page; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+      const next = Math.round(page.offsetHeight - top + dockRef.offsetHeight / 4);
       setTabBarClearance((current) => (current === next ? current : next));
     };
     const resizeObserver = new ResizeObserver(update);
@@ -164,6 +178,9 @@ export default function AppTemplate({
   }, [value]);
 
   const handleChange = (next: string | null) => {
+    const action = tabs.find((tab) => tab.value === next)?.onPress;
+    if (action) return action();
+    if (subpage) onExitSubpage?.();
     setValue(next);
 
     if (persistKey && next) {
@@ -220,16 +237,17 @@ export default function AppTemplate({
         bottomInset={0}
         style={pageStyle}
       >
-        {tabs.map((t) => (
-          <Tabs.Panel
-            key={t.value}
-            value={t.value}
-            className={classes.panel}
-            style={t.fullHeight ? undefined : { paddingBottom: clearance }}
-          >
-            {t.panel}
-          </Tabs.Panel>
-        ))}
+        {subpage ??
+          tabs.map((t) => (
+            <Tabs.Panel
+              key={t.value}
+              value={t.value}
+              className={classes.panel}
+              style={t.fullHeight ? undefined : { paddingBottom: clearance }}
+            >
+              {typeof t.panel === 'function' ? t.panel(handleChange) : t.panel}
+            </Tabs.Panel>
+          ))}
         {children}
       </PhoneAppPage>
     </Tabs>

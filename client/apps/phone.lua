@@ -317,24 +317,6 @@ local function sendCallEndedNotification()
     phoneNotification(Locale.t('phone.title'), Locale.t('phone.callEnded'), 'phone')
 end
 
-local function hasPhoneItem()
-    if not (lib and lib.callback and lib.callback.await) then
-        return true
-    end
-
-    local ok, result = pcall(function()
-        return lib.callback.await('SY_SmartPhone:server:has_phone', false)
-    end)
-    if not ok then
-        return true
-    end
-
-    if type(result) == 'boolean' then
-        return result
-    end
-
-    return true
-end
 
 local refreshOwnPhoneNumber = SyncSelfPhoneData
 
@@ -977,6 +959,8 @@ RegisterNetEvent('SY_SmartPhone:client:AddRecentCall', function(data, time, call
 
     if callType == 'missed' then
         setMissedCalls(getMissedCalls() + 1)
+        local caller = payload.anonymous and Locale.t('phone.anonymous') or getContactName(payload.number)
+        phoneNotification(Locale.t('phone.missedCall'), caller or Locale.t('phone.unknownCaller'), 'phone')
     end
 
     pushRecentCallsToNui()
@@ -1027,7 +1011,7 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
             break
         end
 
-        if hasPhoneItem() then
+        if HasPhoneItem() then
             repeatCount = repeatCount + 1
             if repeatCount == 1 then
                 startCallSound(true)

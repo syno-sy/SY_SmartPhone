@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '@iconify/react';
+import { appDefaults, notificationVolume } from '../../../../../appConfig';
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import {
   updatePhoneUiConfig,
@@ -25,10 +26,14 @@ function Notifications({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const config = usePhoneUiConfigStore();
   const [page, setPage] = useState<'tone' | string | null>(null);
-  const modes = config.appNotifications;
+  const modes = { ...config.appNotifications };
+  for (const { id } of APPS) {
+    if (appDefaults(id)?.notification === false) modes[id] = 'off';
+    else if (notificationVolume(id) === 0 && !modes[id]) modes[id] = 'silent';
+  }
 
   const setMode = (id: string, mode: AppNotificationMode | null) => {
-    const next = { ...modes };
+    const next = { ...config.appNotifications };
     if (mode) next[id] = mode;
     else delete next[id];
     updatePhoneUiConfig({ appNotifications: next });
@@ -45,14 +50,18 @@ function Notifications({ onBack }: { onBack: () => void }) {
   const app = APPS.find((a) => a.id === page);
   if (app) {
     const mode = modes[app.id];
+    const blocked = appDefaults(app.id)?.notification === false;
+    const muted = mode === 'off' || notificationVolume(app.id) === 0;
     return (
       <SettingsPage title={t('apps.' + app.id)} onBack={() => setPage(null)}>
         <SettingsGroup>
           <SettingsItem
             label={t('settings.allowNotifications')}
+            disabled={blocked}
             right={
               <PillSwitch
                 aria-label={t('settings.allowNotifications')}
+                disabled={blocked}
                 checked={mode !== 'off'}
                 onChange={(e) => setMode(app.id, e.currentTarget.checked ? null : 'off')}
               />
@@ -60,11 +69,11 @@ function Notifications({ onBack }: { onBack: () => void }) {
           />
           <SettingsItem
             label={t('settings.sounds')}
-            disabled={mode === 'off'}
+            disabled={muted}
             right={
               <PillSwitch
                 aria-label={t('settings.sounds')}
-                disabled={mode === 'off'}
+                disabled={muted}
                 checked={mode !== 'off' && mode !== 'silent'}
                 onChange={(e) => setMode(app.id, e.currentTarget.checked ? null : 'silent')}
               />

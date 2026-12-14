@@ -10,6 +10,7 @@ import {
 } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { Button, Paper, Slider, Transition } from '@mantine/core';
+import { resolveAppId } from '../../appConfig';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { useLocales } from '../../providers/LocaleProvider';
 import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
@@ -32,11 +33,13 @@ import { PHONE_LAYOUT_HEIGHT, PHONE_REFERENCE_HEIGHT } from '../../theme/theme';
 import { fetchNui } from '../../utils/fetchNui';
 import { isEnvBrowser } from '../../utils/misc';
 import { measureWallpaper } from '../../utils/wallpaperTone';
+import { CalendarRunner } from '../Apps/Calendar/events';
 import { ClockRunner } from '../Apps/Clock/ClockRunner';
 import { RingScreen } from '../Apps/Clock/RingScreen';
 import CallScreen from '../Apps/Phone/Call/CallScreen';
 import type { LiveCallState, VoicemailOffer } from '../Apps/Phone/phone.types';
 import PhoneNotification from '../Notifications/PhoneNotification';
+import BatteryScreen from './BatteryScreen';
 import HomeLayout from './Home/HomeLayout';
 import Island from './Island/Island';
 import LockScreen from './LockScreen/LockScreen';
@@ -246,7 +249,7 @@ function DraggablePhone({
   // Laid out at its real on-screen size (no scale transform). Every length inside
   // the phone is derived from these unit variables, so text is rasterized sharp at any size.
   // Sideways (camera): turned about its centre, then moved so its right and bottom edges stay put.
-  const shift = rotation ? (height - width) / 2 : 0;
+  const shift = rotation && !isEnvBrowser() ? (height - width) / 2 : 0;
   const style: React.CSSProperties = {
     ...phoneUnitVars(height),
     width,
@@ -323,6 +326,7 @@ function DraggablePhone({
             <PhoneModalProvider>
               <PhoneDrawerProvider className={classes.appLayer}>
                 {!needsSetup && <ActionButtonRunner onOpenCamera={onOpenCameraFromLockScreen} />}
+                {!needsSetup && <CalendarRunner />}
                 {!needsSetup && <ClockRunner />}
                 {/* On unlock, the lock screen slides up over the home screen. */}
                 <Transition
@@ -396,6 +400,7 @@ function DraggablePhone({
             ) : null}
             {/* A peeking phone shows the ring in the island instead. */}
             {!needsSetup && !isPeekMode && <RingScreen />}
+            <BatteryScreen />
           </div>
         </div>
       </div>
@@ -637,14 +642,8 @@ export default function PhoneLayout() {
     return ok;
   };
 
-  const normalizeAppId = (appId: string | null): string | null => {
-    if (typeof appId !== 'string') return null;
-    const normalized = appId.trim().toLowerCase();
-    return normalized.length > 0 ? normalized : null;
-  };
-
   const queueNotificationOpen = useCallback((notificationId: string, appId: string | null) => {
-    const normalizedAppId = normalizeAppId(appId);
+    const normalizedAppId = resolveAppId(appId);
     if (!normalizedAppId) return;
 
     setPendingNotificationOpen({

@@ -4,7 +4,11 @@ import { fetchNui } from '../../../utils/fetchNui';
 export const MESSAGE_TEXT_LIMIT = 3000;
 
 /** Sends a message straight to a number, without opening Messages; false when it failed. */
-export async function sendMessageTo(targetPhone: string, content: string, type: 'text' | 'media') {
+export async function sendMessageTo(
+  targetPhone: string,
+  content: string,
+  type: 'text' | 'media' | 'location' | 'audio'
+) {
   const result = await fetchNui<{ ok?: boolean }>(
     'message:send',
     { targetPhone: targetPhone.trim(), content: content.trim(), type },

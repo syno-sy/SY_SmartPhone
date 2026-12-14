@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton, useMantineColorScheme } from '@mantine/core';
 import { useLocales } from '../../providers/LocaleProvider';
+import { settings as phoneSettings } from '../../publicConfig';
 import {
   applyPhoneUiConfigFromLua,
   getPhoneUiConfigSnapshot,
@@ -25,7 +26,6 @@ type SetupFlowProps = {
   onCompleted: () => void;
 };
 
-const DEFAULT_AVATAR = './img/app_details/default.png';
 const DEFAULT_EMAIL_SUFFIX = '@sy.in';
 const MAX_EMAIL_LOCAL_LENGTH = 44;
 const PIN_LENGTH = 4;
@@ -133,7 +133,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordAgain, setShowPasswordAgain] = useState(false);
 
-  const effectiveAvatar = phoneAccount.avatar?.trim() || DEFAULT_AVATAR;
+  const effectiveAvatar = phoneAccount.avatar?.trim() || phoneSettings.defaultProfilePhoto;
 
   useEffect(() => () => setPreviewLanguage(null), [setPreviewLanguage]);
 

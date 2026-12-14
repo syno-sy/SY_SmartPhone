@@ -1,0 +1,63 @@
+/*
+ * Only what Mantine props can't say: the shared glass, dock, drawer and picker have light
+ * mode styles, and this app has one dark theme.
+ */
+.app,
+.sheet {
+  --mantine-color-text: #fff;
+  --mantine-color-dimmed: #ffffff80;
+  --mantine-color-disabled: #ffffff14;
+  --mantine-color-disabled-color: #ffffff59;
+
+  color: #fff;
+}
+
+.app {
+  --app-accent: #ff453a;
+  --pill-accent: #ff453a;
+}
+
+.app.app :global(.mantine-Glass-root),
+.app.app :global(.mantine-GlassDock-root),
+.app.app .filter {
+  --glass-bg: linear-gradient(180deg, #0e0e1659, #0e0e1682);
+  --glass-shadow:
+    0 calc(24 * var(--u)) calc(60 * var(--u)) #00000073, inset 0 1px 1px #ffffff80,
+    inset 0 0 0 1px #ffffff21;
+  --glass-color: #fffffff5;
+  --dock-accent: #ff453a;
+  --dock-dim: #ffffff94;
+  --dock-pill-bg: #ffffff24;
+  --sc-thumb: #ff453a;
+  --sc-text: #ffffff8c;
+  --sc-text-on: #fff;
+}
+
+.app input {
+  color: #fff;
+}
+
+.sheet.sheet {
+  --pd-line: #ffffff14;
+  --pd-soft: #ffffff14;
+  --pd-soft-hover: #ffffff26;
+  --pd-muted: #ffffff80;
+  --pd-indicator: #ffffffd9;
+  --pd-bg: #151713;
+}
+
+.picker.picker {
+  --cp-group: #ffffff0f;
+  --cp-line: #ffffff14;
+  --cp-muted: #ffffff8c;
+  --cp-soft: #ffffff1a;
+  --cp-blue: #ff453a;
+  --cp-blue-soft: #ff453a29;
+
+  color: #fff;
+
+  & input,
+  & button {
+    color: #fff;
+  }
+}

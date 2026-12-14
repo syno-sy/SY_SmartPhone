@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Loader, Portal, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PHONE_DRAWER_LAYER } from '../../PhoneDrawer/PhoneDrawer';
 import type { PhoneContact } from '../Phone/phone.types';
@@ -9,7 +10,6 @@ import { AttachmentMenu, type AttachmentKind } from './AttachmentPanels';
 import {
   EmojiPanel,
   MAX_PENDING_MEDIA,
-  MediaPicker,
   PendingMediaRail,
   type PendingMedia,
 } from './ComposerExtras';
@@ -435,7 +435,7 @@ function SheetBody({
       )}
 
       {pickerOpen && (
-        <MediaPicker
+        <GalleryPicker
           max={MAX_PENDING_MEDIA - pending.length}
           onClose={() => setPickerOpen(false)}
           onAdd={(items) =>

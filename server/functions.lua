@@ -63,12 +63,18 @@ local BASE_DEFAULT_CONFIG = {
         hideNumber = false,
     },
     phoneAccount = {
-        avatar = './img/app_details/default.png',
+        avatar = Config.DefaultProfilePhoto,
         name = 'SY User',
         number = '',
         mail = ''
     }
 }
+
+for key, value in pairs(Config.DefaultPhoneData) do
+    if BASE_DEFAULT_CONFIG[key] ~= nil and type(BASE_DEFAULT_CONFIG[key]) == type(value) then
+        BASE_DEFAULT_CONFIG[key] = value
+    end
+end
 
 local function clamp(v, min, max)
     if v < min then return min end
@@ -173,7 +179,7 @@ end
 local function normalizePhoneAccount(value, fallback)
     local base = type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG.phoneAccount
     local account = {
-        avatar = toRequiredString(base.avatar, './img/app_details/default.png', 500),
+        avatar = toRequiredString(base.avatar, Config.DefaultProfilePhoto, 500),
         name = toRequiredString(base.name, 'SY User', 60),
         number = toRequiredString(base.number, '', 20),
         mail = toRequiredString(base.mail, '', 50)
@@ -217,7 +223,7 @@ local function normalizeChoiceMap(value, fallback, allowed)
     return out
 end
 
-local MAX_ALARMS = 20
+local MAX_ALARMS = Config.Clock.MaxAlarms
 
 local function toIntIn(value, min, max)
     local number = math.tointeger(tonumber(value))
@@ -319,6 +325,14 @@ local function normalizeConfig(value, fallback)
     base.islandZoo = toBoolean(value.islandZoo, base.islandZoo)
     base.islandZooAnimal = toRequiredString(value.islandZooAnimal, base.islandZooAnimal, 32)
     base.homePassword = normalizeHomePassword(value.homePassword, base.homePassword)
+    base.storeApps = {}
+    if type(value.storeApps) == 'table' then
+        for _, id in ipairs(value.storeApps) do
+            if type(id) == 'string' and #id <= 64 then
+                base.storeApps[#base.storeApps + 1] = id
+            end
+        end
+    end
     base.homeLayout = type(value.homeLayout) == 'table' and value.homeLayout or nil
     base.phoneAccount = normalizePhoneAccount(value.phoneAccount, base.phoneAccount)
     base.setupFinished = toBoolean(value.setupFinished, base.setupFinished)
@@ -358,9 +372,9 @@ local function normalizeNotificationPayload(payload)
         or toOptionalString(payload.notificationId, 80)
         or ('notif_%d_%d'):format(os.time(), math.random(100000, 999999))
 
-    local appId = toOptionalString(payload.appId, 64)
-        or toOptionalString(payload.app, 64)
-        or toOptionalString(payload.openApp, 64)
+    local appId = ResolvePhoneApp(payload.appId) or ResolvePhoneApp(payload.app)
+        or ResolvePhoneApp(payload.openApp) or ResolvePhoneApp(payload.path)
+    if not PhoneNotificationsAllowed(appId) then return nil end
 
     local title = toRequiredString(payload.title, 'Notification', 120)
     local message = toRequiredString(payload.message, '', 3000)
@@ -862,9 +876,9 @@ local function saveConfigForSource(source, row, owner, nextConfig, options)
     return true, responseConfig
 end
 
-local function saveNotificationByIdentifier(identifier, payload)
+local function saveNotificationByIdentifier(identifier, payload, modes)
     local normalized = normalizeNotificationPayload(payload)
-    if not normalized then
+    if not normalized or (type(modes) == 'table' and modes[normalized.appId] == 'off') then
         return false
     end
 
@@ -899,8 +913,37 @@ local function saveNotificationByIdentifier(identifier, payload)
         }
     )
 
+    return normalized.notificationId
+end
+
+-- A player may be disconnected when the event arrives. Resolve the registered phone owner.
+function QueuePhoneNotification(number, payload)
+    local key = ToPhoneKey(number)
+    if not key or type(payload) ~= 'table' then return end
+    local row = selectRowByPhoneNumber(number)
+    if not row and key:match('^%d+$') then
+        row = MySQL.single.await(([=[
+            SELECT owner, settings FROM `%s`
+            WHERE REGEXP_REPLACE(phone_number, '[^0-9]', '') = ? LIMIT 1
+        ]=]):format(TABLE_NAME), { key })
+    end
+    if not row or not row.owner then return end
+    local config = decodeJsonTable(row.settings)
+    local modes = config and config.appNotifications
+    return saveNotificationByIdentifier(row.owner, payload, modes)
+end
+
+function SendPhoneNotification(number, title, message, appId)
+    local payload = { title = title, message = message, appId = appId }
+    local id = QueuePhoneNotification(number, payload)
+    if not id then return false end
+    payload.id = id
+    local target = GetSourceByPhoneNumber(number)
+    if target then TriggerClientEvent('SY_SmartPhone:client:notification', target, payload) end
     return true
 end
+
+exports('SendNotification', SendPhoneNotification)
 
 local function parseLoginPayload(payload)
     if type(payload) ~= 'table' then
@@ -941,7 +984,7 @@ local function parseCreateAccountPayload(payload)
 
     return {
         name = name,
-        avatar = toOptionalString(payload.avatar, 500) or './img/app_details/default.png',
+        avatar = toOptionalString(payload.avatar, 500) or Config.DefaultProfilePhoto,
         email = login.email,
         password = login.password,
         securityAnswer = toOptionalString(name:upper(), 50)
@@ -951,6 +994,23 @@ CreateThread(function()
     NOTIFICATION_TABLE_NAME = sanitizeTableName(Config.NotificationTableName, DEFAULT_NOTIFICATION_TABLE_NAME)
     ensureTable()
     ensureNotificationTable()
+    local cleanup = Config.Cleanup
+    if cleanup.Enabled then
+        CreateThread(function()
+            local tables = { notifications = NOTIFICATION_TABLE_NAME, voicemails = 'sy_smartphone_voicemails' }
+            while true do
+                Wait(math.max(1, cleanup.IntervalHours) * 3600000)
+                for rule, name in pairs(tables) do
+                    local days = math.floor(cleanup.Rules[rule] or 0)
+                    if days > 0 then
+                        local sql = ('DELETE FROM `%s` WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY) ORDER BY created_at LIMIT %d')
+                            :format(name, clamp(math.floor(cleanup.BatchSize), 1, 1000))
+                        MySQL.update.await(sql, { days })
+                    end
+                end
+            end
+        end)
+    end
 end)
 
 -- Quick Controls live in the phone settings; a state bag lets the other server files check them cheaply.
@@ -1117,14 +1177,39 @@ lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
     }
 end)
 
+lib.callback.register('sy_smartphone:notifications:list', function(source)
+    local identifier = getPlayerIdentifier(source)
+    if not identifier then return { ok = false } end
+    local items = MySQL.query.await(([=[
+        SELECT notification_id AS id, app_id AS appId, title, message, icon_url AS iconUrl,
+               UNIX_TIMESTAMP(updated_at) * 1000 AS createdAt
+        FROM `%s` n WHERE identifier = ? ORDER BY updated_at DESC, n.id DESC LIMIT 30
+    ]=]):format(NOTIFICATION_TABLE_NAME), { identifier })
+    return { ok = true, items = items }
+end)
+
+lib.callback.register('sy_smartphone:notifications:dismiss', function(source, data)
+    local identifier = getPlayerIdentifier(source)
+    if not identifier or type(data) ~= 'table' then return { ok = false } end
+    local query = ('DELETE FROM `%s` WHERE identifier = ?'):format(NOTIFICATION_TABLE_NAME)
+    local params = { identifier }
+    if data.all ~= true then
+        local id = ToStrictString(data.id, 80)
+        if not id then return { ok = false } end
+        query = query .. ' AND notification_id = ?'
+        params[2] = id
+    end
+    MySQL.update.await(query, params)
+    return { ok = true }
+end)
+
 lib.callback.register('sy_smartphone:saveNotification', function(source, payload)
     local identifier = getPlayerIdentifier(source)
     if not identifier then
         return false
     end
 
-    local ok = saveNotificationByIdentifier(identifier, payload)
-    return ok == true
+    return saveNotificationByIdentifier(identifier, payload) ~= false
 end)
 
 if not _G.SYSmartPhoneSelfDataCallbackRegistered then
@@ -1243,4 +1328,18 @@ function EnsureColumns(tableName, columns)
             MySQL.query.await(('ALTER TABLE `%s` ADD COLUMN `%s` %s'):format(tableName, name, definition))
         end
     end
+end
+
+--- The digits of the player's own phone number, or nil when they have none. Use it to key saved
+--- data: the frameworks answer with the server id otherwise, and ids are reused.
+function GetOwnPhoneKey(source)
+    local phone = getPhoneBySource(source)
+    if not phone or tostring(phone) == tostring(source) then return nil end
+    return ToPhoneKey(phone)
+end
+
+--- True for a photo or video the phone camera uploaded, the only hosted URLs safe to show others.
+function IsCaptureUrl(url)
+    return type(url) == 'string' and #url <= 2048
+        and url:match('^https://r2%.fivemanage%.com/[^%s"<>]+$') ~= nil
 end

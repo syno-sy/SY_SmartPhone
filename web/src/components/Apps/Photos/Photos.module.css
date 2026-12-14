@@ -88,8 +88,7 @@
   color: var(--mantine-color-dimmed);
 }
 
-.viewer > img,
-.viewer > video {
+.viewer > img {
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -152,4 +151,181 @@
 /* The selected filter and grouping use the blue accent. */
 .menuItem[data-active] {
   color: var(--mantine-color-blue-4);
+}
+
+.viewerActions {
+  position: absolute;
+  right: calc(12 * var(--u));
+}
+
+.previewCard.previewCard {
+  --lpx: 0.0625rem;
+  --u: var(--lpx);
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  border-radius: 0;
+  pointer-events: none;
+}
+.previewCard.previewCard::before,
+.previewCard.previewCard::after {
+  display: none;
+}
+.previewBody.previewBody {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: white;
+}
+.previewBody > * {
+  pointer-events: auto;
+}
+.previewBody > img {
+  max-width: 92vw;
+  max-height: calc(100dvh - 168px);
+  border-radius: 18px;
+}
+.previewClose.previewClose {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+.previewBody > [role='alert'] {
+  position: absolute;
+  bottom: 80px;
+}
+.previewActions.previewActions {
+  position: absolute;
+  bottom: clamp(12px, 4vh, 40px);
+  display: flex;
+  align-items: center;
+  width: min(400px, 94vw);
+  padding: 6px;
+  gap: 4px;
+  background: #1c1d24f2;
+  border: 1px solid #ffffff24;
+  border-radius: 30px;
+}
+.previewAction.previewAction {
+  color: white;
+  background: transparent;
+  height: 40px;
+  padding: 0 5px;
+  font-size: 14px;
+}
+.previewAction.previewAction:disabled {
+  color: #68e0a4;
+  opacity: 1;
+}
+.previewAction.previewAction[data-variant='primary'] {
+  background: #424553;
+}
+.viewer {
+  position: relative;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.player video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+.player[data-expanded] {
+  width: min(92vw, 1100px);
+  height: calc(100dvh - 172px);
+}
+.player[data-expanded] video {
+  max-height: calc(100% - 120px);
+}
+.transport {
+  position: absolute;
+  bottom: calc(16 * var(--u));
+  width: 92%;
+  max-width: 800px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(12 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u));
+  background: #22242be8;
+  color: white;
+  border: 1px solid #ffffff29;
+  border-radius: 40px;
+  font-size: calc(13 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+.editor.editor {
+  --page-bg: #08090c;
+  color-scheme: dark;
+}
+.editorHeader.editorHeader {
+  padding-block: calc(12 * var(--u)) 0;
+}
+.editorFooter.editorFooter {
+  position: static;
+  flex: none;
+}
+.editorTools {
+  margin: 0 calc(20 * var(--u)) calc(42 * var(--u));
+  min-height: calc(116 * var(--u));
+  justify-content: center;
+  padding: calc(16 * var(--u));
+  background: #191b22;
+  border-radius: calc(26 * var(--u));
+}
+.editorStage {
+  margin-block: calc(22 * var(--u));
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.editorImage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+.editorImage > img {
+  display: block;
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+.editorInk,
+.cropBox {
+  position: absolute;
+  pointer-events: none;
+}
+.editorInk {
+  inset: 0;
+}
+.cropBox {
+  border: 2px solid white;
+  box-shadow: 0 0 0 100vmax #0008;
+}
+
+.cropBox[data-resize] {
+  background:
+    linear-gradient(90deg, white 16px, transparent 16px calc(100% - 16px), white 0) top / 100% 3px,
+    linear-gradient(90deg, white 16px, transparent 16px calc(100% - 16px), white 0) bottom / 100%
+      3px,
+    linear-gradient(white 16px, transparent 16px calc(100% - 16px), white 0) left / 3px 100%,
+    linear-gradient(white 16px, transparent 16px calc(100% - 16px), white 0) right / 3px 100%;
+  background-repeat: no-repeat;
 }

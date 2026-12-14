@@ -25,14 +25,14 @@ import { snapCenterToCursor } from '@dnd-kit/modifiers';
 import { createPortal } from 'react-dom';
 import { Box, useComputedColorScheme } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
+import { resolveAppId } from '../../../appConfig';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { useVisibility } from '../../../providers/VisibilityProvider';
 import { usePhoneUiConfigStore, type PhoneUiConfig } from '../../../stores/phoneUiConfig';
 import { setStatusBarApp, useHomeBarStyle } from '../../../stores/statusBar';
 import { PHONE_LAYOUT_HEIGHT } from '../../../theme/theme';
 import { AppActiveContext } from '../../Apps/appActive';
-import { APP_LIST, appIcon } from '../../Apps/registry';
+import { appIcon, DEFAULT_DOCK_APP_IDS, installedApps } from '../../Apps/registry';
 import { HomeWidget } from '../../Widgets/HomeWidget';
 import { WIDGETS } from '../../Widgets/widgetCatalog';
 import { WidgetDataProvider } from '../../Widgets/WidgetData';
@@ -43,12 +43,9 @@ import { PageGrid } from './components/PageGrid';
 import { TilePreview } from './components/TilePreview';
 import {
   defaultState,
-  findPlacement,
   moveToSlotSwapToward,
   normalizeWithRegistry,
-  removePlacement,
   repackAll,
-  repackContainer,
 } from './engine/homeEngine';
 import { loadLayoutFromDB, saveLayoutDebounced } from './engine/homePersistence';
 import type { HomeLayoutState, RegistryItem } from './engine/homeTypes';
@@ -64,6 +61,7 @@ const HOLD_TO_EDIT_TOLERANCE = 36;
 const EDIT_TOUCH_DELAY_MS = 220;
 const APP_WINDOW_BLEED = 1;
 type OpenAppIntentDetail = {
+  path?: string;
   appId?: string | null;
 };
 
@@ -80,8 +78,6 @@ type AppScreen = {
   origin: string;
 };
 
-const DEFAULT_DOCK_APP_IDS = APP_LIST.slice(0, 4).map((app) => app.id);
-
 function buildRegistry(t: (key: string) => string, config: PhoneUiConfig): RegistryItem[] {
   return [
     ...WIDGETS.filter(({ id }) => config.widgets[id]).map(({ id, label, size }) => ({
@@ -91,8 +87,8 @@ function buildRegistry(t: (key: string) => string, config: PhoneUiConfig): Regis
       icon: <HomeWidget id={id} />,
       defaultSize: size,
     })),
-    ...APP_LIST.map((app) => {
-      const name = t('apps.' + app.id);
+    ...installedApps(config.storeApps).map((app) => {
+      const name = t(app.label);
       return {
         id: app.id,
         title: name,
@@ -151,7 +147,6 @@ export default function HomeLayout({
   onForcedOpenHandled?: (opened: boolean) => void;
 }) {
   const { t } = useLocales();
-  const { openConfirmModal } = usePhoneModal();
   const { visible } = useVisibility();
   // The phone is laid out in real pixels now (no scale transform), so the bleed is used as-is.
   const appInset = APP_WINDOW_BLEED;
@@ -161,14 +156,14 @@ export default function HomeLayout({
     [layoutScale]
   );
   const phoneUiConfig = usePhoneUiConfigStore();
-  const { iconSet, customIcons } = phoneUiConfig;
+  const { iconSet, customIcons, storeApps } = phoneUiConfig;
   const enabledWidgets = WIDGETS.filter(({ id }) => phoneUiConfig.widgets[id])
     .map(({ id }) => id)
     .join(',');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- these choices are the registry's only config inputs
   const REGISTRY = useMemo(
     () => buildRegistry(t, phoneUiConfig),
-    [t, iconSet, customIcons, enabledWidgets]
+    [t, iconSet, customIcons, enabledWidgets, storeApps]
   );
   const registryMap = useMemo(() => new Map(REGISTRY.map((r) => [r.id, r])), [REGISTRY]);
 
@@ -185,7 +180,10 @@ export default function HomeLayout({
     })
   );
 
-  const appMap = useMemo(() => new Map(APP_LIST.map((app) => [app.id, app])), []);
+  const appMap = useMemo(
+    () => new Map(installedApps(storeApps).map((app) => [app.id, app])),
+    [storeApps]
+  );
 
   const [state, setState] = useState(defaultState);
   const [layoutReady, setLayoutReady] = useState(false);
@@ -225,7 +223,7 @@ export default function HomeLayout({
   useEffect(() => {
     if (layoutReady) setState((current) => normalizeWithRegistry(current, REGISTRY));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- icons and locale do not change placements
-  }, [enabledWidgets, layoutReady]);
+  }, [enabledWidgets, layoutReady, storeApps]);
 
   useEffect(() => {
     if (layoutReady) saveLayoutDebounced(state);
@@ -312,8 +310,9 @@ export default function HomeLayout({
   }
 
   const startOpenApp = useCallback(
-    (id: string, icon?: DOMRect) => {
-      if (!appMap.has(id)) return false;
+    (target: string, icon?: DOMRect) => {
+      const id = resolveAppId(target);
+      if (!id || !appMap.has(id)) return false;
       if (!NOT_KEPT.has(id)) {
         setKeptApps((list) =>
           list[0] === id ? list : [id, ...list.filter((k) => k !== id)].slice(0, KEEP_APPS)
@@ -386,34 +385,6 @@ export default function HomeLayout({
     const id = window.setTimeout(closingDone, reduceMotion ? 0 : APP_WINDOW_MS + 500);
     return () => window.clearTimeout(id);
   }, [appScreen?.phase, closingDone, reduceMotion]);
-
-  async function deleteApp(id: string) {
-    if (!isEditMode) return;
-    const name = registryMap.get(id)?.title ?? '';
-    const confirmed = await openConfirmModal({
-      title: t('home.removeAppTitle', { name }),
-      description: t('home.removeAppConfirm'),
-      confirmLabel: t('common.delete'),
-      danger: true,
-    });
-    if (!confirmed) return;
-
-    setState((prev) => {
-      const placement = findPlacement(prev, id);
-      if (!placement || placement.kind !== 'app') return prev;
-
-      const next = removePlacement(prev, id);
-      const hidden = new Set(next.hiddenAppIds ?? []);
-      hidden.add(id);
-      next.hiddenAppIds = Array.from(hidden);
-
-      if (placement.container === 'dock') {
-        return repackContainer(next, { type: 'dock' });
-      }
-
-      return repackContainer(next, { type: 'page', pageIndex: placement.pageIndex ?? 0 });
-    });
-  }
 
   function onPointerDown(ev: React.PointerEvent) {
     if (dragging || hasAppOverlay) return;
@@ -502,11 +473,7 @@ export default function HomeLayout({
       const detail = (event as CustomEvent<OpenAppIntentDetail>).detail;
       if (!detail || typeof detail !== 'object') return;
 
-      const rawAppId = typeof detail.appId === 'string' ? detail.appId : '';
-      const appId = rawAppId.trim().toLowerCase();
-      if (!appId) return;
-
-      startOpenApp(appId);
+      startOpenApp(detail.path ?? detail.appId ?? '');
     };
 
     window.addEventListener('syphone:open-app', onOpenAppIntent as EventListener);
@@ -545,7 +512,6 @@ export default function HomeLayout({
                     showSlots={dragging && page === i}
                     onOpen={handleOpen}
                     editMode={isEditMode}
-                    onDeleteApp={deleteApp}
                     onHoldToEdit={handleHoldToEdit}
                   />
                 </div>
@@ -561,7 +527,6 @@ export default function HomeLayout({
             showSlots={dragging}
             onOpen={handleOpen}
             editMode={isEditMode}
-            onDeleteApp={deleteApp}
             onHoldToEdit={handleHoldToEdit}
           />
 

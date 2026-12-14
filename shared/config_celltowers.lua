@@ -23,6 +23,7 @@ Config.CellTower = {
         message = 2,
         banking = 1, -- money sent and requested in Messages
         valet = 1,
+        framez = 2,
     },
 
     -- Map overlays shown from the start. The command below shows or hides them all.

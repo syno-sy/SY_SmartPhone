@@ -25,6 +25,7 @@ end
 
 local function closeCamera()
     if not camera then return end
+    if camera.filter then ClearExtraTimecycleModifier() end
     local cam = camera.cam
     camera = nil
     PhoneData.isCameraOpen = false
@@ -78,6 +79,11 @@ local function openCamera(front)
             -- W/S walk where the camera looks.
             SetGameplayCamRelativeHeading(0.0)
 
+            if current.frozen and (GetGameTimer() >= current.freezeUntil
+                or #(GetEntityCoords(ped) - GetCamCoord(current.cam)) > Config.CameraFreeze.MaxDistance) then
+                current.frozen = false
+                SendNUIMessage({ action = 'camera:unfreeze' })
+            end
             if not current.frozen then placeCamera(ped) end
             Wait(0)
         end
@@ -98,8 +104,20 @@ RegisterNUICallback('camera:control', function(data, cb)
     cb({})
     if not camera or type(data) ~= 'table' then return end
 
+    if type(data.filter) == 'number' then
+        local filter = Config.CameraFilters[data.filter]
+        if camera.filter then ClearExtraTimecycleModifier() end
+        camera.filter = filter and filter.modifier
+        if camera.filter then
+            SetExtraTimecycleModifier(camera.filter)
+            SetExtraTimecycleModifierStrength(filter.strength or 1.0)
+        end
+    end
     if data.front ~= nil then camera.front = data.front == true end
-    if data.frozen ~= nil then camera.frozen = data.frozen == true end
+    if data.frozen ~= nil then
+        camera.frozen = Config.CameraFreeze.Enabled and data.frozen == true
+        camera.freezeUntil = GetGameTimer() + Config.CameraFreeze.MaxTime * 1000
+    end
     if data.zoom ~= nil then SetCamFov(camera.cam, fovFor(data.zoom)) end
     if not camera.frozen then placeCamera(PlayerPedId()) end
 end)
@@ -127,6 +145,11 @@ end)
 RegisterNUICallback('camera:save', function(data, cb)
     local url = type(data) == 'table' and type(data.url) == 'string' and data.url or nil
     cb({ ok = url ~= nil and saveCapture(url, captureKind(data)) })
+end)
+
+-- Voice Memos recordings: uploaded the same way, as audio.
+RegisterNUICallback('voicememo:uploadTarget', function(data, cb)
+    cb(uploadTarget('audio', type(data) == 'table' and data.size or nil))
 end)
 
 -- Screenshots (Action Button): the web UI draws the phone, uploads it like a photo, then saves it here.

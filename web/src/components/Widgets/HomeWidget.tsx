@@ -14,46 +14,107 @@ import { usePhoneTime } from '../../hooks/usePhoneTime';
 import { useLocales } from '../../providers/LocaleProvider';
 import { useBattery } from '../../stores/battery';
 import { openClockTab } from '../../stores/clock';
+import { night, useForecast, weatherCondition } from './weather';
 import type { WidgetId } from './widgetCatalog';
 import { useWidgetData, type RadioAction } from './WidgetData';
 import classes from './HomeWidget.module.css';
-
-const WEATHER = {
-  clear: { icon: 'solar:sun-bold', label: 'widgets.weatherClear' },
-  clouds: { icon: 'solar:cloud-sun-bold', label: 'widgets.weatherClouds' },
-  rain: { icon: 'solar:cloud-rain-bold', label: 'widgets.weatherRain' },
-  storm: { icon: 'solar:cloud-bolt-bold', label: 'widgets.weatherStorm' },
-  snow: { icon: 'solar:snowflake-bold', label: 'widgets.weatherSnow' },
-  haze: { icon: 'solar:cloud-bold', label: 'widgets.weatherHaze' },
-  unknown: { icon: 'solar:cloud-bold', label: 'widgets.unavailable' },
-};
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
 
+function skyIcon(condition: string | undefined, hour: number) {
+  switch (condition) {
+    case 'clear':
+      return night(hour) ? 'fluent-emoji:crescent-moon' : 'fluent-emoji:sun';
+    case 'clouds':
+      return night(hour) ? 'fluent-emoji:cloud' : 'fluent-emoji:sun-behind-cloud';
+    case 'rain':
+      return 'fluent-emoji:cloud-with-rain';
+    case 'storm':
+      return 'fluent-emoji:cloud-with-lightning-and-rain';
+    case 'snow':
+      return 'fluent-emoji:cloud-with-snow';
+    default:
+      return 'fluent-emoji:cloud';
+  }
+}
 function WeatherWidget() {
   const { t } = useLocales();
   const { weather } = useWidgetData();
-  const condition =
-    Object.entries(WEATHER).find(([key]) => key === weather?.condition)?.[1] ?? WEATHER.unknown;
+  const forecast = useForecast(weather);
+  const condition = weatherCondition(weather?.condition);
 
   return (
-    <>
-      <Stack gap={4} className={classes.weatherCopy} justify="space-between">
-        <Group gap={5} wrap="nowrap" className={classes.heading}>
+    <UnstyledButton
+      w="100%"
+      h="100%"
+      aria-label={t('apps.weather')}
+      onClick={() =>
+        window.dispatchEvent(new CustomEvent('syphone:open-app', { detail: { appId: 'weather' } }))
+      }
+    >
+      <Stack
+        className={classes.weatherCopy}
+        gap={0}
+        justify="space-between"
+        data-night={(forecast && night(forecast.hour)) || undefined}
+      >
+        <Group gap="0.45em" wrap="nowrap">
           <Icon icon="solar:map-point-bold" aria-hidden />
-          <Text size="xs" truncate>
+          <Text inherit truncate>
             {weather?.zone || t('settings.weather')}
           </Text>
         </Group>
-        <Stack gap={2}>
-          <Text className={classes.metric}>{t(condition.label)}</Text>
-          <Text className={classes.secondary}>{t('widgets.currentWeather')}</Text>
-        </Stack>
+        {forecast && (
+          <Group gap={0} align="flex-start" className={classes.temperature}>
+            {forecast.temp(forecast.degrees(forecast.hour))}
+            <Text span fz="0.55em" lh={1.25}>
+              {forecast.unit}
+            </Text>
+          </Group>
+        )}
+        <Text inherit truncate maw="68%">
+          {t(condition.label)}
+        </Text>
+        <Icon
+          icon={skyIcon(weather?.condition, forecast?.hour ?? 12)}
+          className={classes.weatherIcon}
+          aria-hidden
+        />
+        {forecast && (
+          <>
+            <Text fz=".89em" lh={1.15}>
+              {t('weather.range', {
+                high: forecast.temp(forecast.profile.high),
+                low: forecast.temp(forecast.profile.low),
+              })}
+            </Text>
+            <SimpleGrid
+              cols={4}
+              spacing={0}
+              className={classes.forecast}
+              title={t('weather.estimate')}
+            >
+              {[0, 1, 2, 3].map((i) => {
+                const h = (i ? Math.floor(forecast.hour / 3) * 3 + i * 3 : forecast.hour) % 24;
+                return (
+                  <Stack align="center" gap={0} key={h}>
+                    <Text fz=".8em" lh={1.1}>
+                      {i ? forecast.clock(h) : t('weather.now')}
+                    </Text>
+                    <Icon icon={skyIcon(weather?.condition, h)} aria-hidden />
+                    <Text fz=".9em" lh={1.1}>
+                      {forecast.temp(forecast.degrees(h))}°
+                    </Text>
+                  </Stack>
+                );
+              })}
+            </SimpleGrid>
+          </>
+        )}
       </Stack>
-      <Icon icon={condition.icon} className={classes.weatherIcon} aria-hidden />
-    </>
+    </UnstyledButton>
   );
 }
 
@@ -104,31 +165,40 @@ function CalendarWidget() {
   });
 
   return (
-    <Stack gap="xs" justify="space-between" h="100%">
-      <Group gap={5} wrap="nowrap" className={classes.heading}>
-        <Icon icon="solar:calendar-bold" aria-hidden />
-        <Text size="xs" truncate>
-          {month.format(today)}
-        </Text>
-      </Group>
-      <SimpleGrid cols={7} spacing={3}>
-        {days.map((day, index) => (
-          <Stack
-            key={day.toDateString()}
-            gap={4}
-            align="center"
-            className={classes.day}
-            aria-current={index === todayIndex ? 'date' : undefined}
-          >
-            <Text className={classes.secondary}>{weekday.format(day)}</Text>
-            <Text size="sm" fw={700}>
-              {day.getDate()}
-            </Text>
-          </Stack>
-        ))}
-      </SimpleGrid>
-      <Text className={classes.secondary}>{t('widgets.thisWeek')}</Text>
-    </Stack>
+    <UnstyledButton
+      w="100%"
+      h="100%"
+      aria-label={t('apps.calendar')}
+      onClick={() =>
+        window.dispatchEvent(new CustomEvent('syphone:open-app', { detail: { appId: 'calendar' } }))
+      }
+    >
+      <Stack gap="xs" justify="space-between" h="100%">
+        <Group gap={5} wrap="nowrap" className={classes.heading}>
+          <Icon icon="solar:calendar-bold" aria-hidden />
+          <Text size="xs" truncate>
+            {month.format(today)}
+          </Text>
+        </Group>
+        <SimpleGrid cols={7} spacing={3}>
+          {days.map((day, index) => (
+            <Stack
+              key={day.toDateString()}
+              gap={4}
+              align="center"
+              className={classes.day}
+              aria-current={index === todayIndex ? 'date' : undefined}
+            >
+              <Text className={classes.secondary}>{weekday.format(day)}</Text>
+              <Text size="sm" fw={700}>
+                {day.getDate()}
+              </Text>
+            </Stack>
+          ))}
+        </SimpleGrid>
+        <Text className={classes.secondary}>{t('widgets.thisWeek')}</Text>
+      </Stack>
+    </UnstyledButton>
   );
 }
 
@@ -230,7 +300,7 @@ function BatteryWidget() {
     <Stack gap={4} align="center" justify="center" h="100%">
       <Box
         className={classes.ring}
-        data-low={level <= 20 || undefined}
+        data-low={!charging && level <= 20 || undefined}
         style={{ background: `conic-gradient(var(--ring-accent) ${percent}, var(--ring-track) 0)` }}
       >
         <Stack align="center" gap={1} className={classes.batteryValue}>

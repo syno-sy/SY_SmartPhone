@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { HomeLayoutState } from '../components/Layout/Home/engine/homeTypes';
 import { DEFAULT_WIDGETS, type WidgetPrefs } from '../components/Widgets/widgetCatalog';
+import { settings as phoneSettings } from '../publicConfig';
 import { fetchNui } from '../utils/fetchNui';
 import { isEnvBrowser } from '../utils/misc';
 import { playVibrate } from '../utils/vibrate';
@@ -49,7 +50,7 @@ export type Alarm = {
   tone: string;
 };
 
-export const MAX_ALARMS = 20;
+export const MAX_ALARMS = phoneSettings.clock.MaxAlarms;
 
 const isInt = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
@@ -111,6 +112,7 @@ export type PhoneUiConfig = {
     x: number;
     y: number;
   };
+  storeApps: string[];
   homeLayout: HomeLayoutState | null;
   phoneAccount: PhoneAccount;
   quickControls: QuickControls;
@@ -125,33 +127,37 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.5;
 
 export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
-  wallpaperSrc: './img/backgrounds/b7.png',
-  brightness: 100,
-  volume: 100,
-  phoneScale: 1,
+  wallpaperSrc: phoneSettings.defaults.wallpaperSrc,
+  brightness: phoneSettings.defaults.brightness,
+  volume: phoneSettings.defaults.volume,
+  phoneScale: phoneSettings.defaults.phoneScale,
   phoneLang: 'en',
   timeDisplay: 'local',
   timeFormat: '24',
   appearanceAuto: false,
-  notificationSound: true,
-  notificationsOff: false,
+  notificationSound: phoneSettings.defaults.notificationSound,
+  notificationsOff: phoneSettings.defaults.notificationsOff,
   appNotifications: {},
-  iconSet: 'prism',
+  iconSet:
+    phoneSettings.defaults.iconSet === 'frost' || phoneSettings.defaults.iconSet === 'onyx'
+      ? phoneSettings.defaults.iconSet
+      : 'prism',
   actionButton: 'silent',
   customIcons: {},
   alarms: [],
   widgets: DEFAULT_WIDGETS,
   islandZoo: true,
   islandZooAnimal: 'cat',
-  darkMode: true,
+  darkMode: phoneSettings.defaults.darkMode,
   homePassword: '',
   setupFinished: true,
   setupHasCredentials: true,
   setupEmail: '',
   phonePosition: import.meta.env.DEV && isEnvBrowser() ? { x: 0.5, y: 0.5 } : { x: 1, y: 1 },
+  storeApps: [],
   homeLayout: null,
   phoneAccount: {
-    avatar: './img/app_details/default.png',
+    avatar: phoneSettings.defaultProfilePhoto,
     name: 'Syno Kim',
     number: '555-1234',
     mail: 'player@example.com',
@@ -347,6 +353,9 @@ function normalizeConfig(
     setupHasCredentials: normalizeBoolean(record.setupHasCredentials, base.setupHasCredentials),
     setupEmail: normalizeSetupEmail(record.setupEmail, base.setupEmail),
     phonePosition: normalizePhonePosition(record.phonePosition, base.phonePosition),
+    storeApps: Array.isArray(record.storeApps)
+      ? record.storeApps.filter((id): id is string => typeof id === 'string')
+      : [],
     homeLayout: normalizeHomeLayout(record.homeLayout),
     phoneAccount: normalizePhoneAccount(record.phoneAccount, base.phoneAccount),
     quickControls: normalizeToggles(record.quickControls, base.quickControls),

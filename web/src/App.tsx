@@ -1,10 +1,12 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
+import { installedApps } from './components/Apps/registry';
 import PhoneLayout from './components/Layout/PhoneLayout';
 import SoundPlayer from './components/Sound/SoundPlayer';
 import { useNuiEvent } from './hooks/useNuiEvent';
 import { useVisibility } from './providers/VisibilityProvider';
 import { loadMissedCalls, setMissedCalls } from './stores/missedCalls';
+import { loadPhoneNotifications } from './stores/notifications';
 import {
   applyPhoneUiConfigFromLua,
   getPhoneUiConfigSnapshot,
@@ -12,6 +14,7 @@ import {
   updatePhoneUiConfig,
   usePhoneUiConfigStore,
 } from './stores/phoneUiConfig';
+import { fetchNui } from './utils/fetchNui';
 import { isEnvBrowser } from './utils/misc';
 
 const DevVisibilityPanel = lazy(() => import('./components/Dev/DevVisibilityPanel'));
@@ -23,13 +26,20 @@ const App: React.FC = () => {
 
   useNuiEvent('phoneUi:setConfig', (data) => {
     applyPhoneUiConfigFromLua(data);
+    loadPhoneNotifications();
   });
 
   useNuiEvent('phone:missedCalls', setMissedCalls);
 
   // Settings changes the saved theme; the colour scheme follows it. Only on a real change:
   // setting it stops every CSS transition for a moment (switches would jump, not slide).
-  const { darkMode, appearanceAuto } = usePhoneUiConfigStore();
+  const { darkMode, appearanceAuto, storeApps } = usePhoneUiConfigStore();
+  const installed = installedApps(storeApps);
+  const health = installed.some((app) => app.id === 'health');
+  const events = installed.some((app) => app.id === 'events');
+  useEffect(() => {
+    void fetchNui('community:apps', { health, events }, {}).catch(console.error);
+  }, [health, events]);
   const scheme = darkMode ? 'dark' : 'light';
   useEffect(() => {
     if (ready && colorScheme !== scheme) setColorScheme(scheme);
@@ -64,6 +74,7 @@ const App: React.FC = () => {
         setColorScheme(darkMode ? 'dark' : 'light');
       } finally {
         if (!cancelled) {
+          loadPhoneNotifications();
           setReady(true);
         }
       }

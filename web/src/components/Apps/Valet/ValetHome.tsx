@@ -1,315 +1,199 @@
 import { useState } from 'react';
 import { Icon } from '@iconify/react';
-import { Box, Text, UnstyledButton } from '@mantine/core';
+import { Carousel, type CarouselProps } from '@mantine/carousel';
+
+import '@mantine/carousel/styles.css';
+
+import {
+  ActionIcon,
+  Box,
+  Group,
+  Indicator,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from '@mantine/core';
+import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
-import { lpx } from '../../../theme/theme';
+import { phoneLength as u } from '../../../theme/theme';
+import { GlassDock } from '../../Glass/GlassDock';
+import OffsetSegmentedControl, {
+  SegmentLabel,
+} from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneDrawer } from '../../PhoneDrawer/PhoneDrawer';
+import PaymentScreen from './PaymentScreen';
+import TrackScreen from './TrackScreen';
+import type { Vehicle } from './Valet';
+import VehicleSlide, { Plate, Status, status } from './Vehicle';
+import classes from './Valet.module.css';
 
-interface Vehicle {
-  id: number;
-  make: string;
-  model: string;
-  plate: string;
-  state: string;
-  city: string;
-  inGarage: boolean;
-  bodyHealth?: number;
-  engineHealth?: number;
-  fuel?: number;
-}
-
-const mono = "'DM Mono', monospace";
-
-const fadeSlideUp = `
-  @keyframes fadeSlideUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-`;
-
-function Plate({ plate, state, city }: { plate: string; state: string; city: string }) {
-  return (
-    <Box
-      style={{
-        background: 'rgba(37,99,235,0.08)',
-        border: 'calc(1.5 * var(--lpx)) solid rgba(37,99,235,0.3)',
-        borderRadius: lpx(10),
-        padding: 'calc(4 * var(--lpx)) calc(12 * var(--lpx))',
-        textAlign: 'center',
-        minWidth: lpx(90),
-        flexShrink: 0,
-        position: 'relative',
-        boxShadow: '0 0 calc(10 * var(--lpx)) rgba(37,99,235,0.06)',
-      }}
-    >
-      {[
-        { top: 5, left: 5 },
-        { top: 5, right: 5 },
-        { bottom: 5, left: 5 },
-        { bottom: 5, right: 5 },
-      ].map((pos, i) => (
-        <Box
-          key={i}
-          style={{
-            position: 'absolute',
-            width: lpx(4),
-            height: lpx(4),
-            borderRadius: '50%',
-            background: 'white',
-            boxShadow: '0 0 calc(4 * var(--lpx)) rgba(255,255,255,0.6)',
-            ...pos,
-          }}
-        />
-      ))}
-      <Text
-        ff={mono}
-        size="6px"
-        c="rgba(255,255,255,0.4)"
-        tt="uppercase"
-        style={{ letterSpacing: lpx(2), lineHeight: 1.4 }}
-      >
-        {state}
-      </Text>
-      <Text
-        ff={mono}
-        fw={900}
-        size="14px"
-        c="white"
-        style={{ letterSpacing: lpx(2), lineHeight: 1.1 }}
-      >
-        {plate}
-      </Text>
-      <Text
-        ff={mono}
-        size="5px"
-        c="rgba(255,255,255,0.4)"
-        tt="uppercase"
-        style={{ letterSpacing: lpx(2), lineHeight: 1.4 }}
-      >
-        {city}
-      </Text>
-    </Box>
-  );
-}
-
-function Badge({ inGarage, t }: { inGarage: boolean; t: (k: string) => string }) {
-  const color = inGarage ? '#22c55e' : '#f59e0b';
-  return (
-    <Box
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: lpx(5),
-        background: `${color}15`,
-        borderRadius: lpx(20),
-        padding: 'calc(5 * var(--lpx)) calc(10 * var(--lpx))',
-        border: `calc(1 * var(--lpx)) solid ${color}35`,
-      }}
-    >
-      <Box
-        style={{
-          width: lpx(5),
-          height: lpx(5),
-          borderRadius: '50%',
-          background: color,
-          boxShadow: `0 0 calc(5 * var(--lpx)) ${color}`,
-        }}
-      />
-      <Text size="11px" fw={600} c={color}>
-        {inGarage ? t('valet.inGarage') : t('valet.outside')}
-      </Text>
-    </Box>
-  );
-}
-
-function VehicleCard({
-  vehicle,
-  onSelect,
-  index,
-  t,
-}: {
-  vehicle: Vehicle;
-  onSelect: (v: Vehicle) => void;
-  index: number;
-  t: (k: string) => string;
-}) {
-  const [hovered, setHovered] = useState(false);
-  const [pressed, setPressed] = useState(false);
-
-  return (
-    <Box
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => {
-        setHovered(false);
-        setPressed(false);
-      }}
-      style={{
-        background: hovered ? '#111d3a' : '#161616',
-        borderRadius: lpx(20),
-        padding: 'calc(16 * var(--lpx))',
-        border: `calc(1.5 * var(--lpx)) solid ${hovered ? '#2563eb' : 'rgba(37,99,235,0.25)'}`,
-        transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
-        boxShadow: hovered ? '0 0 20px rgba(37,99,235,0.12)' : 'none',
-        transition: 'all 0.2s ease',
-        flexShrink: 0,
-        animation: `fadeSlideUp 0.${3 + index}s ease forwards`,
-      }}
-    >
-      <Box
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          marginBottom: lpx(14),
-        }}
-      >
-        <Box style={{ flex: 1, paddingRight: lpx(10) }}>
-          <Text
-            size="10px"
-            fw={600}
-            c="#444"
-            tt="uppercase"
-            style={{ letterSpacing: lpx(2), marginBottom: lpx(4) }}
-          >
-            {vehicle.make}
-          </Text>
-          <Text size="18px" fw={800} c="#f0f0f0" style={{ whiteSpace: 'nowrap', lineHeight: 1.1 }}>
-            {vehicle.model}
-          </Text>
-        </Box>
-        <Plate plate={vehicle.plate} state={vehicle.state} city={vehicle.city} />
-      </Box>
-
-      <Box style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Badge inGarage={vehicle.inGarage} t={t} />
-        <UnstyledButton
-          aria-label={`${t('valet.vehicleDetails')}: ${vehicle.model}`}
-          onMouseDown={() => setPressed(true)}
-          onMouseUp={() => setPressed(false)}
-          onMouseLeave={() => setPressed(false)}
-          onClick={() => onSelect(vehicle)}
-          style={{
-            width: lpx(36),
-            height: lpx(36),
-            borderRadius: '50%',
-            background: pressed ? '#1d4ed8' : hovered ? '#2563eb' : 'rgba(37,99,235,0.3)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            transform: pressed ? 'scale(0.9)' : hovered ? 'scale(1.08)' : 'scale(1)',
-            boxShadow: hovered ? '0 4px 18px rgba(37,99,235,0.5)' : 'none',
-            transition: 'all 0.15s ease',
-            border: 'calc(1 * var(--lpx)) solid rgba(37,99,235,0.5)',
-          }}
-        >
-          <Icon icon="solar:arrow-right-bold" style={{ width: lpx(16), height: lpx(16) }} />
-        </UnstyledButton>
-      </Box>
-    </Box>
-  );
-}
-
-export default function ValetHome({
-  vehicles,
-  onSelectVehicle,
-}: {
-  vehicles: Vehicle[];
-  onSelectVehicle: (v: Vehicle) => void;
-}) {
+type Api = Parameters<NonNullable<CarouselProps['getEmblaApi']>>[0];
+type Props = { vehicles: Vehicle[]; player: string; onDelivered: (plate: string) => void };
+export default function ValetHome({ vehicles, player, onDelivered }: Props) {
   const { t } = useLocales();
+  const [api, setApi] = useState<Api>();
+  const [index, setIndex] = useState(0);
+  const [sheet, setSheet] = useState<'garage' | 'pay' | 'track' | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const current = Math.min(index, vehicles.length - 1);
+  const v = vehicles[current];
+  const close = () => setSheet(null);
+  useNuiEvent('closeUI', close);
+  const filters = ['all', 'inGarage', 'outside'];
+  if (vehicles.some((car) => status(car) === 'impounded')) filters.push('impounded');
+  const matches = vehicles.filter(
+    (car) =>
+      (filter === 'all' || status(car) === filter) &&
+      [car.make, car.model, car.plate].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  );
+  function openGarage() {
+    setQuery('');
+    setFilter('all');
+    setSheet('garage');
+  }
   return (
-    <Box
-      style={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        background: '#0f0f0f',
-        paddingTop: lpx(10),
-      }}
-    >
-      <style>{fadeSlideUp}</style>
-
-      <Box style={{ textAlign: 'center', paddingBottom: lpx(16), flexShrink: 0 }}>
-        <Box
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: lpx(8),
-            marginBottom: lpx(4),
-          }}
-        >
-          <Box
-            style={{
-              width: lpx(32),
-              height: lpx(32),
-              borderRadius: lpx(10),
-              background: 'linear-gradient(135deg, #1d4ed8, #2563eb)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 calc(4 * var(--lpx)) calc(12 * var(--lpx)) rgba(37,99,235,0.4)',
-            }}
-          >
-            <Icon icon="fluent:vehicle-car-20-filled" style={{ width: lpx(17), height: lpx(17) }} />
-          </Box>
-          <Text size="24px" fw={900} c="#f0f0f0" style={{ lineHeight: 1 }}>
-            {t('valet.title')}
+    <>
+      <Group className={classes.head} justify="space-between">
+        <Text className={classes.brand}>{t('valet.title')}</Text>
+        <Text fz={u(16)}>
+          {current + 1}{' '}
+          <Text span inherit opacity={0.55}>
+            / {vehicles.length}
           </Text>
-        </Box>
-        <Text size="12px" c="#444">
-          {t('valet.yourVehicles')}
         </Text>
-      </Box>
-
-      <PhoneScrollArea style={{ flex: 1, minHeight: 0 }}>
-        <div
-          style={{
-            padding:
-              'calc(2 * var(--lpx)) calc(16 * var(--lpx)) calc(30 * var(--lpx)) calc(16 * var(--lpx))',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: lpx(12),
+      </Group>
+      <Carousel
+        styles={{ viewport: { overflow: 'clip' }, slide: { minWidth: 0 } }}
+        height="100%"
+        className={classes.carousel}
+        getEmblaApi={setApi}
+        onSlideChange={setIndex}
+        withControls={false}
+        withKeyboardEvents={!sheet}
+      >
+        {vehicles.map((car) => (
+          <Carousel.Slide key={car.plate} aria-hidden={v !== car} inert={v !== car}>
+            <VehicleSlide vehicle={car} onAction={() => setSheet(car.inGarage ? 'pay' : 'track')} />
+          </Carousel.Slide>
+        ))}
+      </Carousel>
+      <Box className={classes.dock}>
+        <GlassDock
+          action={{
+            label: t('valet.yourVehicles'),
+            icon: (
+              <Indicator label={vehicles.length} color="orange" size={u(18)} offset={-3}>
+                <Icon icon="solar:widget-bold" />
+              </Indicator>
+            ),
+            onClick: openGarage,
           }}
         >
-          {vehicles.length === 0 ? (
-            <Box
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginTop: lpx(150),
-                gap: lpx(12),
-                paddingLeft: lpx(20),
-              }}
-            >
-              <Box
-                style={{
-                  width: lpx(52),
-                  height: lpx(52),
-                  borderRadius: lpx(16),
-                  background: 'rgba(37,99,235,0.08)',
-                  border: 'calc(1 * var(--lpx)) solid rgba(37,99,235,0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon icon="solar:car-bold" style={{ width: lpx(24), height: lpx(24) }} />
-              </Box>
-              <Text size="13px" c="#444" style={{ textAlign: 'center' }}>
-                {t('valet.noVehicles')}
+          <ActionIcon
+            variant="transparent"
+            color="inherit"
+            size={u(44)}
+            disabled={!current}
+            aria-label={t('valet.previous')}
+            onClick={() => api?.scrollPrev()}
+          >
+            <Icon icon="solar:alt-arrow-left-linear" />
+          </ActionIcon>
+          <UnstyledButton flex={1} miw={0} ta="center" onClick={openGarage}>
+            <Text truncate fw={600} fz={u(15)}>
+              {v.model}
+            </Text>
+            <Text truncate opacity={0.65} fz={u(12)}>
+              {v.plate}
+            </Text>
+          </UnstyledButton>
+          <ActionIcon
+            variant="transparent"
+            color="inherit"
+            size={u(44)}
+            disabled={current === vehicles.length - 1}
+            aria-label={t('valet.next')}
+            onClick={() => api?.scrollNext()}
+          >
+            <Icon icon="solar:alt-arrow-right-linear" />
+          </ActionIcon>
+        </GlassDock>
+      </Box>
+      <PhoneDrawer
+        opened={sheet === 'garage'}
+        onClose={close}
+        title={t('valet.yourVehicles')}
+        height={u(756)}
+        styles={{ body: { overflow: 'hidden' } }}
+      >
+        <Stack h="100%" gap={u(14)}>
+          <TextInput
+            variant="filled"
+            size="xs"
+            radius="md"
+            placeholder={t('valet.search')}
+            aria-label={t('valet.search')}
+            leftSection={<Icon icon="solar:magnifer-linear" width={18} height={18} />}
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+          />
+          <OffsetSegmentedControl
+            value={filter}
+            onChange={setFilter}
+            fullWidth
+            data={filters.map((key) => ({
+              value: key,
+              label: (
+                <SegmentLabel
+                  label={t('valet.' + key)}
+                  count={vehicles.filter((car) => key === 'all' || status(car) === key).length}
+                />
+              ),
+            }))}
+          />
+          <PhoneScrollArea flex={1} mih={0}>
+            <SimpleGrid cols={2} spacing={u(10)}>
+              {matches.map((car) => (
+                <UnstyledButton
+                  key={car.plate}
+                  className={classes.tile}
+                  aria-pressed={v === car}
+                  onClick={() => {
+                    api?.scrollTo(vehicles.indexOf(car));
+                    close();
+                  }}
+                >
+                  <Text className={classes.make} truncate>
+                    {car.make}
+                  </Text>
+                  <Text fw={600} truncate fz={u(18)}>
+                    {car.model}
+                  </Text>
+                  <Plate vehicle={car} small />
+                  <Status vehicle={car} />
+                </UnstyledButton>
+              ))}
+            </SimpleGrid>
+            {!matches.length && (
+              <Text ta="center" mt="lg">
+                {t('valet.noResults')}
               </Text>
-            </Box>
-          ) : (
-            vehicles.map((v, i) => (
-              <VehicleCard key={v.id} vehicle={v} onSelect={onSelectVehicle} index={i} t={t} />
-            ))
-          )}
-        </div>
-      </PhoneScrollArea>
-    </Box>
+            )}
+          </PhoneScrollArea>
+        </Stack>
+      </PhoneDrawer>
+      <PaymentScreen
+        opened={sheet === 'pay'}
+        vehicle={v}
+        player={player}
+        onClose={close}
+        onDelivered={onDelivered}
+      />
+      <TrackScreen opened={sheet === 'track'} vehicle={v} onClose={close} />
+    </>
   );
 }

@@ -1,19 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '@iconify/react';
 import { createPortal } from 'react-dom';
-import { UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, Text, UnstyledButton } from '@mantine/core';
 import {
   canvasPhoto,
   recordCanvas,
   uploadMedia,
   useCameraFeed,
 } from '../../../hooks/useCameraFeed';
+import { useEscapeClose } from '../../../hooks/useEscapeClose';
+import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings } from '../../../publicConfig';
 import { setPhoneRotation, usePhoneRotation } from '../../../stores/phoneRotation';
 import { fetchPhotosLibrary, usePhotosStore, type MediaType } from '../../../stores/photosStore';
 import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
+import { Glass } from '../../Glass';
 import { MediaPreview } from '../../MediaGrid/MediaGrid';
+import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
+import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PillButton } from '../../PillButton/PillButton';
 import { useAppActive, useAppStatusBar } from '../appActive';
 import classes from './Camera.module.css';
 
@@ -21,18 +28,19 @@ type Mode = 'wide' | 'photo' | 'video';
 const MODES: Mode[] = ['wide', 'photo', 'video'];
 const ZOOMS = [0.5, 1, 2, 5];
 // Shown on the game screen, outside the phone, while the camera is in front.
+const { freeze, roll } = settings;
 const KEYS: [string[], string][] = [
   [['Enter'], 'camera.key.shoot'],
   [['Num 8'], 'camera.key.flip'],
   [['W', 'A', 'S', 'D'], 'camera.key.move'],
-  [['X'], 'camera.key.freeze'],
-  [['Z', 'C'], 'camera.key.rotate'],
 ];
+if (freeze.Enabled) KEYS.push([[freeze.Key], 'camera.key.freeze']);
+if (roll.Enabled) KEYS.push([[roll.LeftKey, roll.RightKey], 'camera.key.rotate']);
 
 const RECORD_LIMIT_MS = 30_000;
 
 /** Preview filters: CSS filters applied to the live picture and to what is saved. */
-const FILTERS = [
+const presets = [
   { id: 'natural', css: 'none', swatch: '#d9d9d9' },
   { id: 'vivid', css: 'saturate(1.6) contrast(1.05)', swatch: '#ff9f0a' },
   { id: 'warm', css: 'sepia(0.35) saturate(1.3) hue-rotate(-8deg)', swatch: '#e8a66b' },
@@ -47,6 +55,13 @@ const FILTERS = [
     swatch: '#1e3a6e',
   },
 ];
+
+const FILTERS = settings.cameraFilters.length
+  ? settings.cameraFilters.map(({ label }, index) => {
+      const id = index === 0 ? 'natural' : label.toLowerCase();
+      return { id, css: 'none', swatch: presets.find((f) => f.id === id)?.swatch ?? '#aaa', label };
+    })
+  : presets.map((f) => ({ ...f, label: '' }));
 
 function openPhotosApp() {
   window.dispatchEvent(new CustomEvent('syphone:open-app', { detail: { appId: 'photos' } }));
@@ -63,12 +78,14 @@ export default function Camera() {
   const rotation = usePhoneRotation();
   const { media } = usePhotosStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const filterDrag = useRef(0);
   const flashRef = useRef<HTMLDivElement>(null);
   const recorder = useRef<ReturnType<typeof recordCanvas> | null>(null);
   const [mode, setMode] = useState<Mode>('photo');
   const [zoom, setZoom] = useState(1);
   const [front, setFront] = useState(false);
   const [frozen, setFrozen] = useState(false);
+  useNuiEvent('camera:unfreeze', () => setFrozen(false));
   const [filterId, setFilterId] = useState('natural');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [recordStart, setRecordStart] = useState<number | null>(null);
@@ -77,8 +94,10 @@ export default function Camera() {
   const filter = FILTERS.find((f) => f.id === filterId) ?? FILTERS[0];
 
   useAppStatusBar('light');
+  useEscapeClose(active && filtersOpen, () => setFiltersOpen(false));
   useCameraFeed(canvasRef, {
     front,
+    zoom,
     filter: filter.css,
     rotation,
     aspect: mode === 'wide' ? 16 / 9 : undefined,
@@ -98,6 +117,10 @@ export default function Camera() {
   useEffect(() => {
     if (active) void fetchNui('camera:control', { frozen }, {});
   }, [active, frozen]);
+  useEffect(() => {
+    if (active && settings.cameraFilters.length)
+      void fetchNui('camera:control', { filter: FILTERS.indexOf(filter) + 1 }, {});
+  }, [active, filter]);
 
   const save = useCallback(
     async (blob: Blob, kind: MediaType) => {
@@ -187,12 +210,24 @@ export default function Camera() {
   useEffect(() => {
     if (!active) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat) return;
+      if (event.repeat || event.defaultPrevented) return;
+      if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
       if (event.key === 'Enter') void shoot();
-      else if (event.code === 'Numpad8') setFront((v) => !v);
-      else if (event.code === 'KeyX') setFrozen((v) => !v);
-      else if (event.code === 'KeyZ') setPhoneRotation(rotation - 90);
-      else if (event.code === 'KeyC') setPhoneRotation(rotation + 90);
+      else if (event.code === 'Numpad8' && !recorder.current) setFront((v) => !v);
+      else if (freeze.Enabled && event.key.toUpperCase() === freeze.Key.toUpperCase())
+        setFrozen((v) => !v);
+      else if (
+        roll.Enabled &&
+        event.key.toUpperCase() === roll.LeftKey.toUpperCase() &&
+        !recorder.current
+      )
+        setPhoneRotation(rotation - 90);
+      else if (
+        roll.Enabled &&
+        event.key.toUpperCase() === roll.RightKey.toUpperCase() &&
+        !recorder.current
+      )
+        setPhoneRotation(rotation + 90);
       else return;
       event.preventDefault();
     };
@@ -202,104 +237,128 @@ export default function Camera() {
 
   const recording = recordStart !== null;
   const latest = media[0];
+  function changeMode(next: string) {
+    if (busy || recording) return;
+    if (next === 'wide') setPhoneRotation(rotation || 90);
+    else if (mode === 'wide') setPhoneRotation(0);
+    setMode(next as Mode);
+  }
 
   return (
-    <div
+    <PhoneAppPage
+      scrollable={false}
+      inlinePadding={0}
+      bottomInset={0}
       className={classes.root}
       data-video={mode === 'video' || undefined}
       data-recording={recording || undefined}
     >
-      <div className={classes.viewfinder}>
+      <Box className={classes.viewfinder}>
         <canvas
           ref={canvasRef}
           className={classes.feed}
           data-sideways={rotation % 180 !== 0 || undefined}
           style={{ '--feed-rotate': `${-rotation}deg` } as React.CSSProperties}
         />
-        <div ref={flashRef} className={classes.flashOverlay} aria-hidden />
-      </div>
-
-      <div className={classes.top}>
+        <Box ref={flashRef} className={classes.flashOverlay} aria-hidden />
+      </Box>
+      <Group className={classes.top} wrap="nowrap">
         {mode === 'video' && (
-          <span className={classes.timer} data-on={recording || undefined}>
+          <Glass className={classes.timer} data-on={recording || undefined}>
             {clock(recording ? now - recordStart : 0)}
-          </span>
+          </Glass>
         )}
-        {frozen && <span className={classes.frozen}>{t('camera.frozen')}</span>}
-        <UnstyledButton
-          className={classes.filtersBtn}
-          data-on={filtersOpen || filterId !== 'natural' || undefined}
+        {frozen && <Glass className={classes.frozen}>{t('camera.frozen')}</Glass>}
+        <PillButton
+          icon="solar:filters-outline"
           aria-label={t('camera.filters')}
-          aria-pressed={filtersOpen}
+          aria-expanded={filtersOpen}
+          className={classes.filtersBtn}
+          accent={filterId !== 'natural'}
           onClick={() => setFiltersOpen((v) => !v)}
-        >
-          <Icon icon="mingcute:color-filter-fill" />
-        </UnstyledButton>
-      </div>
-
-      <div className={classes.bottom}>
+        />
+      </Group>
+      <Stack className={classes.bottom} gap={0}>
         {filtersOpen && (
-          <div className={classes.filters} role="radiogroup" aria-label={t('camera.filters')}>
-            {FILTERS.map((f) => (
-              <UnstyledButton
-                key={f.id}
-                className={classes.filter}
-                role="radio"
-                aria-checked={filterId === f.id}
-                data-active={filterId === f.id || undefined}
-                onClick={() => setFilterId(f.id)}
-              >
-                <span className={classes.swatch} style={{ background: f.swatch, filter: f.css }} />
-                {t(`camera.filter.${f.id}`)}
-              </UnstyledButton>
-            ))}
-          </div>
-        )}
-
-        <div className={classes.zooms} role="radiogroup" aria-label={t('camera.zoom')}>
-          {ZOOMS.map((z) => (
-            <UnstyledButton
-              key={z}
-              className={classes.zoom}
-              role="radio"
-              aria-checked={zoom === z}
-              data-active={zoom === z || undefined}
-              onClick={() => setZoom(z)}
-            >
-              {zoom === z ? `${z === 0.5 ? '.5' : z}×` : z === 0.5 ? '.5' : z}
-            </UnstyledButton>
-          ))}
-        </div>
-
-        <div className={classes.modes} role="radiogroup" aria-label={t('camera.mode')}>
-          <div
-            className={classes.modesTrack}
-            style={{ transform: `translateX(calc(${-MODES.indexOf(mode) * 90} * var(--u)))` }}
+          <PhoneScrollArea
+            w="100%"
+            scrollbars="x"
+            viewportProps={{
+              onWheel: (e) => {
+                e.currentTarget.scrollLeft += e.deltaY;
+              },
+              onPointerDown: (e) => {
+                filterDrag.current = 0;
+                if (e.pointerType === 'mouse' && e.button === 0)
+                  (e.target as HTMLElement).setPointerCapture(e.pointerId);
+              },
+              onPointerMove: (e) => {
+                if (e.pointerType === 'mouse' && e.buttons === 1) {
+                  filterDrag.current += Math.abs(e.movementX);
+                  e.currentTarget.scrollLeft -= e.movementX;
+                }
+              },
+            }}
           >
-            {MODES.map((value) => (
-              <UnstyledButton
-                key={value}
-                className={classes.mode}
-                role="radio"
-                aria-checked={mode === value}
-                data-active={mode === value || undefined}
-                disabled={recording || busy}
-                onClick={() => setMode(value)}
-              >
-                {t(`camera.${value}`)}
-              </UnstyledButton>
-            ))}
-          </div>
-        </div>
-
-        <div className={classes.controls}>
+            <Group
+              wrap="nowrap"
+              w="max-content"
+              className={classes.filters}
+              role="group"
+              aria-label={t('camera.filters')}
+            >
+              {FILTERS.map((f) => (
+                <UnstyledButton
+                  key={f.id}
+                  className={classes.filter}
+                  aria-pressed={filterId === f.id}
+                  onClick={(e) => {
+                    if (!e.detail || filterDrag.current < 5) setFilterId(f.id);
+                  }}
+                >
+                  <Box
+                    className={classes.swatch}
+                    style={{ backgroundColor: f.swatch, filter: f.css }}
+                  />
+                  <Text span inherit truncate maw="100%">
+                    {f.label || t('camera.filter.' + f.id)}
+                  </Text>
+                </UnstyledButton>
+              ))}
+            </Group>
+          </PhoneScrollArea>
+        )}
+        <OffsetSegmentedControl
+          className={classes.zooms}
+          aria-label={t('camera.zoom')}
+          value={String(zoom)}
+          onChange={(v) => setZoom(Number(v))}
+          data={ZOOMS.map((z) => ({
+            value: String(z),
+            label: (z === 0.5 ? '.5' : String(z)) + (z === zoom ? '×' : ''),
+          }))}
+        />
+        <Box className={classes.modes}>
+          <OffsetSegmentedControl
+            className={classes.track}
+            style={{
+              transform: 'translateX(' + (-100 * (MODES.indexOf(mode) + 0.5)) / MODES.length + '%)',
+            }}
+            aria-label={t('camera.mode')}
+            disabled={recording || busy}
+            value={mode}
+            onChange={changeMode}
+            data={MODES.map((value) => ({ value, label: t('camera.' + value) }))}
+          />
+        </Box>
+        <Group className={classes.controls} wrap="nowrap">
           <UnstyledButton
             className={classes.thumb}
             onClick={openPhotosApp}
             disabled={recording}
             aria-label={t('camera.openPhotos')}
           >
-            {latest && <MediaPreview item={latest} />}
+            <MediaPreview item={latest} />
           </UnstyledButton>
           <UnstyledButton
             className={classes.shutter}
@@ -309,18 +368,18 @@ export default function Camera() {
               recording ? 'camera.stop' : mode === 'video' ? 'camera.record' : 'camera.takePhoto'
             )}
           >
-            <span className={classes.shutterCore} />
+            <Box component="span" className={classes.shutterCore} />
           </UnstyledButton>
-          <UnstyledButton
+          <PillButton
+            icon="ion:camera-reverse-outline"
             className={classes.flip}
-            onClick={() => setFront((value) => !value)}
+            disabled={recording || busy}
+            onClick={() => setFront((v) => !v)}
             aria-label={t('camera.flip')}
             aria-pressed={front}
-          >
-            <Icon icon="ion:camera-reverse-outline" />
-          </UnstyledButton>
-        </div>
-      </div>
+          />
+        </Group>
+      </Stack>
       {active &&
         createPortal(
           <ul className={classes.keys} aria-label={t('camera.keys')}>
@@ -337,6 +396,6 @@ export default function Camera() {
           </ul>,
           document.body
         )}
-    </div>
+    </PhoneAppPage>
   );
 }

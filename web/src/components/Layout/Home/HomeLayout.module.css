@@ -154,33 +154,6 @@
 }
 
 /* Remove button at the top-left of an app icon. */
-.deleteBadge {
-  position: absolute;
-  left: calc(-4.5 * var(--u));
-  top: calc(-4 * var(--u));
-  width: calc(24 * var(--u));
-  height: calc(24 * var(--u));
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #000;
-  background: rgba(232, 232, 237, 0.96);
-  box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-  z-index: 4;
-
-  &::before {
-    content: '';
-    width: calc(11 * var(--u));
-    height: calc(2.2 * var(--u));
-    border-radius: calc(2 * var(--u));
-    background: currentColor;
-  }
-}
-
 @keyframes jiggle {
   from {
     transform: rotate(-2deg);
@@ -333,4 +306,11 @@
 .pagesInnerDragging {
   transition-duration: 0.45s;
   transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.removeApp.removeApp {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 4;
 }

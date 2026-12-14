@@ -13,7 +13,7 @@ lua54 'yes'
 ui_page 'web/build/index.html'
 
 shared_scripts {
-  '@ox_lib/init.lua', "shared/**/*"
+  '@ox_lib/init.lua', 'config/Config.lua', 'shared/**/*'
 }
 
 client_scripts {
@@ -27,8 +27,11 @@ client_scripts {
   'client/widgets.lua',
   'client/animation.lua',
   'client/ui/ui.lua',
+  'client/apps/community.lua',
   'client/apps/camera.lua',
+  'client/apps/framez.lua',
   'client/apps/message.lua',
+  'client/apps/bills.lua',
   'client/apps/phone.lua',
   'client/apps/photos.lua',
   'client/apps/valet.lua',
@@ -40,19 +43,30 @@ server_scripts {
   'modules/Frameworks/qbcore/server.lua',
   'modules/Frameworks/qbox/server.lua',
   'server/config.lua',
+  'config/Blackword.lua',
+  'config/DiscordLogs.lua',
+  'config/UploadConfig.lua',
+  'config/Cleanup.lua',
   'server/functions.lua',
   'server/sound.lua',
   'server/gif.lua',
   'server/battery.lua',
+  'server/apps/events.lua',
   'server/apps/camera.lua',
+  'server/apps/framez.lua',
   'server/apps/message.lua',
+  'server/apps/bills.lua',
+  'server/apps/billingTaxes.lua',
   'server/apps/notes.lua',
+  'server/apps/voicememo.lua',
   'server/apps/phone.lua',
   'server/apps/photos.lua',
   'server/apps/valet.lua',
 }
 
 files {
+  'config/AppStore.json',
+  'config/DefaultPhoneData.json',
   'locales/*.json',
   'web/build/index.html',
   'web/build/**/*',

@@ -50,10 +50,13 @@ local function playNearby(source, id, name, volume, loop)
     if not validId(id) or not PhoneSounds[name] then return false end
 
     stopFor(source, id)
+    local options = Config.Notifications
+    if not options.Enabled then return false end
+    local nearbyVolume = math.min(clampVolume(volume) * options.NearbyVolumeMultiplier, options.NearbyVolumeCap)
     local range = maxDistance()
     local targets = playersNear(source, loop and range * LOOP_REACH or range)
     for _, target in ipairs(targets) do
-        TriggerClientEvent('SY_SmartPhone:client:sound:nearby', target, source, id, name, clampVolume(volume), loop, range)
+        TriggerClientEvent('SY_SmartPhone:client:sound:nearby', target, source, id, name, nearbyVolume, loop, range)
     end
 
     if loop and #targets > 0 then

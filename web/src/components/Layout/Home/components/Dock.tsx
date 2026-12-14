@@ -12,7 +12,6 @@ export function Dock({
   onOpen,
   showSlots,
   editMode,
-  onDeleteApp,
   onHoldToEdit,
 }: {
   state: HomeLayoutState;
@@ -20,7 +19,6 @@ export function Dock({
   onOpen: (id: string, icon: DOMRect) => void;
   showSlots: boolean;
   editMode: boolean;
-  onDeleteApp: (id: string) => void;
   onHoldToEdit: () => void;
 }) {
   const placements = getContainerPlacements(state, { type: 'dock' });
@@ -47,7 +45,6 @@ export function Dock({
                 showTitle={false}
                 onClick={(icon) => onOpen(p.id, icon)}
                 editMode={editMode}
-                onDelete={onDeleteApp}
                 onHoldToEdit={onHoldToEdit}
               />
             </Box>

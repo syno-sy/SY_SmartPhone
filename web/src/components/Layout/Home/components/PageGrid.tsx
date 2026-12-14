@@ -13,7 +13,6 @@ export function PageGrid({
   onOpen,
   showSlots,
   editMode,
-  onDeleteApp,
   onHoldToEdit,
 }: {
   state: HomeLayoutState;
@@ -22,7 +21,6 @@ export function PageGrid({
   onOpen: (id: string, icon: DOMRect) => void;
   showSlots: boolean;
   editMode: boolean;
-  onDeleteApp: (id: string) => void;
   onHoldToEdit: () => void;
 }) {
   const placements = getContainerPlacements(state, { type: 'page', pageIndex });
@@ -58,7 +56,6 @@ export function PageGrid({
                 w={p.w}
                 onClick={(icon) => onOpen(p.id, icon)}
                 editMode={editMode}
-                onDelete={onDeleteApp}
                 onHoldToEdit={onHoldToEdit}
               />
             </Box>

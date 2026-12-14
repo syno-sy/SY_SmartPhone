@@ -1,54 +1,37 @@
-Config = {}
+local function readConfig(name)
+    local raw = LoadResourceFile(GetCurrentResourceName(), 'config/' .. name .. '.json')
+    local data = raw and json.decode(raw)
+    assert(type(data) == 'table', 'Invalid phone configuration: ' .. name)
+    return data
+end
 
--- Framework: 'esx' | 'qbcore' | 'qbox'
-Config.Framework = 'esx'
+Config.DefaultPhoneData = readConfig('DefaultPhoneData')
+Config.AppStore = readConfig('AppStore')
+Config.language = Config.Locale
+Config.OpenPhone = Config.OpenPhoneKey
+Config.DarkMode = Config.DefaultPhoneData.darkMode
+Config.Battery = Config.BatterySystem
+Config.Sounds.nearbyDistance = Config.Notifications.MaxDistance
+Config.Sounds.maxLoopSeconds = Config.Notifications.RingtoneTtl
 
-Config.DarkMode = false
-Config.HomePassword = ''                  -- Up to four digits. Empty disables the lock-screen PIN.
-Config.language = 'en'
-Config.PhoneNumberColumn = 'phone_number' -- column in ESX `users` table
-Config.PhoneNumberFormat = '55XXX'        -- X = random digit
-Config.PhoneNumberMaxTries = 50
+local routes, notifications = {}, {}
+for _, app in ipairs(Config.DefaultPhoneData.myapps) do
+    local id = app.name
+    if app.path then
+        local path = app.path:lower()
+        routes[path] = routes[path] or id
+    end
+    notifications[id] = app.notification ~= false
+end
 
--- ─────────────────────────────────────────────────────────────────────────────
--- SOUNDS (built in; replaces InteractSound)
--- Files live in web/sounds/<name>.mp3 and must be listed in shared/sounds.lua.
--- ─────────────────────────────────────────────────────────────────────────────
-Config.Sounds = {
-    ringtoneVolume = 0.5,   -- 0.0 – 1.0, your own phone ringing
-    dialToneVolume = 0.25,  -- while your outgoing call rings
-    nearbyDistance = 8.0,   -- meters: players closer than this hear your phone ring
-    maxLoopSeconds = 60,    -- a looping sound stops by itself after this long
-}
+function ResolvePhoneApp(value)
+    local key = ToStrictString(value, 64)
+    if not key then return nil end
+    key = key:lower()
+    if key:sub(1, 1) == '/' then return routes[key] end
+    return key
+end
 
--- ─────────────────────────────────────────────────────────────────────────────
--- GIFS (Messages)
--- One provider at a time. Put its API key in server/config.lua (server only).
--- ─────────────────────────────────────────────────────────────────────────────
-Config.Gif = {
-    enable = true,
-    provider = 'tenor', -- 'tenor' | 'giphy'
-    limit = 24,         -- GIFs per search (4–50)
-}
-
--- ─────────────────────────────────────────────────────────────────────────────
--- BATTERY SYSTEM
--- The battery drains over time and charges in a vehicle or with a power bank.
--- At 0% the phone will not open or ring. Turn `enable` off to stay at 100%.
--- ─────────────────────────────────────────────────────────────────────────────
-Config.Battery = {
-    enable = false,
-
-    defaultBattery = 100,           -- level for a player with no saved battery (0–100)
-    drainRate = 1,                  -- % lost each drain tick
-    drainInterval = 10,             -- minutes between drain ticks
-
-    vehicleCharging = true,         -- charge while sitting in a vehicle
-    vehicleChargeRate = 2,          -- % added each vehicle tick
-    vehicleChargeInterval = 30,     -- seconds between vehicle ticks
-
-    powerBankItemName = 'powerbank',-- usable item; empty string disables it
-    powerBankCharge = 100,          -- total % one power bank can give
-    powerBankChargeRate = 10,       -- % added each power bank tick
-    powerBankChargeInterval = 10,   -- seconds between power bank ticks
-}
+function PhoneNotificationsAllowed(id)
+    return notifications[id] ~= false
+end

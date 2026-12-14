@@ -87,7 +87,7 @@ local TABLE_NAME = 'sy_smartphone_data'
 
 local function phoneExistsInUsers(phone)
     local col = type(Config.PhoneNumberColumn) == 'string' and Config.PhoneNumberColumn or 'phone_number'
-    return MySQL.single.await(('SELECT 1 FROM `users` WHERE `%s` = ? LIMIT 1'):format(col), { phone }) ~= nil
+    return MySQL.single.await(([[SELECT 1 FROM `users` WHERE REGEXP_REPLACE(`%s`, '[^0-9]', '') = ? LIMIT 1]]):format(col), { ToPhoneKey(phone) }) ~= nil
 end
 
 local function phoneExistsInSmartphoneData(phone)
@@ -95,10 +95,20 @@ local function phoneExistsInSmartphoneData(phone)
 end
 
 local function generateUniquePhone()
-    local pattern = type(Config.PhoneNumberFormat) == 'string' and Config.PhoneNumberFormat or '05XXXXXXXX'
+    local format
+    for _, choice in ipairs(Config.PhoneNumberFormats) do
+        if choice.type == Config.PhoneFormatType then format = choice end
+    end
+    assert(format, 'Unknown PhoneFormatType')
     local tries = math.floor(tonumber(Config.PhoneNumberMaxTries) or 50)
     for _ = 1, tries do
-        local phone = pattern:gsub('X', function() return tostring(math.random(0, 9)) end)
+        local prefix = Config.PhoneNumberPrefix[math.random(#Config.PhoneNumberPrefix)]
+        local group = 1
+        local phone = format.pattern:gsub('{prefix}', prefix):gsub('{digits}', function()
+            group = group + 1
+            local size = format.digitGroups[group]
+            return ('%0' .. size .. 'd'):format(math.random(0, 10 ^ size - 1))
+        end)
         if not phoneExistsInUsers(phone) and not phoneExistsInSmartphoneData(phone) then
             return phone
         end
@@ -175,8 +185,8 @@ function Framework.AddOfflineBankMoney(phone, amount)
     local col = SanitizeTableName(Config.PhoneNumberColumn, 'phone_number')
     local changed = MySQL.update.await(([[
         UPDATE `users` SET `accounts` = JSON_SET(`accounts`, '$.bank', COALESCE(JSON_EXTRACT(`accounts`, '$.bank'), 0) + ?)
-        WHERE `%s` = ? LIMIT 1
-    ]]):format(col), { amount, phone })
+        WHERE REGEXP_REPLACE(`%s`, '[^0-9]', '') = ? LIMIT 1
+    ]]):format(col), { amount, ToPhoneKey(phone) })
     return (tonumber(changed) or 0) > 0
 end
 

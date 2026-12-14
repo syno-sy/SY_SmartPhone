@@ -35,7 +35,19 @@ export function useContactPicker() {
     });
 }
 
-function ContactPicker({ send }: { send: Send }) {
+/**
+ * The picker's body, for a sheet that goes on after picking. With `allowNumber` a typed
+ * number that is in no contact can be picked too.
+ */
+export function ContactPicker({
+  send,
+  allowNumber,
+  className,
+}: {
+  send: Send;
+  allowNumber?: boolean;
+  className?: string;
+}) {
   const { t } = useLocales();
   const [contacts, setContacts] = useState<PhoneContact[] | null>(null);
   const [query, setQuery] = useState('');
@@ -60,6 +72,11 @@ function ContactPicker({ send }: { send: Send }) {
   const sections = LETTERS.map(
     (letter) => [letter, shown.filter((c) => letterOf(c.name) === letter)] as const
   ).filter(([, list]) => list.length > 0);
+  const digits = /^[\d\s()+-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const typed =
+    allowNumber && digits.length >= 3 && !shown.some((c) => c.number.replace(/\D/g, '') === digits)
+      ? digits
+      : null;
 
   const pick = async (contact: PhoneContact) => {
     if (pending) return;
@@ -72,7 +89,7 @@ function ContactPicker({ send }: { send: Send }) {
   };
 
   return (
-    <div className={classes.root}>
+    <div className={className ? `${classes.root} ${className}` : classes.root}>
       <label className={classes.search}>
         <Icon icon="solar:magnifer-linear" aria-hidden />
         <input
@@ -88,7 +105,22 @@ function ContactPicker({ send }: { send: Send }) {
           {t('message.failedToSend')}
         </p>
       )}
-      {contacts && shown.length === 0 && (
+      {typed && (
+        <div className={classes.group}>
+          <button
+            type="button"
+            className={classes.row}
+            disabled={pending !== null}
+            onClick={() => void pick({ name: typed, number: typed })}
+          >
+            <MessageAvatar name={typed} size={42} />
+            <span className={classes.info}>
+              <span className={classes.name}>{t('contactPicker.sendTo', { name: typed })}</span>
+            </span>
+          </button>
+        </div>
+      )}
+      {contacts && shown.length === 0 && !typed && (
         <p className={classes.state}>{t('contacts.noContactsFound')}</p>
       )}
 

@@ -26,6 +26,11 @@ body {
   overflow: hidden !important;
 }
 
+.dev-stage {
+  min-height: 100dvh;
+  background: radial-gradient(#1a1a22 0%, #050507 70%);
+}
+
 ::-webkit-scrollbar {
   background-color: transparent;
   padding: 0;

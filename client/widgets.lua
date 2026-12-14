@@ -30,6 +30,10 @@ RegisterNUICallback('widgets:read', function(data, cb)
         if data.weather == true and cache.ped then
             result.weather = {
                 condition = conditions[GetPrevWeatherTypeHashName()] or 'unknown',
+                nextCondition = conditions[GetNextWeatherTypeHashName()],
+                wind = GetWindSpeed() * 3.6,
+                rain = GetRainLevel(),
+                hour = GetClockHours(),
                 zone = GetPhoneZone(GetEntityCoords(cache.ped)),
             }
         end

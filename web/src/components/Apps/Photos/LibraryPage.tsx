@@ -187,6 +187,7 @@ export default function LibraryPage({
                   <Menu.Dropdown>
                     {mediaFilters.map((option) => (
                       <Menu.Item
+                        fz={'xs'}
                         key={option.value}
                         data-active={filter === option.value || undefined}
                         leftSection={<Icon icon={option.icon} />}
@@ -199,6 +200,7 @@ export default function LibraryPage({
                     <Menu.Divider />
                     {groupings.map((option) => (
                       <Menu.Item
+                        fz={'xs'}
                         key={option.value}
                         data-active={grouping === option.value || undefined}
                         leftSection={<Icon icon="solar:calendar-linear" />}

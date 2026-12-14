@@ -26,9 +26,38 @@ type PhotosState = {
   albums: Album[];
 };
 
-const DEFAULT_STATE: PhotosState = { media: [], albums: [] };
-
-let state: PhotosState = { ...DEFAULT_STATE };
+let state: PhotosState = import.meta.env.DEV
+  ? {
+      media: [
+        {
+          id: '1',
+          src: './img/backgrounds/b7.png',
+          type: 'image',
+          createdAt: new Date().toISOString(),
+          source: 'other',
+          favourite: true,
+        },
+        {
+          id: '2',
+          src: 'https://r2.fivemanage.com/iuLBssTdT597lSVBqbxIw/ScreenRecording2026-02-08031932.mp4',
+          type: 'video',
+          createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+          source: 'other',
+        },
+        {
+          id: '3',
+          src: './img/backgrounds/b8.png',
+          type: 'image',
+          createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+          source: 'camera',
+        },
+      ],
+      albums: [
+        { id: '1', name: 'Favorites', photoIds: ['1', '2'], createdAt: new Date().toISOString() },
+        { id: '2', name: 'Screenshots', photoIds: ['1'], createdAt: new Date().toISOString() },
+      ],
+    }
+  : { media: [], albums: [] };
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -42,9 +71,18 @@ function setStateFromBackend(payload: { media?: MediaItem[]; albums?: Album[] })
   emit();
 }
 
-export async function fetchPhotosLibrary(
-  preview: PhotosState = DEFAULT_STATE
-): Promise<PhotosState> {
+export function addPreviewPhoto(blob: Blob) {
+  const photo: MediaItem = {
+    id: crypto.randomUUID(),
+    src: URL.createObjectURL(blob),
+    type: 'image',
+    source: 'camera',
+    createdAt: new Date().toISOString(),
+  };
+  setStateFromBackend({ media: [photo, ...state.media] });
+}
+
+export async function fetchPhotosLibrary(preview: PhotosState = state): Promise<PhotosState> {
   const result = await fetchNui<{ media?: MediaItem[]; albums?: Album[] }>(
     'photos:getLibrary',
     {},

@@ -325,7 +325,7 @@ local function sendMessageNotification(payload)
         end
     end
 
-    phoneNotification(title, message, 'message', 'messages', 'message')
+    phoneNotification(title, message, 'message', nil, 'message', data.notificationId)
 end
 
 local function refreshAfterServerEvent(payload)
@@ -464,9 +464,7 @@ end)
 RegisterNUICallback('message:sendLocation', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local coords = GetEntityCoords(PlayerPedId())
-    local streetHash, crossingHash = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
-    local street = GetStreetNameFromHashKey(streetHash)
-    local crossing = crossingHash ~= 0 and GetStreetNameFromHashKey(crossingHash) or nil
+    local street, crossing = GetPhoneStreet(coords)
 
     sendThroughServer('SY_SmartPhone:server:message:Send', {
         channelId = payload.channelId,
@@ -496,6 +494,20 @@ end)
 
 RegisterNUICallback('message:getBalance', function(_, cb)
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:message:GetBalance', false)
+    cb(ok and type(response) == 'table' and response or { ok = false })
+end)
+
+RegisterNUICallback('bank:getData', function(_, cb)
+    local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:bank:GetData', false)
+    cb(ok and type(response) == 'table' and response or { ok = false })
+end)
+
+RegisterNUICallback('bank:transfer', function(data, cb)
+    local payload = type(data) == 'table' and data or {}
+    local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:bank:Transfer', false, {
+        target = payload.target,
+        amount = payload.amount
+    })
     cb(ok and type(response) == 'table' and response or { ok = false })
 end)
 

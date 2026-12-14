@@ -1,5 +1,9 @@
 # Web UI
 
+## Reference-based UI
+
+When building UI based on the reference, first query `syno-sy/phone-html` in Graphify for the relevant screen's layout and interactions. Then implement the feature in `syno-sy/SY_SmartPhone` using the shared components below.
+
 ## Before you build UI: reuse first
 
 Build every screen from the shared components listed below. A new component, overlay, scroll container or control is the last resort, not the default.
@@ -32,11 +36,15 @@ The sections below list what to use for each job. Put changes shared by several 
 
 ## Drawers, dialogs, and glass
 
+- Use [GalleryPicker](src/components/GalleryPicker/GalleryPicker.tsx) for gallery selection. Use `immediate` for one tap, `imagesOnly` for photos, or `max` for ordered multi-select. Pass `library` when an app restricts selection to existing media.
+
+- Use [PaymentDrawer](src/components/PaymentDrawer/PaymentDrawer.tsx) for every payment confirmation. Pass the account name, localized line items with numeric amounts, and an async `onConfirm` that returns a localized error on failure or resolves without a value on success. Keep the transaction and success notification in the caller. The drawer owns the balance, total, pending state and error display.
+
 - Open app bottom sheets with `usePhoneDrawer()` from [PhoneDrawerProvider](src/providers/PhoneDrawerProvider.tsx). Pass the title, description, icon, and content through `openDrawer` and dismiss with `closeDrawer`. Use [PhoneDrawer](src/components/PhoneDrawer/PhoneDrawer.tsx) when the caller owns the open state. Keep sheets inside the phone so their scale, clipping, and overlay apply within the screen.
 - Use `usePhoneModal()` from [PhoneModalProvider](src/providers/PhoneModalProvider.tsx) for confirmations, single text prompts, and forms. Use [GlassDialog](src/components/Glass/GlassDialog.tsx) for a controlled dialog with custom content. Reuse its `Fields` and `Input` components for dialog forms.
 - Use [useEscapeClose](src/hooks/useEscapeClose.ts) for a menu or popover that is not a drawer, so Escape closes it and not the sheet or phone under it.
 - Send something to a contact without opening Messages through `useContactPicker()` from [ContactPicker](src/components/ContactPicker/ContactPicker.tsx) for the Send Message sheet with search, favourites, and A–Z contacts. Pass a `send(contact)` that resolves `true` to close it. Send the message itself with `sendMessageTo` from [composeIntent](src/components/Apps/Message/composeIntent.ts).
-- After every action that completes in an app (sent, shared, saved, deleted, added), call `notifyAction(appId, t('apps.<id>'), message)` from [notify](src/utils/notify.ts). It shows the banner under the app's notification settings and is not kept in the Notification Center. Reuse the `notify.*` locale keys.
+- After every action that completes in an app (sent, shared, saved, deleted, added), call `notifyAction(appId, t('apps.<id>'), message)` from [notify](src/utils/notify.ts). It shows the banner under the app's notification settings and adds it to the lock screen Notification Center. Reuse the `notify.*` locale keys.
 - Use [NotificationCard](src/components/Notifications/NotificationCard.tsx) for any notification card: `variant="banner"` for the top drop-down, `variant="frost"` for lists on the lock screen.
 - Use [GlassDock](src/components/Glass/GlassDock.tsx) for custom floating toolbars and search docks. Its round `action` holds Delete or Compose; pass Share, Message and the like as `tools` (icon over label once there are more than two). Use [Glass](src/components/Glass/Glass.tsx) for individual floating glass controls, chips, and surfaces.
 - Use [PillButton and BackButton](src/components/PillButton/PillButton.tsx) for every small header button: Back, Edit/Done, Select, Select All, Cancel, and round icon buttons (no label, so `aria-label` is required). `accent` shows the "on" state in the app's `--pill-accent` colour; set that variable once on the app's root class.

@@ -27,7 +27,7 @@ Shared helpers (shared scripts load first on both sides, before the framework mo
 |------|---------|
 | `shared/utils.lua` | `ToCleanString`, `ToOptionalString`, `ToStrictString` (strings only), `ToBoolean`, `ToPhoneKey`, `ClampVolume`, `SanitizeTableName`, `GetLicenseIdentifier`, `SHARE_NEARBY_RANGE` |
 | `shared/messages.lua` | `MessageTypes`, `MessageContentLimit`, `NormalizeLimit`, `NormalizeChannelType`, `NormalizeMessageType`, `NormalizeMessageFlag`, `NormalizeTimestamp` |
-| `server/functions.lua` | `GetSourceByPhoneNumber`, `CanShareWith` (SDrop checks), `OfferSDrop` (ask the receiver to accept a share), `PhoneQuick` (Quick Controls), `TooSoon` (per-player throttle), `EnsureColumns` (add missing columns to old tables), `PhoneIsBlocked` (in `server/apps/phone.lua`) |
+| `server/functions.lua` | `GetSourceByPhoneNumber`, `CanShareWith` (SDrop checks), `OfferSDrop` (ask the receiver to accept a share), `PhoneQuick` (Quick Controls), `TooSoon` (per-player throttle), `EnsureColumns` (add missing columns to old tables), `GetOwnPhoneKey` (the number to key saved data by; nil without one), `IsCaptureUrl` (a camera upload, safe to show others), `PhoneIsBlocked` (in `server/apps/phone.lua`) |
 | `client/functions.lua` | `EnsurePhoneData`, `SyncSelfPhoneData`, `GenerateNotificationId`, `GetPhoneZone` |
 | `client/client.lua` | `SetPeekFocus` (cursor on a peeking phone, e.g. an SDrop request) |
 | `client/ui/ui.lua` | `phoneNotification(title, message, app, iconUrl, idPrefix)` |

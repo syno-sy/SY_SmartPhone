@@ -76,6 +76,16 @@ function Display({ onBack }: { onBack: () => void }) {
         <div className={`${classes.card} ${classes.slider}`}>
           <Icon icon="solar:sun-2-linear" aria-hidden="true" />
           <Slider
+            thumbSize={24}
+            styles={{
+              thumb: {
+                borderWidth: 2,
+                padding: 3,
+                border: 'none',
+                boxShadow: 'rgba(0, 0, 0, 0.1) 0px 0px 0px 1px inset',
+              },
+            }}
+            size={'xs'}
             flex={1}
             label={null}
             value={brightness}
@@ -92,6 +102,16 @@ function Display({ onBack }: { onBack: () => void }) {
         <div className={`${classes.card} ${classes.slider}`}>
           <small>A</small>
           <Slider
+            thumbSize={24}
+            styles={{
+              thumb: {
+                borderWidth: 2,
+                padding: 3,
+                border: 'none',
+                boxShadow: 'rgba(0, 0, 0, 0.1) 0px 0px 0px 1px inset',
+              },
+            }}
+            size={'xs'}
             flex={1}
             label={null}
             value={scale}

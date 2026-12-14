@@ -1,0 +1,37 @@
+[
+  {
+    "enable": true,
+    "name": "stopwatch",
+    "category": "apps",
+    "description": "store.stopwatch",
+    "developer": "SY"
+  },
+   {
+    "enable": true,
+    "name": "framez",
+    "category": "apps",
+    "description": "store.framez",
+    "developer": "SY"
+  },
+  {
+    "enable": true,
+    "name": "pairs",
+    "category": "games",
+    "description": "store.pairs",
+    "developer": "SY"
+  },
+  {
+    "enable": true,
+    "name": "health",
+    "category": "apps",
+    "description": "store.health",
+    "developer": "SY"
+  },
+  {
+    "enable": true,
+    "name": "events",
+    "category": "apps",
+    "description": "store.events",
+    "developer": "SY"
+  }
+]
