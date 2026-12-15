@@ -15,6 +15,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { settings as phoneSettings } from '../../../publicConfig';
 import { phoneLength as u } from '../../../theme/theme';
+import { fetchNui } from '../../../utils/fetchNui';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PhoneDrawer } from '../../PhoneDrawer/PhoneDrawer';
 import { PillSwitch } from '../../Switch/PillSwitch';
@@ -45,12 +46,22 @@ export default function EventEditor({ entry, date, onClose, onSave }: Props) {
         note: '',
       }
   );
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'failed' | 'blocked' | null>(null);
   const [opened, show] = useState(true);
   const close = () => show(false);
-  function submit(remove = false) {
-    if (onSave({ ...draft, title: draft.title.trim(), note: draft.note.trim() }, remove)) close();
-    else setError(true);
+  async function submit(remove = false) {
+    const entry = { ...draft, title: draft.title.trim(), note: draft.note.trim() };
+    // Config.Calendar.EnableBlackWord: the server's word filter checks the text first.
+    if (!remove) {
+      const check = await fetchNui<{ blocked: boolean }>(
+        'calendar:checkText',
+        { text: entry.title + ' ' + entry.note },
+        { blocked: false }
+      ).catch(() => ({ blocked: false }));
+      if (check?.blocked) return setError('blocked');
+    }
+    if (onSave(entry, remove)) close();
+    else setError('failed');
   }
   async function erase() {
     if (
@@ -60,7 +71,7 @@ export default function EventEditor({ entry, date, onClose, onSave }: Props) {
         confirmLabel: t('common.delete'),
       })
     )
-      submit(true);
+      void submit(true);
   }
   const choices = (keys: string[]) =>
     keys.map((value) => ({ value, label: t('calendar.' + value) }));
@@ -154,7 +165,7 @@ export default function EventEditor({ entry, date, onClose, onSave }: Props) {
         />
         {error && (
           <Text c="red" role="alert">
-            {t('calendar.failed')}
+            {t(error === 'blocked' ? 'calendar.blocked' : 'calendar.failed')}
           </Text>
         )}
         <Group grow>
@@ -168,7 +179,7 @@ export default function EventEditor({ entry, date, onClose, onSave }: Props) {
             color="#ff6b5b"
             autoContrast
             disabled={!draft.title.trim() || !draft.date || (!draft.allDay && !draft.time)}
-            onClick={() => submit()}
+            onClick={() => void submit()}
           >
             {t('common.save')}
           </Button>

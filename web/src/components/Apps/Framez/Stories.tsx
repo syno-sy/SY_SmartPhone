@@ -57,6 +57,12 @@ export function viewedAll(stories: Story[], viewer: number, author: number) {
   const seen = seenBy(viewer);
   return slides.length > 0 && slides.every((s) => seen.has(s.storyId));
 }
+/** The avatar ring: none without a story, grey once every slide is seen, else the gradient. */
+export type StoryRing = 'none' | 'seen' | 'new';
+export function storyRing(stories: Story[], viewer: number, author: number): StoryRing {
+  if (!stories.some((s) => s.id === author)) return 'none';
+  return viewedAll(stories, viewer, author) ? 'seen' : 'new';
+}
 export function Stories({
   me,
   live,
@@ -138,7 +144,7 @@ export function Stories({
       children: (
         <Stack gap={u(12)} pb={u(12)}>
           <Row
-            person={{ ...me, username: t('framez.yourStory') }}
+            person={{ ...me, username: me.displayName || me.username }}
             detail={'@' + me.username}
             onClick={() => openStory()}
           />
@@ -257,7 +263,7 @@ export function Stories({
             >
               <Box
                 className={classes.ring}
-                data-viewed={!isLive && viewedAll(stories, me.id, p.id)}
+                data-story={isLive ? 'new' : storyRing(stories, me.id, p.id)}
               >
                 <MessageAvatar src={p.avatar} size={66} name={p.username} />
               </Box>

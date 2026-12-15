@@ -36,18 +36,16 @@
 }
 .island_zoo {
   position: absolute;
-  top: -18px;
-  height: 27.5px;
-  width: 95px;
-  z-index: 999999999999;
-  bottom: 44px;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .island_zoo_img {
-  position: relative;
-  height: 10px;
-  left: 10px;
-  width: 69px;
+  display: block;
+  width: auto;
+  height: calc(12 * var(--phone-unit));
 }
 /* The island grows into an incoming-call card. */
 .callCard {

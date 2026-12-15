@@ -18,11 +18,12 @@ export const searchUrl = 'https://en.wikipedia.org/wiki/Special:Search?search=';
 export function destination(input: string) {
   let raw = input.trim();
   if (!raw) return '';
+  // Google search (Config.Browser.GoogleCX) shows its results on the phone's own page.
   if (!/^[a-z][a-z0-9+.-]*:/i.test(raw) && (!raw.includes('.') || /\s/.test(raw)))
-    raw = (phoneSettings.browser.SearchUrl || searchUrl + '%s').replace(
-      '%s',
-      encodeURIComponent(raw)
-    );
+    raw = (
+      (!phoneSettings.googleSearch && phoneSettings.browser.SearchUrl) ||
+      searchUrl + '%s'
+    ).replace('%s', encodeURIComponent(raw));
   try {
     const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw);
     const host = url.hostname;

@@ -19,14 +19,8 @@ type Filter = 'all' | 'in' | 'out';
 /** A tab: at least a screen tall, so the ledger's colour runs to the bottom. */
 function Panel({ children }: { children: ReactNode }) {
   return (
-    <PhoneScrollArea h="100%">
-      <Flex
-        direction="column"
-        mih="100%"
-        pt={u(10)}
-        // The ledger takes over AppTemplate's tab bar clearance.
-        mb="calc(-1 * var(--phone-scroll-end, 0px))"
-      >
+    <PhoneScrollArea h="100%" className={classes.ledgerScroll}>
+      <Flex direction="column" flex={1} pt={u(10)}>
         {children}
       </Flex>
     </PhoneScrollArea>

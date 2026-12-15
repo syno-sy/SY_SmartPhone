@@ -92,6 +92,15 @@ local function access(src)
     return a
 end
 
+-- ESX exports can return a fresh Lua table on each call.
+local function currentPlayer(src, a)
+    local player = Framework.GetPlayerObject(src)
+    if not player or player.identifier ~= a.owner then return end
+    local job = player.getJob()
+    if job.name ~= a.job or (a.boss and job.grade_name ~= 'boss') then return end
+    return player
+end
+
 local function locked(key, fn, ...)
     if busy[key] then return end
     busy[key] = true
@@ -122,13 +131,14 @@ local function transfer(src, a, kind, amount)
     local society
     if kind == 'society' then
         TriggerEvent('esx_addonaccount:getSharedAccount', 'society_' .. id, function(account) society = account end)
-        if not society then return end
+        if not society or not society.addMoney then return end
     end
-    if Framework.GetPlayerObject(src) ~= p or p.getJob().name ~= a.job then return end
+    p = currentPlayer(src, a)
+    if not p then return end
     local delta = kind == 'deposit' and amount or -amount
     if delta > 0 then
         if p.getAccount('bank').money < amount then return end
-        p.removeAccountMoney('bank', amount, 'Vault deposit')
+        if p.removeAccountMoney('bank', amount, 'Vault deposit') == false then return end
     end
     local ok, entry = pcall(MySQL.insert.await, [[INSERT INTO sy_bill_movements
         (wallet, amount, actor, kind, created) VALUES (?, ?, ?, ?, UNIX_TIMESTAMP())]],
@@ -138,9 +148,17 @@ local function transfer(src, a, kind, amount)
         return
     end
     if delta < 0 then
-        if society then society.addMoney(amount)
-        elseif Framework.GetPlayerObject(src) == p then p.addAccountMoney('bank', amount, 'Billing payout')
-        else MySQL.update.await('DELETE FROM sy_bill_movements WHERE id = ?', { entry }) return end
+        local recipient = currentPlayer(src, a)
+        local sent, result
+        if recipient and society then
+            sent, result = pcall(society.addMoney, amount)
+        elseif recipient then
+            sent, result = pcall(recipient.addAccountMoney, 'bank', amount, 'Billing payout')
+        end
+        if not sent or result == false then
+            MySQL.update.await('DELETE FROM sy_bill_movements WHERE id = ?', { entry })
+            return
+        end
     end
     return true
 end
@@ -183,10 +201,11 @@ local function settle(src, a, data, owner)
             values = { owner, -total, p.getName(), now }
         }
     end
-    if Framework.GetPlayerObject(src) ~= p or p.getJob().name ~= a.job then return end
+    p = currentPlayer(src, a)
+    if not p then return end
     if not vault then
         if p.getAccount('bank').money < total then return { ok=false, error='funds' } end
-        p.removeAccountMoney('bank', total, 'Phone bills')
+        if p.removeAccountMoney('bank', total, 'Phone bills') == false then return end
     end
     local ok, saved = pcall(MySQL.transaction.await, updates)
     if not ok or not saved then
@@ -234,15 +253,23 @@ end
 local function dashboard(a, mode)
     local company = mode == 'company'
     local out = { ok=true, people={}, title=company and a.label or a.player.getName() }
+    local granted = {}
+    if mode == 'admin' or company and a.boss then
+        out.access = MySQL.query.await('SELECT id, owner, display_name AS name FROM sy_bill_access WHERE scope=?',
+            { company and 'job:' .. a.job or 'individual' })
+        for _, grant in ipairs(out.access) do
+            granted[grant.owner] = true
+            grant.owner = nil
+        end
+    end
     for _, id in ipairs(GetPlayers()) do
         local p = Framework.GetPlayerObject(tonumber(id))
         if p and p.identifier ~= a.owner then
-            out.people[#out.people+1] = { id=tonumber(id), name=p.getName(), employee=p.getJob().name == a.job }
+            out.people[#out.people+1] = {
+                id=tonumber(id), name=p.getName(), employee=p.getJob().name == a.job,
+                authorized=granted[p.identifier]
+            }
         end
-    end
-    if mode == 'admin' or company and a.boss then
-        out.access = MySQL.query.await('SELECT id, display_name AS name FROM sy_bill_access WHERE scope=?',
-            { company and 'job:' .. a.job or 'individual' })
     end
     if mode == 'admin' then
         out.stateRevenue = tonumber(MySQL.scalar.await([[
@@ -253,10 +280,14 @@ local function dashboard(a, mode)
         return out
     end
     local condition = company and 'business=?' or 'business IS NULL AND creator=?'
-    out.invoices = MySQL.query.await([[SELECT id, issuer, reason, amount, issued, deadline, paid,
+    out.invoices = MySQL.query.await([[SELECT id, issuer, reason, amount, issued, deadline, paid, creator,
         overdue, vat, commission, employee, customer FROM sy_phone_bills WHERE ]] .. condition ..
         ' ORDER BY id DESC', { company and a.job or a.owner })
-    for _, bill in ipairs(out.invoices) do price(bill, os.time()) end
+    for _, bill in ipairs(out.invoices) do
+        price(bill, os.time())
+        bill.canCancel = not bill.paid and (a.boss or bill.creator == a.owner)
+        bill.creator = nil
+    end
     if company and a.boss then
         out.balance = balance(a.job, true)
         out.taxes = list('job:' .. a.job)
@@ -317,9 +348,11 @@ end
 for _, action in ipairs({'list','manage','pay'}) do
     lib.callback.register('SY_SmartPhone:server:bills:' .. action, function(src, data)
         local fail = { ok=false }
-        if not ready or type(data) ~= 'table' or TooSoon(src,'billing:' .. action,100) then return fail end
+        if not ready or type(data) ~= 'table' then return fail end
+        local request = action == 'manage' and data.action == 'view' and 'view' or action
+        if TooSoon(src, 'billing:' .. request, 100) then return fail end
         local a = access(src)
-        if not a or Framework.GetPlayerObject(src) ~= a.player then return fail end
+        if not a or not currentPlayer(src, a) then return fail end
         if action == 'list' then
             return { ok=true,rows=list(a.owner), admin=a.admin,company=a.company,boss=a.boss,
                 individual=a.individual, earnings=balance(a.owner,false), rate=cfg.TaxRate,

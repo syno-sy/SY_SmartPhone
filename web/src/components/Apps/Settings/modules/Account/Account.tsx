@@ -5,6 +5,7 @@ import {
   usePhoneUiConfigStore,
   type PhoneAccount,
 } from '../../../../../stores/phoneUiConfig';
+import { PhoneNumber } from '../../../../PhoneNumber';
 import {
   SettingsGlyph,
   SettingsGroup,
@@ -22,16 +23,17 @@ const FIELDS = [
 ] as const;
 
 /** The account page shows a profile card and one editable row per field. */
-function Account({ onBack }: { onBack: () => void }) {
+function Account({ onBack, pickPhoto }: { onBack: () => void; pickPhoto: () => void }) {
   const { t } = useLocales();
   const { openTextModal } = usePhoneModal();
-  const { phoneAccount } = usePhoneUiConfigStore();
+  const { phoneAccount, quickControls } = usePhoneUiConfigStore();
 
   async function edit(key: keyof PhoneAccount, label: string) {
+    if (key === 'avatar') return pickPhoto();
     const value = await openTextModal({
       title: label,
       initialValue: phoneAccount[key] ?? '',
-      placeholder: key === 'avatar' ? 'https://example.com/avatar.png' : label,
+      placeholder: label,
       confirmLabel: t('common.save'),
     });
     const next = value?.trim();
@@ -64,9 +66,14 @@ function Account({ onBack }: { onBack: () => void }) {
               value={
                 key === 'avatar' ? (
                   <img className={classes.appIcon} src={phoneAccount.avatar} alt="" />
+                ) : key === 'number' ? (
+                  <PhoneNumber value={phoneAccount.number} own />
                 ) : (
                   phoneAccount[key]
                 )
+              }
+              disabled={
+                key === 'number' && (quickControls.hideNumber || quickControls.streamerMode)
               }
               onClick={() => void edit(key, t(labelKey))}
             />

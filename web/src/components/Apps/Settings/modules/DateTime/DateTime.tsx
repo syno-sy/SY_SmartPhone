@@ -39,7 +39,7 @@ const SOURCES = [
 /** Date & Time settings show a live clock, the clock source and the 24/12-hour format. */
 function DateTime({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
-  const { timeLabel, dateLabel } = usePhoneTime();
+  const { hour12, timeLabel, dateLabel } = usePhoneTime();
   const { timeDisplay, timeFormat } = usePhoneUiConfigStore();
   const source = SOURCES.find((s) => s.id === timeDisplay) ?? SOURCES[0];
   const sample = (format: '24' | '12') =>
@@ -52,7 +52,9 @@ function DateTime({ onBack }: { onBack: () => void }) {
   return (
     <SettingsPage title={t('settings.dateTime')} onBack={onBack}>
       <div className={classes.langHero}>
-        <b>{timeLabel}</b>
+        <b>
+          <span className={hour12 ? classes.shortClock : undefined}>{timeLabel}</span>
+        </b>
         <span className={classes.dim}>{dateLabel}</span>
         <span className={classes.notifChip}>
           <Icon icon={source.icon} aria-hidden="true" />

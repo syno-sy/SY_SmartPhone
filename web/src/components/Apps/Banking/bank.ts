@@ -50,10 +50,12 @@ export function useBank() {
     if (active) void reload();
   }, [active, reload]);
 
-  const history: NamedTransaction[] = (data?.history ?? []).map((item) => ({
-    ...item,
-    name: findContact(contacts, item.number)?.name ?? item.number,
-  }));
+  const history: NamedTransaction[] = (Array.isArray(data?.history) ? data.history : []).map(
+    (item) => ({
+      ...item,
+      name: findContact(contacts, item.number)?.name ?? item.number,
+    })
+  );
 
   return {
     loaded: data !== null,

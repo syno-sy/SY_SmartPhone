@@ -116,7 +116,7 @@ export default function LockScreen({
     const id = window.setTimeout(() => setClearArmed(false), 3000);
     return () => window.clearTimeout(id);
   }, [clearArmed]);
-  const { timeLabel, dateLabel } = usePhoneTime();
+  const { hour12, timeLabel, dateLabel } = usePhoneTime();
 
   const effectivePinLength = useMemo(() => {
     const parsed = Number(pinLength);
@@ -282,7 +282,9 @@ export default function LockScreen({
           <>
             <div className={classes.clockBlock}>
               <Text className={classes.date}>{dateLabel}</Text>
-              <Text className={classes.time}>{timeLabel}</Text>
+              <Text className={classes.time} data-hour12={hour12 || undefined}>
+                {timeLabel}
+              </Text>
             </div>
           </>
         )}

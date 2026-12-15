@@ -236,72 +236,31 @@ local function getRepeatTimeout()
     return math.floor(timeout)
 end
 
-local function safeRemoveFromVoiceCall(callId)
-    if not callId then
-        return
-    end
-
-    if GetResourceState('pma-voice') ~= 'started' then
-        return
-    end
-
-    pcall(function()
-        exports['pma-voice']:removePlayerFromCall(callId)
-    end)
-end
-
-local function safeAddToVoiceCall(callId)
-    if not callId then
-        return
-    end
-
-    if GetResourceState('pma-voice') ~= 'started' then
-        return
-    end
-
-    pcall(function()
-        exports['pma-voice']:addPlayerToCall(callId)
-    end)
-end
-
--- Call mute works on the listening side: each member silences a muted peer with pma-voice.
+-- Call mute works on the listening side: each member silences a muted peer (modules/voice).
 local mutedPeers = {}
 local speakerRestore = nil
 
 local function setPeerMuted(id, muted, inCall)
     if (mutedPeers[id] == true) == muted then return end
     mutedPeers[id] = muted or nil
-    if GetResourceState('pma-voice') ~= 'started' then return end
-
-    pcall(function()
-        local voice = exports['pma-voice']
-        if (voice:isPlayerMuted(id) == true) ~= muted then
-            voice:toggleMutePlayer(id)
-        end
-        if not muted and inCall then
-            MumbleSetVolumeOverrideByServerId(id, voice:getCallVolume() / 100)
-        end
-    end)
+    PhoneVoice.setPeerMuted(id, muted, muted or inCall)
 end
 
 -- shortcut: speaker only raises the call volume for you, nearby players do not hear the call.
 local function setSpeaker(on)
-    if GetResourceState('pma-voice') ~= 'started' then return false end
-
-    pcall(function()
-        local voice = exports['pma-voice']
-        if on and not speakerRestore then
-            speakerRestore = voice:getCallVolume()
-            voice:setCallVolume(100)
-        elseif not on and speakerRestore then
-            voice:setCallVolume(speakerRestore)
-            speakerRestore = nil
-        end
-    end)
+    if on and not speakerRestore then
+        local volume = PhoneVoice.getCallVolume()
+        if not volume then return false end
+        speakerRestore = volume
+        PhoneVoice.setCallVolume(100)
+    elseif not on and speakerRestore then
+        PhoneVoice.setCallVolume(speakerRestore)
+        speakerRestore = nil
+    end
 
     -- setCallVolume resets every call volume, so silence muted peers again.
     for id in pairs(mutedPeers) do
-        MumbleSetVolumeOverrideByServerId(id, 0.0)
+        PhoneVoice.setPeerMuted(id, true, true)
     end
     return speakerRestore ~= nil
 end
@@ -795,7 +754,7 @@ local function finishCall(phoneData, offerVoicemailAfter)
     local target = phoneData.CallData.TargetData
     local anonymous = phoneData.CallData.Anonymous
     if phoneData.CallData.CallType == 'ongoing' then
-        safeRemoveFromVoiceCall(phoneData.CallData.CallId)
+        PhoneVoice.leave(phoneData.CallData.CallId)
     end
 
     resetCallData(phoneData)
@@ -858,7 +817,7 @@ function AnswerCall(skipServerSync)
         CreateThread(function()
             local sent = false
             while phoneData.CallData.AnsweredCall do
-                local talking = not phoneData.CallData.Muted and NetworkIsPlayerTalking(PlayerId())
+                local talking = not phoneData.CallData.Muted and PhoneVoice.isTalking()
                 if talking ~= sent then
                     sent = talking
                     SendNUIMessage({ action = 'phone:callTalk', data = { id = 'me', talking = talking } })
@@ -875,7 +834,7 @@ function AnswerCall(skipServerSync)
             TriggerServerEvent('SY_SmartPhone:server:AnswerCall', phoneData.CallData)
         end
 
-        safeAddToVoiceCall(phoneData.CallData.CallId)
+        PhoneVoice.join(phoneData.CallData.CallId)
         return
     end
 

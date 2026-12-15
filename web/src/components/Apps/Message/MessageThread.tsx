@@ -6,6 +6,7 @@ import { isVideoUrl } from '../../../utils/cdn';
 import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { Glass } from '../../Glass';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import { BackButton, PillButton } from '../../PillButton/PillButton';
 import type { PhoneContact } from '../Phone/phone.types';
 import { ContactCard, LocationCard, MoneyCard, VoiceCard } from './AttachmentCards';
@@ -459,8 +460,14 @@ export default function MessageThread({
         <Glass className={classes.who}>
           <MessageAvatar name={title} src={avatar} size={38} group={group} />
           <span className={classes.whoText}>
-            <span className={classes.whoName}>{title}</span>
-            {subtitle && <span className={classes.whoSub}>{subtitle}</span>}
+            <span className={classes.whoName}>
+              <PhoneNumber value={title} />
+            </span>
+            {subtitle && (
+              <span className={classes.whoSub}>
+                <PhoneNumber value={subtitle} />
+              </span>
+            )}
           </span>
         </Glass>
         {onInfo && (
@@ -490,7 +497,9 @@ export default function MessageThread({
           ) : messages.length === 0 && !error ? (
             <div className={classes.threadEmpty}>
               <MessageAvatar name={title} src={avatar} size={72} group={group} />
-              <b>{title}</b>
+              <b>
+                <PhoneNumber value={title} />
+              </b>
               <span>{t('message.noMessagesInConversation')}</span>
             </div>
           ) : (
@@ -544,7 +553,9 @@ export default function MessageThread({
                       })}
                     >
                       {showSender && (
-                        <span className={classes.sender}>{senderName(message.sender_phone)}</span>
+                        <span className={classes.sender}>
+                          <PhoneNumber value={senderName(message.sender_phone)} />
+                        </span>
                       )}
                       {message.forwarded === 1 && !message.is_deleted && (
                         <span className={classes.forwarded}>

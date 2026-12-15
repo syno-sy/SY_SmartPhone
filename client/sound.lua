@@ -11,7 +11,7 @@ PhoneSound = {}
 local clampVolume = ClampVolume
 
 local function maxLoopMs()
-    local seconds = tonumber(Config.Sounds and Config.Sounds.maxLoopSeconds) or 60
+    local seconds = tonumber(Config.Notifications.RingtoneTtl) or 60
     return math.max(5, seconds) * 1000
 end
 
@@ -23,11 +23,16 @@ local function audible(name)
     return name
 end
 
-local function play(id, name, volume, loop)
+-- url: another player's custom ringtone (Config.CustomMp3). remote: how a nearby phone sounds.
+local function play(id, name, volume, loop, url, remote)
     if type(id) ~= 'string' or not PhoneSounds[name] then return false end
     SendNUIMessage({
         action = 'sound:play',
-        data = { id = id, file = name, volume = clampVolume(volume), loop = loop == true, maxMs = maxLoopMs() }
+        data = {
+            id = id, file = name, volume = clampVolume(volume), loop = loop == true, maxMs = maxLoopMs(),
+            url = Config.CustomMp3 and type(url) == 'string' and url:find('^https://') and url or nil,
+            remote = remote,
+        }
     })
     return true
 end
@@ -42,8 +47,8 @@ function PhoneSound.Stop(id)
     SendNUIMessage({ action = 'sound:stop', data = { id = id } })
 end
 
-local function setVolume(id, volume)
-    SendNUIMessage({ action = 'sound:volume', data = { id = id, volume = clampVolume(volume) } })
+local function setVolume(id, volume, remote)
+    SendNUIMessage({ action = 'sound:volume', data = { id = id, volume = clampVolume(volume), remote = remote } })
 end
 
 --- Plays a sound here and for players near this one.
@@ -63,16 +68,47 @@ end
 local remote = {}
 local tracking = false
 
+local function inCall()
+    return PhoneData and PhoneData.CallData and PhoneData.CallData.InCall == true
+end
+
+-- How another player's phone sounds here (Config.Notifications): the volume by distance,
+-- lowered while you are on a call (DuckLowerLevel), panned to its side (SpatialEnabled) and
+-- muffled through a car's body (MuffleInVehicle, LowpassEnabled, LowpassCutoff).
 local function nearbyVolume(entry)
     local player = GetPlayerFromServerId(entry.source)
     if player == -1 then return 0 end
     local ped = GetPlayerPed(player)
     if ped == 0 then return 0 end
-    local distance = #(GetEntityCoords(PlayerPedId()) - GetEntityCoords(ped))
+    local me = PlayerPedId()
+    local distance = #(GetEntityCoords(me) - GetEntityCoords(ped))
     if distance >= entry.maxDistance then return 0 end
     -- Quieter with distance; the curve keeps it audible until near the edge.
     local falloff = 1 - (distance / entry.maxDistance)
-    return entry.volume * falloff * falloff
+    local volume = entry.volume * falloff * falloff
+    if inCall() then volume = volume * clampVolume(Config.Notifications.DuckLowerLevel) end
+    return volume, ped, me
+end
+
+local function remoteEffects(ped, me)
+    local options = Config.Notifications
+    local effects = {}
+    if options.SpatialEnabled and ped then
+        local offset = GetOffsetFromEntityGivenWorldCoords(me, GetEntityCoords(ped))
+        local length = math.max(1.0, #vector2(offset.x, offset.y))
+        effects.pan = math.max(-1.0, math.min(1.0, offset.x / length))
+    end
+    if options.LowpassEnabled and options.MuffleInVehicle and ped then
+        local myCar, theirCar = GetVehiclePedIsIn(me, false), GetVehiclePedIsIn(ped, false)
+        if myCar ~= theirCar and (myCar ~= 0 or theirCar ~= 0) then
+            effects.lowpass = math.max(200, tonumber(options.LowpassCutoff) or 1400)
+        end
+    end
+    return effects
+end
+
+local function checkInterval()
+    return math.max(100, tonumber(Config.Notifications.DistanceCheckInterval) or 250)
 end
 
 -- One thread for every remote looping sound, only while there are any.
@@ -87,14 +123,16 @@ local function startTracking()
                     remote[key] = nil
                     PhoneSound.Stop(key)
                 else
-                    local volume = nearbyVolume(entry)
-                    if math.abs(volume - entry.current) >= 0.02 then
-                        entry.current = volume
-                        setVolume(key, volume)
+                    local volume, ped, me = nearbyVolume(entry)
+                    local effects = remoteEffects(ped, me)
+                    local pan, lowpass = effects.pan or 0, effects.lowpass or 0
+                    if math.abs(volume - entry.current) >= 0.02 or math.abs(pan - entry.pan) >= 0.1 or lowpass ~= entry.lowpass then
+                        entry.current, entry.pan, entry.lowpass = volume, pan, lowpass
+                        setVolume(key, volume, effects)
                     end
                 end
             end
-            Wait(250)
+            Wait(checkInterval())
         end
         tracking = false
     end)
@@ -104,7 +142,7 @@ local function remoteKey(source, id)
     return ('remote:%s:%s'):format(source, id)
 end
 
-RegisterNetEvent('SY_SmartPhone:client:sound:nearby', function(source, id, name, volume, loop, maxDistance)
+RegisterNetEvent('SY_SmartPhone:client:sound:nearby', function(source, id, name, volume, loop, maxDistance, url)
     if type(id) ~= 'string' or not PhoneSounds[name] then return end
     local key = remoteKey(source, id)
     local entry = {
@@ -114,8 +152,10 @@ RegisterNetEvent('SY_SmartPhone:client:sound:nearby', function(source, id, name,
         current = 0,
         expires = GetGameTimer() + maxLoopMs()
     }
-    entry.current = nearbyVolume(entry)
-    play(key, name, entry.current, loop)
+    local current, ped, me = nearbyVolume(entry)
+    local effects = remoteEffects(ped, me)
+    entry.current, entry.pan, entry.lowpass = current, effects.pan or 0, effects.lowpass or 0
+    play(key, name, entry.current, loop, url, effects)
 
     if loop then
         remote[key] = entry

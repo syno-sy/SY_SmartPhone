@@ -16,6 +16,7 @@ import { useLocales } from '../../providers/LocaleProvider';
 import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
 import { PhoneModalProvider } from '../../providers/PhoneModalProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
+import { settings as phoneSettings } from '../../publicConfig';
 import { useBrightnessStore } from '../../stores/brightness';
 import { subscribeLockScreen } from '../../stores/lockScreen';
 import { setMessageUnreadFromChannels, setMessageUnreadTotal } from '../../stores/messageUnread';
@@ -445,7 +446,8 @@ export default function PhoneLayout() {
     appId: string;
   } | null>(null);
   const requiredPassword = homePassword.trim();
-  const isPasswordEnabled = requiredPassword.length > 0;
+  // Config.AdminBypassLock: an admin opens any phone without its passcode.
+  const isPasswordEnabled = requiredPassword.length > 0 && !phoneSettings.adminBypassLock;
   const pinLength = requiredPassword.length > 0 ? requiredPassword.length : 6;
   const needsSetup = !setupFinished;
   const isLocked = !needsSetup && !isUnlocked;

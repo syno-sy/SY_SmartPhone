@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import { Box, Center, Group, Paper, Progress, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import { setStatusBarOverride } from '../../../stores/statusBar';
 import { phoneLength as u } from '../../../theme/theme';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
@@ -49,6 +50,15 @@ export default function Weather() {
   const next = weatherCondition(weather.nextCondition);
   const rain = Math.round(Math.max(0, Math.min(1, weather.rain ?? 0)) * 100);
   const wind = weather.wind ?? 0;
+  const { Sunrise, Sunset } = phoneSettings.weather;
+  const sunTime = (time: { hour: number; minute: number }) =>
+    clock(time.hour).replace(':00', ':' + String(time.minute).padStart(2, '0'));
+  const nextNote =
+    weather.nextInMinutes !== undefined
+      ? t('weather.inMinutes', { count: weather.nextInMinutes })
+      : weather.nextCondition === weather.condition
+        ? t('weather.stable')
+        : undefined;
   const cards = [
     {
       id: 'feels',
@@ -73,7 +83,7 @@ export default function Weather() {
     {
       id: night(hour) ? 'sunrise' : 'sunset',
       icon: 'solar:sun-bold',
-      value: clock(night(hour) ? 6 : 19),
+      value: sunTime(night(hour) ? Sunrise : Sunset),
       sun: true,
     },
     { id: 'rain', icon: 'solar:cloud-rain-bold', value: rain + '%', bar: rain, live: true },
@@ -88,7 +98,7 @@ export default function Weather() {
       id: 'next',
       icon: 'solar:clock-circle-bold',
       value: t(next.label),
-      note: weather.nextCondition === weather.condition ? t('weather.stable') : undefined,
+      note: nextNote,
       live: true,
     },
   ];
@@ -104,7 +114,7 @@ export default function Weather() {
         <Stack align="center" gap={u(3)} className={classes.hero}>
           <Group gap={u(4)} className={classes.label}>
             <Icon icon="solar:map-point-bold" />
-            {t('weather.location')}
+            {weather.region || t('weather.location')}
           </Group>
           <Text fz={u(32)} fw={500} lh={1.1}>
             {weather.zone || t('apps.weather')}

@@ -33,7 +33,11 @@ export const night = (hour: number) =>
 export function useForecast(weather?: { condition: string; hour?: number }) {
   const { hours } = usePhoneTime();
   const { timeFormat } = usePhoneUiConfigStore();
-  const [unit, setUnit] = useLocalStorage({ key: 'sy-weather-unit', defaultValue: '°C' });
+  // The player's own choice wins; Config.Weather.Units is the default.
+  const [unit, setUnit] = useLocalStorage({
+    key: 'sy-weather-unit',
+    defaultValue: phoneSettings.weather.Units === 'imperial' ? '°F' : '°C',
+  });
   const profile = climate.get(weather?.condition ?? '');
   if (!profile || !weather) return null;
   const hour = weather.hour ?? hours;

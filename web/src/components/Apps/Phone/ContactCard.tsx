@@ -1,5 +1,6 @@
 import { Icon } from '@iconify/react';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { PhoneNumber } from '../../PhoneNumber';
 import { BackButton, PillButton } from '../../PillButton/PillButton';
 import { PillSwitch } from '../../Switch/PillSwitch';
 import MessageAvatar from '../Message/MessageAvatar';
@@ -46,10 +47,12 @@ export default function ContactCard({
 
       <div className={classes.hero}>
         <MessageAvatar name={title} size={104} />
-        <span className={classes.heroName}>{title}</span>
+        <span className={classes.heroName}>
+          <PhoneNumber value={title} />
+        </span>
         {title !== number && (
-          <span data-number className={classes.heroNumber}>
-            {number}
+          <span className={classes.heroNumber}>
+            <PhoneNumber value={number} />
           </span>
         )}
       </div>

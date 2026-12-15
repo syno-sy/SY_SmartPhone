@@ -1,6 +1,5 @@
 /* Glass pill with a sliding thumb under the labels. */
-.root {
-  composes: root from '../Glass/Glass.module.css';
+.root.root {
   --sc-radius: calc(22 * var(--u));
   --sc-padding: calc(4 * var(--u));
   --sc-thumb: #ffffff24;

@@ -5,6 +5,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PHONE_DRAWER_LAYER } from '../../PhoneDrawer/PhoneDrawer';
+import { PhoneNumber } from '../../PhoneNumber';
 import type { PhoneContact } from '../Phone/phone.types';
 import { AttachmentMenu, type AttachmentKind } from './AttachmentPanels';
 import {
@@ -243,7 +244,9 @@ function SheetBody({
               }}
             >
               <MessageAvatar name={recipient.name} size={24} />
-              <span className={classes.chipName}>{recipient.name}</span>
+              <span className={classes.chipName}>
+                <PhoneNumber value={recipient.name} />
+              </span>
               <Icon icon="mingcute:close-line" className={classes.chipRemove} />
             </UnstyledButton>
           ))}
@@ -344,8 +347,8 @@ function SheetBody({
               <MessageAvatar name={contact.name} size={42} />
               <span className={classes.suggestText}>
                 <span className={classes.suggestName}>{contact.name}</span>
-                <span data-number className={classes.suggestSub}>
-                  {contact.number}
+                <span className={classes.suggestSub}>
+                  <PhoneNumber value={contact.number} />
                 </span>
               </span>
             </UnstyledButton>

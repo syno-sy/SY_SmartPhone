@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react';
 import { ActionIcon, Box, Button, Group, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import { phoneLength as u } from '../../../theme/theme';
 import { MediaGrid } from '../../MediaGrid/MediaGrid';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
@@ -10,10 +11,11 @@ import MessageAvatar from '../Message/MessageAvatar';
 import { AccountSheet, darkSheet } from './Account';
 import { usePosts, type Person, type Post, type Profile } from './api';
 import { Follow, Name, type Mode } from './People';
+import type { StoryRing } from './Stories';
 import classes from './Framez.module.css';
 
 type Props = {
-  viewed: boolean;
+  ring: StoryRing;
   id?: number;
   own?: ReturnType<typeof usePosts>;
   preview: (src: string) => void;
@@ -34,7 +36,7 @@ function Other(props: Props) {
 }
 function ProfileBody({
   page,
-  viewed,
+  ring,
   preview,
   onOpenPost,
   connections,
@@ -73,7 +75,13 @@ function ProfileBody({
   return (
     <PhoneScrollArea h="100%">
       <Stack gap={u(22)} className={classes.profile}>
-        <Stack gap={u(12)} px={u(20)}>
+        {/* Config.DefaultBannerPhoto, faded in behind the profile header. */}
+        <Box
+          aria-hidden
+          className={classes.banner}
+          style={{ backgroundImage: `url("${phoneSettings.defaultBannerPhoto}")` }}
+        />
+        <Stack gap={u(12)} px={u(20)} className={classes.profileHead}>
           <Group justify="space-between" h={u(44)}>
             {back && <BackButton onClick={back} />}
             {profile.mine && (
@@ -95,7 +103,7 @@ function ProfileBody({
             aria-label={t('framez.photo')}
             onClick={() => profile.avatar && preview(profile.avatar)}
             className={classes.portrait}
-            data-viewed={viewed}
+            data-story={ring}
           >
             <MessageAvatar name={profile.username} src={profile.avatar} size={104} />
           </UnstyledButton>

@@ -110,7 +110,12 @@
   background: var(--settings-card);
 }
 
-.profileMain {
+.accountLink {
+  flex: 1;
+  min-width: 0;
+}
+.profileMain,
+.accountLink {
   display: flex;
   align-items: center;
   gap: calc(14 * var(--u));
@@ -1015,4 +1020,9 @@
   margin-top: calc(6 * var(--u));
   font-size: calc(26 * var(--u));
   font-weight: 600;
+}
+
+.shortClock {
+  font-size: 0.68em;
+  white-space: nowrap;
 }

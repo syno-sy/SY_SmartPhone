@@ -1,3 +1,5 @@
+import { settings as phoneSettings } from '../../../publicConfig';
+
 // Shapes of attachment message content. The server stores them as JSON strings
 // (see sanitizeContent in server/apps/message.lua); older rows may hold plain text.
 
@@ -82,8 +84,9 @@ export function parseVoice(content: string | null): VoiceContent | null {
   return { src, duration: Math.max(0, Math.round(num(data?.duration) ?? 0)) };
 }
 
+/** An amount in Config.Currency, rounded to whole units. */
 export function formatMoney(amount: number) {
-  return `$${Math.round(amount).toLocaleString('en-US')}`;
+  return phoneSettings.currency + Math.round(amount).toLocaleString('en-US');
 }
 
 export function formatDuration(seconds: number) {

@@ -1,11 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Button, Loader, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import { phoneLength as u } from '../../../theme/theme';
+import { fetchNui } from '../../../utils/fetchNui';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import classes from './Browser.module.css';
 
-type Result = { title: string; url: string };
+type Result = { title: string; url: string; snippet?: string };
+
+/** Google results come through the server, which keeps the API key (server/browser.lua). */
+async function searchGoogle(query: string): Promise<Result[]> {
+  const response = await fetchNui<{ ok: boolean; results?: Result[] }>(
+    'browser:search',
+    { query },
+    { ok: true, results: [{ title: query, url: 'https://www.google.com', snippet: query }] }
+  );
+  if (!response?.ok) throw new Error('search failed');
+  return (response.results ?? []).filter((item) => item.url.startsWith('https://'));
+}
 
 export function SearchResults({ query, onOpen }: { query: string; onOpen: (url: string) => void }) {
   const { t } = useLocales();
@@ -18,6 +31,11 @@ export function SearchResults({ query, onOpen }: { query: string; onOpen: (url: 
     setResults(null);
     async function search() {
       try {
+        if (phoneSettings.googleSearch) {
+          const found = await searchGoogle(query);
+          if (current) setResults(found);
+          return;
+        }
         const params = new URLSearchParams({
           action: 'opensearch',
           search: query,
@@ -52,7 +70,9 @@ export function SearchResults({ query, onOpen }: { query: string; onOpen: (url: 
   return (
     <PhoneScrollArea flex={1} mih={0}>
       <Stack p={u(18)} gap={u(15)}>
-        <Text className={classes.heading}>{t('browser.search')}</Text>
+        <Text className={classes.heading}>
+          {t(phoneSettings.googleSearch ? 'browser.searchWeb' : 'browser.search')}
+        </Text>
         <Text truncate>{query}</Text>
         {!results ? (
           <Loader size="sm" />
@@ -67,6 +87,11 @@ export function SearchResults({ query, onOpen }: { query: string; onOpen: (url: 
               <Text c="blue" fz={u(17)}>
                 {item.title}
               </Text>
+              {item.snippet && (
+                <Text fz={u(13)} lineClamp={2}>
+                  {item.snippet}
+                </Text>
+              )}
               <Text truncate c="dimmed" fz={u(12)}>
                 {item.url}
               </Text>

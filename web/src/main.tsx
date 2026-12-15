@@ -2,7 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import '../font/RobotoFonts/Roboto.css';
-import '@mantine/core/styles.css';
+// Layered, so the phone's own styles always win over Mantine's, whatever order the build
+// puts the CSS in (unlayered rules beat layered ones). Without it the game build lost to
+// Mantine: drawers sized to the game window and padded rows lost their padding.
+import '@mantine/core/styles.layer.css';
 import './index.css';
 
 import { addCollection, type IconifyJSON } from '@iconify/react';

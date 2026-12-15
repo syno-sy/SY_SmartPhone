@@ -1,13 +1,6 @@
-local gta = GetGameName() == 'gta5'
+-- The FiveM client reports 'fivem' (RedM: 'redm'), not 'gta5'.
+local gta = GetGameName() ~= 'redm'
 local lastStation
-
-local conditions = {
-    [`EXTRASUNNY`] = 'clear', [`CLEAR`] = 'clear', [`NEUTRAL`] = 'clear',
-    [`CLOUDS`] = 'clouds', [`OVERCAST`] = 'clouds', [`CLEARING`] = 'clouds',
-    [`SMOG`] = 'haze', [`FOGGY`] = 'haze', [`HALLOWEEN`] = 'haze',
-    [`RAIN`] = 'rain', [`THUNDER`] = 'storm',
-    [`SNOW`] = 'snow', [`SNOWLIGHT`] = 'snow', [`BLIZZARD`] = 'snow', [`XMAS`] = 'snow',
-}
 
 local function stationName(value)
     local name = ToStrictString(value)
@@ -28,14 +21,7 @@ RegisterNUICallback('widgets:read', function(data, cb)
     local result = {}
     if gta and type(data) == 'table' then
         if data.weather == true and cache.ped then
-            result.weather = {
-                condition = conditions[GetPrevWeatherTypeHashName()] or 'unknown',
-                nextCondition = conditions[GetNextWeatherTypeHashName()],
-                wind = GetWindSpeed() * 3.6,
-                rain = GetRainLevel(),
-                hour = GetClockHours(),
-                zone = GetPhoneZone(GetEntityCoords(cache.ped)),
-            }
+            result.weather = PhoneWeather.read(cache.ped)
         end
         if data.music == true then result.radio = radioState(cache.vehicle) end
     end

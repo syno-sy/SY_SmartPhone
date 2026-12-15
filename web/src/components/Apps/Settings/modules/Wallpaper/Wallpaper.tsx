@@ -40,7 +40,7 @@ const SOURCES = [
 /** Wallpaper settings show previews, image sources, and built-in wallpapers. */
 function Wallpaper({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
-  const { timeLabel, dateLabel } = usePhoneTime();
+  const { hour12, timeLabel, dateLabel } = usePhoneTime();
   const { wallpaperSrc, setWallpaper } = useWallpaperStore();
   const { openDrawer, closeDrawer } = usePhoneDrawer();
   const current = WallpaperData.find((w) => w.src === wallpaperSrc);
@@ -71,7 +71,9 @@ function Wallpaper({ onBack }: { onBack: () => void }) {
       ) : (
         <>
           <small>{dateLabel}</small>
-          <b>{timeLabel}</b>
+          <b>
+            <span className={hour12 ? classes.shortClock : undefined}>{timeLabel}</span>
+          </b>
         </>
       )}
     </span>
@@ -126,7 +128,9 @@ function Wallpaper({ onBack }: { onBack: () => void }) {
               onClick={() => void setWallpaper(w.src)}
               aria-label={t('settings.wallpaperNumber', { number: w.id })}
             >
-              <b>{timeLabel}</b>
+              <b>
+                <span className={hour12 ? classes.shortClock : undefined}>{timeLabel}</span>
+              </b>
             </button>
           ))}
         </div>

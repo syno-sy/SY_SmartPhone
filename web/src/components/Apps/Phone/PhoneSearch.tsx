@@ -1,5 +1,6 @@
 import { Icon } from '@iconify/react';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { PhoneNumber } from '../../PhoneNumber';
 import MessageAvatar from '../Message/MessageAvatar';
 import type { PhoneActions } from './Phone';
 import type { PhoneContact, RecentCall } from './phone.types';
@@ -50,7 +51,9 @@ export default function PhoneSearch({
               <MessageAvatar name={contact.name} size={44} />
               <span className={classes.text}>
                 <b>{contact.name}</b>
-                <em data-number>{contact.number}</em>
+                <em>
+                  <PhoneNumber value={contact.number} />
+                </em>
               </span>
               <span
                 role="button"
@@ -84,7 +87,9 @@ export default function PhoneSearch({
               >
                 <MessageAvatar name={name} size={44} />
                 <span className={classes.text}>
-                  <b>{name}</b>
+                  <b>
+                    <PhoneNumber value={name} />
+                  </b>
                   <em>
                     {t(`phone.kind.${call.type}`)} · {clock(call.date) || call.time}
                   </em>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Skeleton } from '@mantine/core';
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { getMicChoice, setMicChoice, type MicChoice } from '../../../../../utils/microphone';
 import {
@@ -15,23 +16,31 @@ import classes from '../../Settings.module.css';
 function Microphone({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const [choice, setChoice] = useState(getMicChoice);
-  const [devices, setDevices] = useState<MicChoice[]>([]);
+  const [devices, setDevices] = useState<MicChoice[] | null>(null);
 
   useEffect(() => {
     // Labels are empty until the page has had mic access once; then show a numbered name.
-    navigator.mediaDevices
-      ?.enumerateDevices()
-      .then((list) =>
-        setDevices(
-          list
-            .filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default')
-            .map((d, i) => ({
-              id: d.deviceId,
-              label: d.label || `${t('settings.microphone')} ${i + 1}`,
-            }))
-        )
+    let active = true;
+    void (navigator.mediaDevices?.enumerateDevices?.() ?? Promise.resolve([]))
+
+      .then(
+        (list) =>
+          active &&
+          setDevices(
+            list
+              .filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default')
+              .map((d, i) => ({
+                id: d.deviceId,
+                label: d.label || `${t('settings.microphone')} ${i + 1}`,
+              }))
+          )
       )
-      .catch(() => setDevices([]));
+      .catch(() => {
+        if (active) setDevices([]);
+      });
+    return () => {
+      active = false;
+    };
   }, [t]);
 
   const pick = (next: MicChoice | null) => {
@@ -53,7 +62,14 @@ function Microphone({ onBack }: { onBack: () => void }) {
 
       <SettingsSection label={t('settings.inputDevices')}>
         <SettingsGroup>
-          {devices.length === 0 ? (
+          {devices === null ? (
+            [65, 48, 58].map((width) => (
+              <SettingsItem
+                key={width}
+                label={<Skeleton height="0.85em" width={width + '%'} radius="md" />}
+              />
+            ))
+          ) : devices.length === 0 ? (
             <SettingsItem
               label={<span className={classes.dim}>{t('settings.noMicrophone')}</span>}
             />

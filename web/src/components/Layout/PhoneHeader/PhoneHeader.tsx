@@ -94,14 +94,14 @@ export default function PhoneHeader({
   const { level: batteryPercentage, charging: batteryCharging } = useBattery();
   // Full bars until Lua reports one (or when Config.CellTower is off).
   const signal = useSignalLevel();
-  const { timeLabel } = usePhoneTime();
+  const { timeLabel, hour12 } = usePhoneTime();
   return (
     <>
       <div
         data-island-wide={islandWide || undefined}
         className={`${classes.phoneHeader} ${statusBarStyle === 'dark' && !controlCenterOpen ? classes.phoneHeaderDark : classes.phoneHeaderLight}`}
       >
-        <Text className={classes.headerText} fw={700}>
+        <Text className={classes.headerText} data-hour12={hour12 || undefined} fw={700}>
           {timeLabel}
         </Text>
 

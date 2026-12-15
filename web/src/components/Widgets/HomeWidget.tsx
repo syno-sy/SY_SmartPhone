@@ -14,6 +14,7 @@ import { usePhoneTime } from '../../hooks/usePhoneTime';
 import { useLocales } from '../../providers/LocaleProvider';
 import { useBattery } from '../../stores/battery';
 import { openClockTab } from '../../stores/clock';
+import { formatMoney } from '../Apps/Message/attachments';
 import { night, useForecast, weatherCondition } from './weather';
 import type { WidgetId } from './widgetCatalog';
 import { useWidgetData, type RadioAction } from './WidgetData';
@@ -21,7 +22,6 @@ import classes from './HomeWidget.module.css';
 
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
 const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
-const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
 
 function skyIcon(condition: string | undefined, hour: number) {
   switch (condition) {
@@ -284,7 +284,7 @@ function WalletWidget() {
       <Box className={classes.walletCopy}>
         <Text className={classes.secondary}>{t('widgets.bankBalance')}</Text>
         <Text className={classes.metric} truncate>
-          {balance === null ? t('widgets.unavailable') : currency.format(balance)}
+          {balance === null ? t('widgets.unavailable') : formatMoney(balance)}
         </Text>
       </Box>
     </Stack>
@@ -300,7 +300,7 @@ function BatteryWidget() {
     <Stack gap={4} align="center" justify="center" h="100%">
       <Box
         className={classes.ring}
-        data-low={!charging && level <= 20 || undefined}
+        data-low={(!charging && level <= 20) || undefined}
         style={{ background: `conic-gradient(var(--ring-accent) ${percent}, var(--ring-track) 0)` }}
       >
         <Stack align="center" gap={1} className={classes.batteryValue}>

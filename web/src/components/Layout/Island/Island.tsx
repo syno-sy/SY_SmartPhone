@@ -21,6 +21,7 @@ import { playVibrate } from '../../../utils/vibrate';
 import MessageAvatar from '../../Apps/Message/MessageAvatar';
 import type { LiveCallState } from '../../Apps/Phone/phone.types';
 import { seconds } from '../../Apps/Phone/phoneFormat';
+import { PhoneNumber } from '../../PhoneNumber';
 import { CallWave } from './CallWave';
 import { ClockIsland } from './ClockIsland';
 import classes from './Island.module.css';
@@ -190,7 +191,9 @@ function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandPr
           <MessageAvatar name={notif.name || '#'} size={48} />
           <span className={classes.callText}>
             <span className={classes.callSub}>{t('phone.incomingCall')}</span>
-            <span className={classes.callName}>{notif.name}</span>
+            <span className={classes.callName}>
+              <PhoneNumber value={notif.name} />
+            </span>
           </span>
           <button
             type="button"

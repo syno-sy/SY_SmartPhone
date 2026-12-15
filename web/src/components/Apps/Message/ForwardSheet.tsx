@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import MessageAvatar from './MessageAvatar';
 import { MessageSheet, useMountedSheet } from './MessageSheet';
 import type { MessageChannel } from './types';
@@ -91,9 +92,13 @@ export default function ForwardSheet({
                   group={channel.type === 'group'}
                 />
                 <span className={classes.suggestText}>
-                  <span className={classes.suggestName}>{title}</span>
+                  <span className={classes.suggestName}>
+                    <PhoneNumber value={title} />
+                  </span>
                   {channel.type === 'private' && channel.name && channel.name !== title && (
-                    <span className={classes.suggestSub}>{channel.name}</span>
+                    <span className={classes.suggestSub}>
+                      <PhoneNumber value={channel.name} />
+                    </span>
                   )}
                 </span>
                 <span className={classes.memberCheck} data-on={on || undefined}>

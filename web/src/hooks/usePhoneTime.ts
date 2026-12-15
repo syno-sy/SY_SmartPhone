@@ -70,6 +70,7 @@ export function usePhoneTime() {
   return useMemo(() => {
     if (timeDisplay === 'game') {
       return {
+        hour12,
         timeLabel: formatGameTimeLabel(gameTime.hours ?? 0, gameTime.minutes ?? 0, hour12),
         dateLabel: formatGameDateLabel(gameTime.dayOfWeek ?? 0),
         hours: gameTime.hours ?? 0,
@@ -77,6 +78,7 @@ export function usePhoneTime() {
       };
     }
     return {
+      hour12,
       timeLabel: timeFormats[hour12 ? '12' : '24'].format(localDate),
       dateLabel: dateFormat.format(localDate),
       hours: localDate.getHours(),

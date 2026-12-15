@@ -55,7 +55,7 @@ type Page =
   | 'templates'
   | 'edit'
   | 'taxes';
-type Person = { id: number; name: string; employee?: boolean };
+type Person = { id: number; name: string; authorized?: boolean; employee?: boolean };
 type Template = { id?: number; reason: string; amount: number; minutes: number; kind: string };
 type Data = {
   ok: boolean;
@@ -84,6 +84,7 @@ const sample = {
   tax: 0,
   issued: seconds(),
 };
+const previews: Partial<Record<Mode, Data>> = {};
 function preview(mode: Mode): Data {
   return {
     ok: true,
@@ -97,7 +98,10 @@ function preview(mode: Mode): Data {
     balance: 1600,
     stateRevenue: 120,
     activity: [],
-    invoices: [sample, { ...sample, id: 21, paid: seconds(), commission: 200 }],
+    invoices: [
+      sample,
+      { ...sample, id: 21, paid: seconds(), commission: mode === 'company' ? 200 : sample.amount },
+    ],
     taxes: [
       {
         ...sample,
@@ -111,6 +115,7 @@ function preview(mode: Mode): Data {
     ],
   };
 }
+const totalDue = (bills: Bill[]) => bills.reduce((n, b) => n + b.amount + (b.vat ?? 0), 0);
 const sum = (bills: Bill[]) => bills.reduce((n, b) => n + b.amount, 0);
 export default function Administration({
   mode,
@@ -157,11 +162,27 @@ export default function Administration({
     let live = true;
     if (claimOnly) return;
     setError(false);
-    fetchNui<Data>('bills:manage', { mode, action: 'view' }, preview(mode))
+    fetchNui<Data>(
+      'bills:manage',
+      { mode, action: 'view' },
+      isEnvBrowser() ? (previews[mode] ?? preview(mode)) : undefined
+    )
       .then((d) => {
         if (live) {
-          if (d.ok) setData(d);
-          else setError(true);
+          if (d.ok) {
+            // Empty Lua tables may arrive as objects from NUI.
+            for (const key of [
+              'people',
+              'access',
+              'templates',
+              'invoices',
+              'taxes',
+              'activity',
+            ] as const) {
+              if (!Array.isArray(d[key])) d[key] = [];
+            }
+            setData(d);
+          } else setError(true);
         }
       })
       .catch(() => {
@@ -171,6 +192,9 @@ export default function Administration({
       live = false;
     };
   }, [mode, revision, claimOnly]);
+  useEffect(() => {
+    if (isEnvBrowser() && data) previews[mode] = data;
+  }, [mode, data]);
   function go(next: Page) {
     search('');
     setError(false);
@@ -221,9 +245,11 @@ export default function Administration({
   const paid = invoices.filter((b) => b.paid),
     pending = invoices.filter((b) => !b.paid);
   const total = Math.round((lines.reduce((s, l) => s + l.amount, 0) * (100 - discount)) / 100);
-  const vat = Array.from({ length: parts }, (_, i) =>
-    Math.round((Math.floor(total / parts) + (i < total % parts ? 1 : 0)) * rights.rate)
-  ).reduce((s, x) => s + x, 0);
+  const installments = Array.from({ length: parts }, (_, i) => {
+    const amount = Math.floor(total / parts) + (i < total % parts ? 1 : 0);
+    return { amount, vat: Math.round(amount * rights.rate) };
+  });
+  const vat = installments.reduce((sum, line) => sum + line.vat, 0);
   const matches = (s: string) => s.toLowerCase().includes(query.trim().toLowerCase());
   const input = (
     <TextInput
@@ -267,7 +293,12 @@ export default function Administration({
     />
   );
   const people = (data?.people ?? []).filter(
-    (p) => matches(p.name) && (page !== 'permissions' || admin || p.employee)
+    (p) =>
+      matches(p.name) &&
+      (page !== 'permissions' ||
+        ((admin || p.employee) &&
+          !p.authorized &&
+          !(isEnvBrowser() && data?.access?.some((x) => x.id === p.id))))
   );
   const visible = (
     page === 'taxes' ? (data?.taxes ?? []) : page === 'history' ? paid : pending
@@ -315,14 +346,22 @@ export default function Administration({
               (d) => ({
                 ...d,
                 invoices: [
-                  {
-                    ...sample,
-                    id: Date.now(),
-                    reason: lines.map((l) => l.reason).join(', '),
-                    customer: who.name,
-                    amount: total,
-                    vat,
-                  },
+                  ...installments.map((part, index) => {
+                    const issued = seconds() + index * interval * 86400;
+                    return {
+                      ...part,
+                      issued,
+                      deadline: issued + 2 * 86400,
+                      id: Date.now() + index,
+                      tax: 0,
+                      issuer: d.title,
+                      employee: sample.employee,
+                      customer: who.name,
+                      reason:
+                        lines.map((l) => l.reason).join(', ') +
+                        (parts > 1 ? ' (' + (index + 1) + '/' + parts + ')' : ''),
+                    };
+                  }),
                   ...invoices,
                 ],
               }),
@@ -471,13 +510,13 @@ export default function Administration({
                     row(
                       'pending',
                       <SettingsGlyph icon="solar:bill-list-bold" from="#ffb340" to="#ff8a00" />,
-                      money(sum(pending))
+                      money(totalDue(pending))
                     )}
                   {!admin &&
                     row(
                       'history',
                       <SettingsGlyph icon="solar:check-circle-bold" from="#3ddc84" to="#16ae7a" />,
-                      money(sum(paid))
+                      money(totalDue(paid))
                     )}
                   {!admin &&
                     row(
@@ -504,7 +543,7 @@ export default function Administration({
                     row(
                       'taxes',
                       <SettingsGlyph icon="solar:bank-bold" from="#ff6b81" to="#db3550" />,
-                      money(sum((data.taxes ?? []).filter((b) => !b.paid)))
+                      money(totalDue((data.taxes ?? []).filter((b) => !b.paid)))
                     )}
                   {admin &&
                     row(
@@ -732,10 +771,7 @@ export default function Administration({
         {['history', 'pending', 'taxes'].includes(page) && (
           <>
             {input}
-            <SettingsSection
-              label={label(page)}
-              aside={money(visible.reduce((n, b) => n + b.amount + (b.vat ?? 0), 0))}
-            >
+            <SettingsSection label={label(page)} aside={money(totalDue(visible))}>
               <div className={classes.list}>
                 {!visible.length && empty}
                 {visible.map((b) => {
@@ -771,6 +807,7 @@ export default function Administration({
                           })}
                         </span>
                         {!b.paid &&
+                          b.canCancel !== false &&
                           (page === 'taxes' ? (
                             <button
                               type="button"
@@ -868,6 +905,15 @@ export default function Administration({
                         (d) => ({
                           ...d,
                           balance: (d.balance ?? 0) + (key === 'deposit' ? amount : -amount),
+                          activity: [
+                            {
+                              actor: sample.employee,
+                              kind: key,
+                              amount: key === 'deposit' ? amount : -amount,
+                              created: seconds(),
+                            },
+                            ...(d.activity ?? []),
+                          ],
                         }),
                         () => setAmount(0)
                       )
@@ -921,8 +967,8 @@ export default function Administration({
                         </span>
                       </span>
                       <span className={classes.rowAmount} data-in={m.amount > 0 || undefined}>
-                        {m.amount > 0 ? '+' : ''}
-                        {money(m.amount)}
+                        {m.amount > 0 ? '+' : '−'}
+                        {money(Math.abs(m.amount))}
                       </span>
                     </div>
                   ));
@@ -1058,6 +1104,10 @@ export default function Administration({
             setData({
               ...data,
               balance: (data.balance ?? 0) - total,
+              activity: [
+                { actor: sample.employee, kind: 'tax', amount: -total, created: seconds() },
+                ...(data.activity ?? []),
+              ],
               taxes: data.taxes?.map((b) => (b.id === payment.id ? { ...b, paid: seconds() } : b)),
             });
         }}

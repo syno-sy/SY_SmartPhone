@@ -34,6 +34,10 @@
 .phoneHeaderDark {
   color: black;
 }
+.headerText[data-hour12] {
+  font-size: calc(14 * var(--phone-unit));
+  white-space: nowrap;
+}
 .headerText {
   font-size: calc(17 * var(--phone-unit));
   line-height: 1.2;

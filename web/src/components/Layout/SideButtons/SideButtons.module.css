@@ -22,7 +22,7 @@
 }
 
 .action {
-  top: calc(185 * var(--phone-unit));
+  top: calc(178 * var(--phone-unit));
   height: calc(45 * var(--phone-unit));
 }
 

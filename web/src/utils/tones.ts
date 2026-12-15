@@ -1,3 +1,5 @@
+import type { PhoneUiConfig } from '../stores/phoneUiConfig';
+
 export type Tone = { id: string; nameKey: string; src: string };
 
 /** Sounds an alarm can ring with (web/sounds). The first is the default. */
@@ -9,3 +11,7 @@ export const ALARM_TONES: Tone[] = [
 
 export const alarmTone = (id?: string) =>
   ALARM_TONES.find((tone) => tone.id === id) ?? ALARM_TONES[0];
+
+/** The link of the custom ringtone in use, or undefined for the built-in one. */
+export const customRingtoneUrl = (config: Pick<PhoneUiConfig, 'ringtone' | 'customRingtones'>) =>
+  config.customRingtones.find((tone) => tone.id === config.ringtone)?.url;

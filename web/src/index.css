@@ -8,6 +8,7 @@
 /* Streamer mode (Quick Controls) blurs phone numbers marked with data-number. */
 [data-streamer] [data-number] {
   filter: blur(0.4em);
+  user-select: none;
 }
 
 /* Mantine puts color-scheme: dark on <html>; CEF then paints the transparent page dark grey over the game. */

@@ -8,6 +8,7 @@ local COMMENTS = 'sy_smartphone_framez_comments'
 local FOLLOWS = 'sy_smartphone_framez_follows'
 
 local STORIES = 'sy_smartphone_framez_stories'
+local VIEWS = 'sy_smartphone_framez_story_views'
 local DMS = 'sy_smartphone_framez_messages'
 local selected, broadcasts = {}, {}
 local leave
@@ -61,6 +62,12 @@ CreateThread(function()
         src VARCHAR(2048) NOT NULL, kind VARCHAR(8) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY(created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]]):format(STORIES)
+    -- Who watched a story, for its author. Gone with the story.
+    queries[#queries+1] = ([[CREATE TABLE IF NOT EXISTS %s (
+        story_id BIGINT UNSIGNED NOT NULL, viewer INT UNSIGNED NOT NULL,
+        viewed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (story_id, viewer)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]]):format(VIEWS)
     queries[#queries+1] = ([[CREATE TABLE IF NOT EXISTS %s (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, sender INT UNSIGNED NOT NULL,
         recipient INT UNSIGNED NOT NULL, body VARCHAR(500) NOT NULL, image VARCHAR(2048),
@@ -74,7 +81,9 @@ CreateThread(function()
     EnsureColumns(PROFILES, {
         password_hash = "VARCHAR(255) DEFAULT NULL",
         displayName = "VARCHAR(40) DEFAULT ''", avatar = 'VARCHAR(2048)',
-        badge = 'VARCHAR(16)', locked = 'TINYINT DEFAULT 0', owner_id = 'INT UNSIGNED'
+        badge = 'VARCHAR(16)', locked = 'TINYINT DEFAULT 0', owner_id = 'INT UNSIGNED',
+        -- On the phone's own (primary) row: the profile it is signed in as, NULL once it logs out.
+        signed_in = 'INT UNSIGNED DEFAULT NULL'
     })
     EnsureColumns(FOLLOWS, { pending = 'TINYINT NOT NULL DEFAULT 0' })
     EnsureColumns(STORIES, { caption = "VARCHAR(500) NOT NULL DEFAULT ''" })
@@ -84,6 +93,7 @@ CreateThread(function()
     ready:resolve(true)
     while true do
         MySQL.query.await(('DELETE FROM %s WHERE created_at < NOW() - INTERVAL 1 DAY'):format(STORIES))
+        MySQL.query.await(('DELETE v FROM %s v LEFT JOIN %s s ON s.id = v.story_id WHERE s.id IS NULL'):format(VIEWS, STORIES))
         Wait(3600000)
     end
 end)
@@ -110,10 +120,27 @@ local function toText(value, limit)
     return text
 end
 
+-- Saves which profile the phone is signed in as, so a rejoin or restart keeps it until logout.
+local function remember(primary, id)
+    MySQL.update.await(('UPDATE %s SET signed_in=? WHERE id=?'):format(PROFILES), { id, primary })
+end
+
 local function sessionOf(source)
     local account = selected[source]
-    if account and account.phone == GetOwnPhoneKey(source) then return account end
+    local phone = GetOwnPhoneKey(source)
+    if account and account.phone == phone then return account end
     selected[source] = nil
+    if not phone then return end
+    Citizen.Await(ready) -- the signed_in column is added at start
+    -- Nothing in memory (rejoin or resource restart): take the saved sign-in back.
+    local row = MySQL.single.await(([[
+        SELECT p.id, s.id AS active FROM %s p
+        JOIN %s s ON s.id = p.signed_in AND (s.id = p.id OR s.owner_id = p.id)
+        WHERE p.phone = ? AND p.password_hash IS NOT NULL
+    ]]):format(PROFILES, PROFILES), { phone })
+    if not row then return end
+    selected[source] = { phone = phone, primary = row.id, id = row.active }
+    return selected[source]
 end
 
 local function validUsername(value)
@@ -407,6 +434,7 @@ endpoint('switch', 500, function(_,data,source)
     if not id or not MySQL.scalar.await(('SELECT 1 FROM %s WHERE id=? AND (id=? OR owner_id=?)'):format(PROFILES),{id,primary,primary}) then return fail() end
     leave(source)
     selected[source].id = id
+    remember(primary, id)
     return {ok=true}
 end)
 
@@ -431,6 +459,31 @@ endpoint('stories', false, function(me)
         if row then live[#live+1]=row end
     end
     return {ok=true,stories=rows,live=live}
+end)
+
+-- A viewer watched someone else's story they are allowed to see.
+endpoint('storySeen', false, function(me, data)
+    local id = toId(data.id)
+    if not id then return fail() end
+    MySQL.query.await(([[
+        INSERT IGNORE INTO %s (story_id, viewer)
+        SELECT s.id, ? FROM %s s JOIN %s u ON u.id = s.author
+        WHERE s.id = ? AND s.author <> ? AND s.created_at > NOW() - INTERVAL 1 DAY AND %s
+    ]]):format(VIEWS, STORIES, PROFILES, visible), { me, id, me, me, me })
+    return { ok = true }
+end)
+
+-- Who watched one of the caller's own stories, latest first.
+endpoint('storyViewers', false, function(me, data)
+    local id = toId(data.id)
+    if not id or not MySQL.scalar.await(('SELECT 1 FROM %s WHERE id = ? AND author = ?'):format(STORIES), { id, me }) then
+        return fail()
+    end
+    local rows = MySQL.query.await(([[
+        SELECT %s, UNIX_TIMESTAMP(v.viewed_at) AS date FROM %s v JOIN %s u ON u.id = v.viewer
+        WHERE v.story_id = ? ORDER BY v.viewed_at DESC LIMIT 200
+    ]]):format(person, VIEWS, PROFILES), { id }) or {}
+    return { ok = true, viewers = rows }
 end)
 
 local function ownerPhone(id)
@@ -521,6 +574,10 @@ lib.callback.register('SY_SmartPhone:server:framez:session', function(source, da
     if action == 'logout' then
         leave(source)
         selected[source] = nil
+        local phone = GetOwnPhoneKey(source)
+        if phone then
+            MySQL.update.await(('UPDATE %s SET signed_in=NULL WHERE phone=?'):format(PROFILES), { phone })
+        end
         return { ok = true }
     end
     if sessionOf(source) then return { ok = true, authenticated = true } end
@@ -574,6 +631,7 @@ lib.callback.register('SY_SmartPhone:server:framez:session', function(source, da
     end
     if GetOwnPhoneKey(source) ~= phone then return fail() end
     selected[source] = {phone=phone,primary=primary,id=id}
+    remember(primary, id)
     return {ok=true,authenticated=true}
 end)
 

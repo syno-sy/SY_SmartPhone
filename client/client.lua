@@ -207,7 +207,7 @@ function ClosePhone()
   openNui(false)
 end
 
-RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhone or 'f1')
+RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhoneKey or 'f1')
 
 local function openPhone()
   if not HasPhoneItem() then

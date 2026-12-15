@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { getPhoneVolume } from '../../../stores/phoneUiConfig';
+import { PhoneNumber } from '../../PhoneNumber';
 import {
   formatDuration,
   formatMoney,
@@ -78,9 +79,11 @@ export function ContactCard({
       <span className={classes.cardRow}>
         <MessageAvatar name={name} size={42} />
         <span className={classes.cardText}>
-          <span className={classes.cardTitle}>{name}</span>
-          <span data-number className={classes.cardSub}>
-            {contact.number}
+          <span className={classes.cardTitle}>
+            <PhoneNumber value={name} />
+          </span>
+          <span className={classes.cardSub}>
+            <PhoneNumber value={contact.number} />
           </span>
         </span>
       </span>

@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { getPhoneVolume } from '../../../stores/phoneUiConfig';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import MessageAvatar from '../Message/MessageAvatar';
 import type { PhoneActions } from './Phone';
 import type { PhoneContact, Voicemail } from './phone.types';
@@ -103,7 +104,9 @@ export default function PhoneVoicemail({
                   >
                     <MessageAvatar name={name} size={42} />
                     <span className={classes.text}>
-                      <span className={classes.name}>{name}</span>
+                      <span className={classes.name}>
+                        <PhoneNumber value={name} />
+                      </span>
                       <span className={classes.kind}>
                         {dayLabel(voicemail.date, t)} · {seconds(length)}
                       </span>

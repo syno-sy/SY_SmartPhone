@@ -1,4 +1,4 @@
-local upload = ServerConfig.Upload
+local upload = Config.Upload
 local endpoint = upload.presignedEndpoint
 
 lib.callback.register('SY_SmartPhone:server:camera:UploadTarget', function(player, kind, size)
@@ -11,7 +11,7 @@ lib.callback.register('SY_SmartPhone:server:camera:UploadTarget', function(playe
 
     local identifier = SySmartPhone.GetPlayerIdentifier(player)
     if not identifier or TooSoon(player, 'cameraUpload', upload.cooldownMs) then return {} end
-    local token = ServerConfig.uploadToken
+    local token = Secrets.uploadToken
     if token == '' then return { error = 'notConfigured' } end
 
     local pending = promise.new()

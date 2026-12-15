@@ -18,7 +18,7 @@ import NewPost from './NewPost';
 import { Connections, Directory, type Mode } from './People';
 import PostCard from './PostCard';
 import ProfileView, { PostGrid } from './ProfileView';
-import { Live, Stories, viewedAll, type Story } from './Stories';
+import { Live, Stories, storyRing, type Story } from './Stories';
 import { Viewer } from './Viewer';
 import classes from './Framez.module.css';
 
@@ -113,7 +113,7 @@ function Session({
     push({ kind: 'connections', profile, mode });
   const [photo, preview] = useState('');
   const profileProps = {
-    viewed: !!me && viewedAll(stories, me.id, current.kind === 'profile' ? current.id : me.id),
+    ring: me ? storyRing(stories, me.id, current.kind === 'profile' ? current.id : me.id) : 'none',
     preview,
     onOpenPost: post,
     connections,

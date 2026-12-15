@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from 'react';
 import { settings as phoneSettings } from '../../publicConfig';
 import { getNotificationIcon } from '../Apps/registry';
+import { PhoneNumber } from '../PhoneNumber';
 import classes from './Notification.module.css';
 
 export type NotificationCardProps = HTMLAttributes<HTMLDivElement> & {
@@ -33,7 +34,9 @@ export function NotificationCard({
       />
       <div className={classes.body}>
         <div className={classes.head}>
-          <span className={classes.title}>{title}</span>
+          <span className={classes.title}>
+            {typeof title === 'string' ? <PhoneNumber value={title} /> : title}
+          </span>
           {time && <span className={classes.time}>{time}</span>}
         </div>
         <p className={classes.desc}>{message}</p>

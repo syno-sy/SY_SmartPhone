@@ -4,6 +4,12 @@ import { isEnvBrowser } from './utils/misc';
 
 export const settings = {
   defaultProfilePhoto: import.meta.env.VITE_DEFAULT_PROFILE_PHOTO as string,
+  defaultBannerPhoto: './img/backgrounds/b7.png',
+  currency: '$',
+  domain: '@sy.com',
+  securityQuestion: 'What is the name of your first pet?',
+  adminBypassLock: false,
+  customMp3: true,
   catalog,
   defaults,
   disabled: [] as string[],
@@ -14,7 +20,9 @@ export const settings = {
   roll: { Enabled: true, LeftKey: 'Z', RightKey: 'C' },
   clock: { MaxAlarms: 20, SnoozeMinutes: 9, RingSeconds: 60 },
   browser: {
+    GoogleCX: '',
     SearchUrl: 'https://yep.com/web?q=%s',
+    ProbeSites: true,
     MaxTabs: 6,
     HistoryLimit: 150,
     WhitelistedDomains: [] as string[],
@@ -38,8 +46,15 @@ export const settings = {
       slate: '#8b93a7',
     },
   },
-  weather: { Sunrise: { hour: 6, minute: 0 }, Sunset: { hour: 20, minute: 30 } },
+  weather: {
+    Units: 'metric' as 'metric' | 'imperial',
+    Sunrise: { hour: 6, minute: 0 },
+    Sunset: { hour: 20, minute: 30 },
+  },
   valet: { fee: 2500, vat: 0.02 },
+  maps: { FriendLocationSharing: true },
+  /** The server has a Google search key and Config.Browser.GoogleCX (server/browser.lua). */
+  googleSearch: false,
 };
 
 export async function loadPublicConfig() {

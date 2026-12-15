@@ -17,6 +17,10 @@ Fall back to grep or file reads only for what the graph does not model: literal 
 # SY_SmartPhone: agent notes
 The web UI has its own rules in `web/AGENTS.md`.
 
+## Configuration
+
+Every setting lives in `config/Config.lua`, the only Lua config file. It is a shared script, so every player downloads it: never put a key, token, password or webhook there. Those go in `Secrets` (`server/functions.lua`), read from a server convar or the git-ignored `server/config_local.json`. Read a setting by its name in `Config.lua`; don't add aliases for it. The app list and App Store catalogue stay in `config/DefaultPhoneData.json` and `config/AppStore.json`, which the web build also reads.
+
 ## Reuse before you add Lua
 
 Before writing a new Lua function, or the same check in a second handler, search `client/`, `server/`, `shared/` and `modules/` for code that already does it. Search for the behaviour as well as the name: `gsub('%D'`, `GetEntityCoords(`, `GetPlayerIdentifiers(`, `tonumber(volume)`. Reuse the helper or extend it. When one rule must hold in two places, write one helper and call it from both.
@@ -25,9 +29,14 @@ Shared helpers (shared scripts load first on both sides, before the framework mo
 
 | File | Helpers |
 |------|---------|
-| `shared/utils.lua` | `ToCleanString`, `ToOptionalString`, `ToStrictString` (strings only), `ToBoolean`, `ToPhoneKey`, `ClampVolume`, `SanitizeTableName`, `GetLicenseIdentifier`, `SHARE_NEARBY_RANGE` |
+| `shared/utils.lua` | `ToCleanString`, `ToOptionalString`, `ToStrictString` (strings only), `ToBoolean`, `ToPhoneKey`, `ClampVolume`, `SanitizeTableName`, `GetLicenseIdentifier`, `SHARE_NEARBY_RANGE`, `IsPhoneItem`, `GetPhoneCase`, `GetPhoneItemNames` |
+| `shared/apps.lua` | `Config.DefaultPhoneData`, `Config.AppStore` (read from `config/*.json`), `ResolvePhoneApp`, `PhoneNotificationsAllowed` |
 | `shared/messages.lua` | `MessageTypes`, `MessageContentLimit`, `NormalizeLimit`, `NormalizeChannelType`, `NormalizeMessageType`, `NormalizeMessageFlag`, `NormalizeTimestamp` |
-| `server/functions.lua` | `GetSourceByPhoneNumber`, `CanShareWith` (SDrop checks), `OfferSDrop` (ask the receiver to accept a share), `PhoneQuick` (Quick Controls), `TooSoon` (per-player throttle), `EnsureColumns` (add missing columns to old tables), `GetOwnPhoneKey` (the number to key saved data by; nil without one), `IsCaptureUrl` (a camera upload, safe to show others), `PhoneIsBlocked` (in `server/apps/phone.lua`) |
+| `server/functions.lua` | `Secrets` (private keys, tokens and webhooks), `PhoneLog` (Discord logs), `PhoneTextBlocked` (word filter), `HttpRequestAwait` (an HTTP request that waits), `UrlEncode`, `PhoneRingtoneUrl` (a player's custom ringtone), `GetSourceByPhoneNumber`, `CanShareWith` (SDrop checks), `OfferSDrop` (ask the receiver to accept a share), `PhoneQuick` (Quick Controls), `TooSoon` (per-player throttle), `EnsureColumns` (add missing columns to old tables), `GetOwnPhoneKey` (the number to key saved data by; nil without one), `IsCaptureUrl` (a camera upload, safe to show others), `PhoneIsBlocked` (in `server/apps/phone.lua`) |
+| `modules/inventory/server.lua` | `PhoneInventory` (items, metadata, remove, item pictures for every supported inventory) |
+| `modules/garage/server.lua` | `PhoneGarage` (a player's cars, take one out, server spawn, for every supported garage) |
+| `modules/voice/client.lua` | `PhoneVoice` (join and leave calls, talking, mute one caller, call volume) |
+| `modules/weather/client.lua` | `PhoneWeather` (the weather and region for the Weather app) |
 | `client/functions.lua` | `EnsurePhoneData`, `SyncSelfPhoneData`, `GenerateNotificationId`, `GetPhoneZone` |
 | `client/client.lua` | `SetPeekFocus` (cursor on a peeking phone, e.g. an SDrop request) |
 | `client/ui/ui.lua` | `phoneNotification(title, message, app, iconUrl, idPrefix)` |

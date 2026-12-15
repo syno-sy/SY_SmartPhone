@@ -5,6 +5,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { GlassDock } from '../../Glass';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import { PillButton } from '../../PillButton/PillButton';
 import MessageAvatar from './MessageAvatar';
 import { formatListTime } from './messageFormat';
@@ -248,7 +249,9 @@ export default function MessageInbox({
                       group={channel.type === 'group'}
                     />
                     <span className={classes.rowBody}>
-                      <span className={classes.rowName}>{title}</span>
+                      <span className={classes.rowName}>
+                        <PhoneNumber value={title} />
+                      </span>
                       <span className={classes.rowPreview}>{renderPreview(channel)}</span>
                     </span>
                     <span className={classes.rowEnd}>

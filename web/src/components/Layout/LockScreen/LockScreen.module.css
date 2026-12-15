@@ -53,6 +53,10 @@
   letter-spacing: calc(-0.43 * var(--u));
 }
 
+.time[data-hour12] {
+  font-size: calc(60 * var(--u));
+  white-space: nowrap;
+}
 .time {
   font-size: calc(86 * var(--u));
   font-weight: 500;

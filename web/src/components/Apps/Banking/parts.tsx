@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react';
 import { Box, Flex, Group, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { phoneLength as u } from '../../../theme/theme';
+import { PhoneNumber } from '../../PhoneNumber';
 import { formatMoney } from '../Message/attachments';
 import { clock, dayLabel } from '../Phone/phoneFormat';
 import type { NamedTransaction } from './bank';
@@ -94,7 +95,7 @@ function TransactionRow({ item }: { item: NamedTransaction }) {
       </ThemeIcon>
       <Box flex={1} miw={0}>
         <Text fz={u(15)} fw={500} truncate>
-          {item.name}
+          <PhoneNumber value={item.name} />
         </Text>
         <Text fz={u(12.5)} c="dimmed">
           {clock(item.date)}

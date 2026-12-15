@@ -7,7 +7,9 @@ import { isEnvBrowser } from '../../utils/misc';
 type Weather = {
   condition: string;
   zone?: string;
+  region?: string;
   nextCondition?: string;
+  nextInMinutes?: number;
   wind?: number;
   rain?: number;
   hour?: number;
@@ -60,6 +62,9 @@ function readWorld(value: World | undefined): World {
         ? {
             ...weather,
             zone: typeof weather.zone === 'string' ? weather.zone : undefined,
+            region: typeof weather.region === 'string' ? weather.region : undefined,
+            nextInMinutes:
+              typeof weather.nextInMinutes === 'number' ? weather.nextInMinutes : undefined,
           }
         : undefined,
     radio:
@@ -90,6 +95,7 @@ export async function readBalance() {
 const previewWeather = {
   condition: 'clouds',
   zone: 'Vespucci Beach',
+  region: 'Los Santos',
   wind: 14,
   rain: 0,
   nextCondition: 'clear',

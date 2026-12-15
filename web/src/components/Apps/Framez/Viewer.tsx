@@ -13,12 +13,19 @@ import {
 import { useLocales } from '../../../providers/LocaleProvider';
 import { phoneLength as u } from '../../../theme/theme';
 import { Glass } from '../../Glass';
+import { PhoneDrawer } from '../../PhoneDrawer/PhoneDrawer';
 import { useAppActive } from '../appActive';
 import MessageAvatar from '../Message/MessageAvatar';
+import { darkSheet } from './Account';
+import { framez, samplePeople, type Person } from './api';
 import { sendDm } from './Conversation';
-import { Name } from './People';
+import { Name, Row } from './People';
 import { markSeen, type Story } from './Stories';
 import classes from './Framez.module.css';
+
+type Watcher = Person & { date: number };
+/** Stories this phone already told the server it watched, so each view is sent once. */
+const reported = new Set<number>();
 
 export function Viewer({
   items,
@@ -44,6 +51,7 @@ export function Viewer({
       key={item.storyId}
       me={me}
       openProfile={() => openProfile(item.id)}
+      openPerson={openProfile}
       item={item}
       group={items.filter((s) => s.id === item.id)}
       own={me === item.id}
@@ -58,6 +66,7 @@ function Slide({
   group,
   me,
   openProfile,
+  openPerson,
   own,
   advance,
   back,
@@ -66,6 +75,7 @@ function Slide({
   group: Story[];
   me?: number;
   openProfile: () => void;
+  openPerson: (id: number) => void;
   own: boolean;
   advance: (step: number) => void;
   back: () => void;
@@ -82,12 +92,44 @@ function Slide({
   const [progress, setProgress] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
   const pressed = useRef({ x: 0, y: 0, time: 0 });
+  const [watchers, setWatchers] = useState<Watcher[] | null>(null);
+  const [sheet, setSheet] = useState(false);
   useEffect(() => {
-    if (me && ready && active) markSeen(me, item.storyId);
-  }, [me, ready, active, item.storyId]);
-  const paused = !active || held || focused || busy || !!reply;
+    if (!me || !ready || !active) return;
+    markSeen(me, item.storyId);
+    if (own || reported.has(item.storyId)) return;
+    reported.add(item.storyId);
+    void framez('storySeen', { id: item.storyId }, { ok: true });
+  }, [me, own, ready, active, item.storyId]);
+  useEffect(() => {
+    if (!own) return;
+    let mounted = true;
+    const now = Math.floor(Date.now() / 1000);
+    void framez<{ viewers: Watcher[] }>(
+      'storyViewers',
+      { id: item.storyId },
+      {
+        ok: true,
+        viewers: samplePeople
+          .filter((p) => !p.mine)
+          .slice(0, 3)
+          .map((p, i) => ({ ...p, date: now - 420 * (i + 1) - 3600 * i })),
+      }
+    ).then((r) => {
+      if (mounted && r.ok) setWatchers(r.viewers ?? []);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [own, item.storyId]);
+  const paused = !active || held || focused || busy || !!reply || sheet;
   const current = group.indexOf(item);
-  const minutes = Math.max(1, Math.floor((Date.now() / 1000 - item.date) / 60));
+  const ago = (date: number) => {
+    const minutes = Math.max(1, Math.floor((Date.now() / 1000 - date) / 60));
+    return t(minutes >= 60 ? 'framez.hours' : 'framez.minutes', {
+      count: minutes >= 60 ? Math.floor(minutes / 60) : minutes,
+    });
+  };
   const placeholder = t('framez.reply', { name: item.username });
   useEffect(() => {
     const media = video.current;
@@ -192,11 +234,7 @@ function Slide({
                 <MessageAvatar src={item.avatar} name={item.username} size={40} />
                 <Stack gap={0} miw={0}>
                   <Name person={item} />
-                  <Text fz={u(12)}>
-                    {t(minutes >= 60 ? 'framez.hours' : 'framez.minutes', {
-                      count: minutes >= 60 ? Math.floor(minutes / 60) : minutes,
-                    })}
-                  </Text>
+                  <Text fz={u(12)}>{ago(item.date)}</Text>
                 </Stack>
               </Group>
             </UnstyledButton>
@@ -217,6 +255,47 @@ function Slide({
           <Text className={classes.caption}>{status || item.caption}</Text>
         )}
       </Box>
+      {own && (
+        <Group px={u(6)}>
+          <Glass px={u(16)} h={u(46)}>
+            <UnstyledButton
+              h="100%"
+              c="white"
+              disabled={!watchers?.length}
+              onClick={() => setSheet(true)}
+            >
+              <Group gap={u(8)} wrap="nowrap">
+                <Icon icon="solar:eye-bold" fontSize={u(20)} aria-hidden />
+                <Text fz={u(15)} fw={600}>
+                  {watchers?.length
+                    ? t('framez.views', { count: watchers.length })
+                    : t('framez.noViews')}
+                </Text>
+              </Group>
+            </UnstyledButton>
+          </Glass>
+        </Group>
+      )}
+      <PhoneDrawer
+        opened={sheet}
+        onClose={() => setSheet(false)}
+        title={t('framez.viewers')}
+        styles={darkSheet}
+      >
+        <Stack gap={u(12)} pb={u(12)}>
+          {watchers?.map((p) => (
+            <Row
+              key={p.id}
+              person={p}
+              detail={ago(p.date)}
+              onClick={() => {
+                setSheet(false);
+                openPerson(p.id);
+              }}
+            />
+          ))}
+        </Stack>
+      </PhoneDrawer>
       {!own && (
         <Group px={u(6)} wrap="nowrap" gap={u(8)}>
           <Glass flex={1} px={u(16)}>

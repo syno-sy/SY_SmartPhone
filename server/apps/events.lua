@@ -27,9 +27,11 @@ end)
 
 lib.callback.register('SY_SmartPhone:events', function(src, data)
     local errorResult = { error = true }
-    if not ready or type(data) ~= 'table' or TooSoon(src, data.action == 'rsvp' and 'eventRsvp' or 'eventList', 100) then return errorResult end
+    if not ready or type(data) ~= 'table' then return errorResult end
+    local throttle = data.title ~= nil and 'eventSave' or data.action == 'rsvp' and 'eventRsvp' or 'eventList'
+    if TooSoon(src, throttle, 100) then return errorResult end
     local phone = GetOwnPhoneKey(src)
-    if not phone then return errorResult end
+    if not phone then return { error = true, reason = 'events.noPhone' } end
     local name = ToStrictString(Framework.GetPlayerName(src, GetPlayerName(src)), 100) or '—'
     local allowed = not options.OnlyAdminCreateEvent or IsPlayerAceAllowed(src, 'sy_phone.events.create')
     local id = tonumber(data.id)
@@ -52,19 +54,31 @@ lib.callback.register('SY_SmartPhone:events', function(src, data)
         local place = ToStrictString(data.place) or ''
         local cover = ToStrictString(data.cover) or ''
         local x, y = tonumber(data.x) or 0, tonumber(data.y) or 0
-        if not allowed or not title or #title > 480 or (utf8.len(title) or 121) > 120
-            or #details > 2000 or #place > 120 or #cover > 2048 or (cover ~= '' and not cover:match('^https://'))
-            or math.abs(x) > 10000 or math.abs(y) > 10000
-            or PhoneTextBlocked('events', title .. ' ' .. details .. ' ' .. place)
-            or not starts or starts % 1 ~= 0 or starts <= now or starts > now + 31536000 then return errorResult end
+        if not allowed then return { error = true, reason = 'events.noPermission' } end
+        if not starts or starts % 1 ~= 0 or starts <= now or starts > now + 31536000 then
+            return { error = true, reason = 'events.invalidDate' }
+        end
+        if not title or #title > 480 or (utf8.len(title) or 121) > 120 or #details > 2000 then
+            return { error = true, reason = 'events.invalidText' }
+        end
+        if (utf8.len(place) or 121) > 120 or math.abs(x) > 10000 or math.abs(y) > 10000 then
+            return { error = true, reason = 'events.invalidPlace' }
+        end
+        if #cover > 2048 or (cover ~= '' and not cover:match('^https://%S+$')
+            and not cover:match('^%./img/backgrounds/[%w_-]+%.%w+$')) then
+            return { error = true, reason = 'events.invalidCover' }
+        end
+        if PhoneTextBlocked('events', title .. ' ' .. details .. ' ' .. place) then
+            return { error = true, reason = 'events.blockedText' }
+        end
         if id then
             MySQL.update.await([[
                 UPDATE sy_phone_events SET reminded = IF(starts = ?, reminded, 0), title = ?, starts = ?,
                 details = ?, cover = ?, place = ?, x = ?, y = ? WHERE id = ? AND owner = ?
             ]], {starts, title, starts, details, cover, place, x, y, id, phone})
         else
-            if TooSoon(src, 'eventCreate', 10000) then return errorResult end
-            MySQL.insert.await([[
+            if TooSoon(src, 'eventCreate', 10000) then return { error = true, reason = 'events.cooldown' } end
+            id = MySQL.insert.await([[
                 INSERT INTO sy_phone_events (title, starts, owner, host, details, cover, place, x, y)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ]], {title, starts, phone, name, details, cover, place, x, y})
@@ -76,8 +90,11 @@ lib.callback.register('SY_SmartPhone:events', function(src, data)
             (SELECT COUNT(*) FROM sy_phone_event_guests g WHERE g.event_id=e.id) AS guests,
             EXISTS(SELECT 1 FROM sy_phone_event_guests g WHERE g.event_id=e.id AND g.phone=?) AS attending
         FROM sy_phone_events e WHERE e.starts >= ? OR e.owner = ?
-        ORDER BY e.starts < ?, e.starts LIMIT 200
-    ]], {phone, phone, now, phone, now})
+        ORDER BY (e.id = ?) DESC, e.starts < ?, e.starts LIMIT 200
+    ]], {phone, phone, now, phone, data.title and id or 0, now})
+    if data.title ~= nil and (not id or not rows[1] or tonumber(rows[1].id) ~= id or tonumber(rows[1].mine) ~= 1) then
+        return errorResult
+    end
     local names = {}
     if data.action == 'guests' and id then
         names = MySQL.query.await('SELECT guest FROM sy_phone_event_guests WHERE event_id = ? ORDER BY guest LIMIT 200', {id})

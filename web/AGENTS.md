@@ -71,3 +71,5 @@ The sections below list what to use for each job. Put changes shared by several 
 - Draw part of the phone into an image with `elementToBlob` from [domImage](src/utils/domImage.ts); mark what to leave out with `data-screenshot-exclude`. Upload a capture with `uploadMedia` from [useCameraFeed](src/hooks/useCameraFeed.ts), which the camera and screenshots share.
 - Use [usePhoneClipboard](src/hooks/usePhoneClipboard.ts) for copy actions. It handles clipboard restrictions in FiveM's embedded browser.
 - Use [useLocales](src/providers/LocaleProvider.tsx) for user-facing text. Add English fallback entries in [locales/en.json](../locales/en.json).
+
+Use [PhoneNumber](src/components/PhoneNumber.tsx) for displayed phone numbers and numeric caller or sender labels. Pass `own` for the player’s profile. Keep raw values for routing and storage.

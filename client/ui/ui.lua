@@ -189,9 +189,34 @@ exports('PeekPhone', function(durationMs)
     })
 end)
 
+-- Browser: Google results and the site check are answered by the server (server/browser.lua).
+RegisterNUICallback('calendar:checkText', function(data, cb)
+    local text = type(data) == 'table' and data.text or nil
+    local ok, blocked = pcall(lib.callback.await, 'SY_SmartPhone:server:calendarTextBlocked', false, text)
+    cb({ blocked = ok and blocked == true })
+end)
+
+RegisterNUICallback('browser:search', function(data, cb)
+    local query = type(data) == 'table' and data.query or nil
+    local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:browser:search', false, query)
+    cb(ok and type(response) == 'table' and response or { ok = false })
+end)
+
+RegisterNUICallback('browser:probe', function(data, cb)
+    local url = type(data) == 'table' and data.url or nil
+    local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:browser:probe', false, url)
+    cb({ embeddable = not ok or type(response) ~= 'table' or response.embeddable ~= false })
+end)
+
 RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
     cb({
         defaultProfilePhoto = Config.DefaultProfilePhoto,
+        defaultBannerPhoto = Config.DefaultBannerPhoto,
+        currency = Config.Currency,
+        domain = Config.Domain,
+        securityQuestion = Config.SecurityAnswer,
+        customMp3 = Config.CustomMp3 == true,
+        adminBypassLock = Config.AdminBypassLock and lib.callback.await('sy_smartphone:canBypassLock', false) == true,
         defaults = Config.DefaultPhoneData,
         catalog = Config.AppStore,
         disabled = Config.DisabledApps,
@@ -202,9 +227,11 @@ RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
         showEvents = Config.Calendar.ShowEvents,
         roll = Config.CameraRoll,
         browser = Config.Browser,
+        googleSearch = GlobalState.phoneGoogleSearch == true,
         calendar = Config.Calendar,
         weather = Config.Weather,
         valet = { fee = Config.Valet.DeliveryFee, vat = Config.Valet.VAT },
+        maps = Config.Maps,
     })
 end)
 
@@ -235,7 +262,7 @@ local function forwardUiCallback(nuiName, callbackName)
     end)
 end
 
-for _, action in ipairs({ 'setupCreateAccount', 'setupLogin', 'setupComplete' }) do
+for _, action in ipairs({ 'setupCreateAccount', 'setupLogin', 'setupResetPassword', 'setupComplete' }) do
     forwardUiCallback('phoneUi:' .. action, 'sy_smartphone:' .. action)
 end
 

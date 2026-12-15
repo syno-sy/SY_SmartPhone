@@ -8,7 +8,7 @@ RegisterNUICallback('loadLocale', function(data, cb)
 
     local languages = { 'en' }
     local seen = { en = true }
-    for _, code in ipairs({ 'nl', 'pl', 'tr', Config.language or 'en', language or 'en' }) do
+    for _, code in ipairs({ 'nl', 'pl', 'tr', Config.Locale or 'en', language or 'en' }) do
         if not seen[code] and Locale.Read(code) then
             languages[#languages + 1] = code
             seen[code] = true

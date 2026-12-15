@@ -5,6 +5,7 @@ import { useLocales } from '../../../../providers/LocaleProvider';
 import { setStatusBarScreen } from '../../../../stores/statusBar';
 import { fetchNui } from '../../../../utils/fetchNui';
 import { micAudio } from '../../../../utils/microphone';
+import { PhoneNumber } from '../../../PhoneNumber';
 import { openMessageComposer } from '../../Message/composeIntent';
 import MessageAvatar from '../../Message/MessageAvatar';
 import { mockContacts } from '../phone.mock';
@@ -88,13 +89,17 @@ function Ring({ call, onAnswer, onDecline }: Props) {
           <i />
           <MessageAvatar name={call.anonymous ? '#' : name} size={172} />
         </div>
-        <span className={classes.ringName}>{name}</span>
+        <span className={classes.ringName}>
+          <PhoneNumber value={name} />
+        </span>
         <span className={classes.ringSub}>
-          {call.anonymous
-            ? t('phone.unknownNumber')
-            : name !== call.number
-              ? call.number
-              : t('phone.mobile')}
+          {call.anonymous ? (
+            t('phone.unknownNumber')
+          ) : name !== call.number ? (
+            <PhoneNumber value={call.number} />
+          ) : (
+            t('phone.mobile')
+          )}
         </span>
       </div>
       <div className={classes.ringDeck}>
@@ -280,8 +285,16 @@ function InCall({ call, onEnd, onMinimize }: Props) {
                   <div key={m.id} className={classes.row}>
                     <MessageAvatar name={memberName(m)} size={40} />
                     <span className={classes.rowText}>
-                      <b>{memberName(m)}</b>
-                      <em>{m.live ? (m.number ?? t('phone.anonymous')) : t('phone.calling')}</em>
+                      <b>
+                        <PhoneNumber value={memberName(m)} />
+                      </b>
+                      <em>
+                        {m.live ? (
+                          <PhoneNumber value={m.number ?? t('phone.anonymous')} />
+                        ) : (
+                          t('phone.calling')
+                        )}
+                      </em>
                     </span>
                     {m.muted && (
                       <Icon className={classes.mutedIcon} icon="solar:microphone-off-bold" />
@@ -298,7 +311,9 @@ function InCall({ call, onEnd, onMinimize }: Props) {
                 <i />
                 <MessageAvatar name={title} size={136} />
               </div>
-              <span className={classes.name}>{title}</span>
+              <span className={classes.name}>
+                <PhoneNumber value={title} />
+              </span>
               <span className={classes.status} data-tone={live ? 'live' : undefined}>
                 {status}
               </span>
@@ -319,7 +334,9 @@ function InCall({ call, onEnd, onMinimize }: Props) {
               className={classes.who}
               style={{ position: 'static', marginBottom: 'calc(28 * var(--u))' }}
             >
-              <span className={classes.name}>{title}</span>
+              <span className={classes.name}>
+                <PhoneNumber value={title} />
+              </span>
               <span className={classes.dialed}>{dialed || ' '}</span>
             </div>
             <div className={classes.keys}>
@@ -467,7 +484,9 @@ function AddCallPicker({
             <MessageAvatar name={contact.name} size={40} />
             <span className={classes.rowText}>
               <b>{contact.name}</b>
-              <em data-number>{contact.number}</em>
+              <em>
+                <PhoneNumber value={contact.number} />
+              </em>
             </span>
           </button>
         ))}
@@ -570,7 +589,9 @@ function VoicemailRecorder({ offer, onClose }: { offer: VoicemailOffer; onClose:
         <div className={classes.face}>
           <MessageAvatar name={name} size={136} />
         </div>
-        <span className={classes.name}>{name}</span>
+        <span className={classes.name}>
+          <PhoneNumber value={name} />
+        </span>
         <span
           className={classes.status}
           data-tone={

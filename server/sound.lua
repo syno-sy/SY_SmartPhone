@@ -9,7 +9,7 @@ local LOOP_REACH = 3.0
 local listeners = {} -- [source] = { [id] = { target, ... } }
 
 local function maxDistance()
-    return math.max(1.0, tonumber(Config.Sounds and Config.Sounds.nearbyDistance) or 8.0)
+    return math.max(1.0, tonumber(Config.Notifications.MaxDistance) or 8.0)
 end
 
 local clampVolume = ClampVolume
@@ -55,8 +55,10 @@ local function playNearby(source, id, name, volume, loop)
     local nearbyVolume = math.min(clampVolume(volume) * options.NearbyVolumeMultiplier, options.NearbyVolumeCap)
     local range = maxDistance()
     local targets = playersNear(source, loop and range * LOOP_REACH or range)
+    -- Config.CustomMp3: nearby players hear the ringtone the player picked.
+    local url = name == 'phone_ringtone' and #targets > 0 and PhoneRingtoneUrl(source) or nil
     for _, target in ipairs(targets) do
-        TriggerClientEvent('SY_SmartPhone:client:sound:nearby', target, source, id, name, nearbyVolume, loop, range)
+        TriggerClientEvent('SY_SmartPhone:client:sound:nearby', target, source, id, name, nearbyVolume, loop, range, url)
     end
 
     if loop and #targets > 0 then

@@ -4,6 +4,7 @@ import { ActionIcon, Button, Group, Stack, Text, TextInput, UnstyledButton } fro
 import { useLocalStorage } from '@mantine/hooks';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { useVisibility } from '../../../providers/VisibilityProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { phoneLength as u } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
@@ -169,11 +170,16 @@ function MapScreen({ number }: { number: string }) {
         classNames={{ tool: classes.tool, bar: classes.bar }}
         tools={[
           { label: t('maps.pins'), icon: 'solar:map-point-bold', onClick: () => setSheet('pins') },
-          {
-            label: t('maps.friends'),
-            icon: 'solar:users-group-rounded-bold',
-            onClick: () => setSheet('friends'),
-          },
+          // Config.Maps.FriendLocationSharing: sending your location to a friend.
+          ...(phoneSettings.maps.FriendLocationSharing
+            ? [
+                {
+                  label: t('maps.friends'),
+                  icon: 'solar:users-group-rounded-bold',
+                  onClick: () => setSheet('friends'),
+                },
+              ]
+            : []),
         ]}
       />
       <PhoneDrawer

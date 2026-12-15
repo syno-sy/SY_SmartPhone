@@ -792,6 +792,21 @@ RegisterNetEvent('SY_SmartPhone:server:CallMute', function(callId, muted)
     pushMembers(key, call)
 end)
 
+-- SaltyChat joins calls on the server (modules/voice/client.lua asks). Only a member may join.
+RegisterNetEvent('SY_SmartPhone:server:voiceCall', function(callId, joining)
+    local src = source
+    if GetResourceState('saltychat') ~= 'started' then return end
+    local key = toCallIdKey(tonumber(callId))
+    if not key then return end
+    if joining == true then
+        local call = activeCalls[key]
+        if not call or not call.members[src] then return end
+        exports.saltychat:AddPlayerToCall(tostring(callId), src)
+    else
+        exports.saltychat:RemovePlayerFromCall(tostring(callId), src)
+    end
+end)
+
 -- Relays who is talking for the call pill's wave; a muted member reads as silent.
 RegisterNetEvent('SY_SmartPhone:server:CallTalking', function(callId, talking)
     local src = source
@@ -843,17 +858,18 @@ end)
 
 lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
     if not Config.ItemRequired then return true end
-    if GetResourceState('ox_inventory') ~= 'started' then return false end
     local identifier = SySmartPhone.GetPlayerIdentifier(source)
     if not identifier then return false end
-    for _, item in pairs(exports.ox_inventory:GetInventoryItems(source) or {}) do
-        if Config.IsPhoneItem(item.name) and item.count > 0 then
+    for _, item in ipairs(PhoneInventory.items(source)) do
+        if IsPhoneItem(item.name) then
             if not Config.UniquePhone then return true end
-            local metadata = type(item.metadata) == 'table' and item.metadata or {}
+            local metadata = item.metadata
             local owner = metadata.phoneOwner or metadata.owner
             if not owner then
+                -- The first player to use a phone owns it. An inventory without metadata
+                -- cannot keep an owner, so every phone there counts as the player's own.
                 metadata.phoneOwner = identifier
-                exports.ox_inventory:SetMetadata(source, item.slot, metadata)
+                PhoneInventory.setMetadata(source, item, metadata)
                 return true
             end
             if owner == identifier or Config.AllowStolenPhones then return true end
@@ -1179,7 +1195,7 @@ AddEventHandler('playerDropped', function()
 end)
 
 -- Video calls --------------------------------------------------------------------------------
--- The server never carries video: it hands out ICE servers (ServerConfig.VideoCall) and relays
+-- The server never carries video: it hands out ICE servers (Config.VideoCall) and relays
 -- the WebRTC handshake between the two members of a live 1:1 call.
 
 local PUBLIC_ICE = {
@@ -1189,15 +1205,16 @@ local PUBLIC_ICE = {
 local cloudflareIce, cloudflareIceUntil = nil, 0
 
 local function videoConfig()
-    local config = ServerConfig and ServerConfig.VideoCall
+    local config = Config.VideoCall
     return type(config) == 'table' and config.enabled == true and config or nil
 end
 
 -- Cloudflare TURN: short-lived credentials from the key, shared by everyone for 30 minutes.
-local function cloudflareIceServers(cloudflare)
+local function cloudflareIceServers()
     if cloudflareIce and os.time() < cloudflareIceUntil then return cloudflareIce end
-    if type(cloudflare) ~= 'table' or (cloudflare.keyId or '') == '' or (cloudflare.apiToken or '') == '' then
-        print('[SY_SmartPhone] ServerConfig.VideoCall.cloudflare needs keyId and apiToken')
+    local cloudflare = { keyId = Secrets.cloudflareKeyId, apiToken = Secrets.cloudflareApiToken }
+    if cloudflare.keyId == '' or cloudflare.apiToken == '' then
+        print('[SY_SmartPhone] Cloudflare video calls need the convars sy_phone_cloudflare_key_id and sy_phone_cloudflare_api_token')
         return nil
     end
 
@@ -1229,14 +1246,14 @@ local function cloudflareIceServers(cloudflare)
 end
 
 local function iceServers(config)
-    if config.provider == 'cloudflare' then return cloudflareIceServers(config.cloudflare), config.hideIp == true end
+    if config.provider == 'cloudflare' then return cloudflareIceServers(), config.hideIp == true end
     if config.provider == 'coturn' then
         local coturn = type(config.coturn) == 'table' and config.coturn or {}
         if type(coturn.urls) ~= 'table' or #coturn.urls == 0 then
-            print('[SY_SmartPhone] ServerConfig.VideoCall.coturn needs urls')
+            print('[SY_SmartPhone] Config.VideoCall.coturn needs urls')
             return nil
         end
-        return { { urls = coturn.urls, username = coturn.username, credential = coturn.credential } }, config.hideIp == true
+        return { { urls = coturn.urls, username = Secrets.coturnUsername, credential = Secrets.coturnCredential } }, config.hideIp == true
     end
     return PUBLIC_ICE, false
 end

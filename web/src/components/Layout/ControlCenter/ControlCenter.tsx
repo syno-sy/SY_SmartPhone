@@ -10,6 +10,7 @@ import {
   type QuickControls,
 } from '../../../stores/phoneUiConfig';
 import { toggleTorch, useTorch } from '../../../stores/torch';
+import { PhoneNumber } from '../../PhoneNumber';
 import classes from './ControlCenter.module.css';
 
 const TOGGLES: { id: keyof QuickControls; label: string; icon: string; tone: string }[] = [
@@ -115,7 +116,9 @@ export function ControlCenter({ opened, onClose, battery, charging, locked }: Co
                 <Avatar src={phoneAccount.avatar} radius="lg" className={classes.avatar} />
                 <span className={classes.column}>
                   <b className={classes.ellipsis}>{phoneAccount.name}</b>
-                  <small>{phoneAccount.number}</small>
+                  <small>
+                    <PhoneNumber value={phoneAccount.number} own />
+                  </small>
                 </span>
               </div>
               <div className={classes.now}>

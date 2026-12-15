@@ -1,6 +1,7 @@
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { useBattery } from '../../../../../stores/battery';
 import { usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
+import { PhoneNumber } from '../../../../PhoneNumber';
 import { SettingsGroup, SettingsItem, SettingsPage } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
@@ -45,8 +46,14 @@ function About({ onBack }: { onBack: () => void }) {
       <p className={classes.label} />
       <SettingsGroup>
         <SettingsItem label={t('settings.mId')} value={phoneAccount.mail || '---'} />
-        <SettingsItem label={t('contacts.phoneNumber')} value={phoneAccount.number || '---'} />
-        <SettingsItem label={t('settings.serialNumber')} value={serialOf(phoneAccount.number)} />
+        <SettingsItem
+          label={t('contacts.phoneNumber')}
+          value={<PhoneNumber value={phoneAccount.number || '---'} own />}
+        />
+        <SettingsItem
+          label={t('settings.serialNumber')}
+          value={<PhoneNumber value={serialOf(phoneAccount.number)} own />}
+        />
       </SettingsGroup>
       <p className={classes.note} style={{ textAlign: 'center' }}>
         {t('settings.madeBy')}

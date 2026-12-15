@@ -5,6 +5,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import { BackButton } from '../../PillButton/PillButton';
 import type { PhoneContact } from '../Phone/phone.types';
 import MessageAvatar from './MessageAvatar';
@@ -186,7 +187,7 @@ export default function GroupInfoSheet({
                 onClick={() => void rename()}
                 disabled={!isAdmin}
               >
-                {name}
+                <PhoneNumber value={name} />
                 {isAdmin && <Icon icon="solar:pen-2-linear" />}
               </UnstyledButton>
               <span className={classes.groupMeta}>
@@ -231,8 +232,14 @@ export default function GroupInfoSheet({
                     >
                       <MessageAvatar name={display} size={40} />
                       <span className={classes.memberText}>
-                        <b>{display}</b>
-                        {!self && display !== member.phone && <small>{member.phone}</small>}
+                        <b>
+                          <PhoneNumber value={display} />
+                        </b>
+                        {!self && display !== member.phone && (
+                          <small>
+                            <PhoneNumber value={member.phone} />
+                          </small>
+                        )}
                       </span>
                       {member.role === 'admin' && (
                         <span className={classes.memberBadge}>{t('message.admin')}</span>
@@ -323,8 +330,14 @@ function MemberSheet({
       styles={{ body: { padding: 'calc(18 * var(--u)) calc(16 * var(--u)) calc(40 * var(--u))' } }}
     >
       <div className={classes.memberSheetHead}>
-        <b>{name}</b>
-        {name !== phone && <small data-number>{phone}</small>}
+        <b>
+          <PhoneNumber value={name} />
+        </b>
+        {name !== phone && (
+          <small>
+            <PhoneNumber value={phone} />
+          </small>
+        )}
       </div>
       <div className={classes.ctxActions}>
         <UnstyledButton className={classes.ctxAction} onClick={() => closeThen(onCall)}>
@@ -413,8 +426,8 @@ function AddMembers({
                 <MessageAvatar name={contact.name} size={42} />
                 <span className={classes.suggestText}>
                   <span className={classes.suggestName}>{contact.name}</span>
-                  <span data-number className={classes.suggestSub}>
-                    {contact.number}
+                  <span className={classes.suggestSub}>
+                    <PhoneNumber value={contact.number} />
                   </span>
                 </span>
                 <span className={classes.memberCheck} data-on={on || undefined}>

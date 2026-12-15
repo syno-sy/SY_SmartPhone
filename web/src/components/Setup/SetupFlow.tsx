@@ -14,7 +14,7 @@ import { BackButton } from '../PillButton/PillButton';
 import classes from './SetupFlow.module.css';
 
 type SetupStep = 'hello' | 'language' | 'appearance' | 'passcode' | 'fruit' | 'final';
-type FruitMode = 'login' | 'create';
+type FruitMode = 'login' | 'create' | 'reset';
 
 type SetupResponse = {
   ok?: boolean;
@@ -26,8 +26,10 @@ type SetupFlowProps = {
   onCompleted: () => void;
 };
 
-const DEFAULT_EMAIL_SUFFIX = '@sy.in';
-const MAX_EMAIL_LOCAL_LENGTH = 44;
+/** Config.Domain, the part after the name in every Fruit ID email. */
+const emailDomain = () => '@' + phoneSettings.domain.replace(/^@/, '');
+/** The server keeps 50 characters of an email. */
+const maxEmailLocalLength = () => 50 - emailDomain().length;
 const PIN_LENGTH = 4;
 
 /** Steps that show the progress bars, in order (hello and final have none). */
@@ -82,12 +84,12 @@ function normalizeEmailLocalPart(value: string) {
   if (!trimmed) return '';
   const atIndex = trimmed.indexOf('@');
   const local = (atIndex === -1 ? trimmed : trimmed.slice(0, atIndex)).replace(/\s+/g, '');
-  return local.slice(0, MAX_EMAIL_LOCAL_LENGTH);
+  return local.slice(0, maxEmailLocalLength());
 }
 
 function buildSyEmail(value: string) {
   const local = normalizeEmailLocalPart(value);
-  return local.length > 0 ? `${local}${DEFAULT_EMAIL_SUFFIX}` : '';
+  return local.length > 0 ? local + emailDomain() : '';
 }
 
 /** Tap or swipe up (>= 40px) on a full-screen step. */
@@ -129,6 +131,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordAgain, setPasswordAgain] = useState('');
+  const [answer, setAnswer] = useState('');
   const [name, setName] = useState(phoneAccount.name);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordAgain, setShowPasswordAgain] = useState(false);
@@ -215,9 +218,19 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       setError(t('setup.passwordsDoNotMatch'));
       return;
     }
+    if (!answer.trim()) {
+      setError(t('setup.answerRequired'));
+      return;
+    }
     return submitSetup(
       'phoneUi:setupCreateAccount',
-      { name: trimmedName, avatar: effectiveAvatar, email: mail, password: pass },
+      {
+        name: trimmedName,
+        avatar: effectiveAvatar,
+        email: mail,
+        password: pass,
+        securityAnswer: answer.trim(),
+      },
       makeMockConfig({
         setupFinished: false,
         setupHasCredentials: true,
@@ -246,6 +259,32 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
         phoneAccount: { mail },
       }),
       t('setup.loginFailed'),
+      () => go('final')
+    );
+  }
+
+  // A forgotten password: the security answer sets a new one, then setup goes on as after login.
+  function submitReset() {
+    const mail = buildSyEmail(email);
+    const pass = password.trim();
+    if (!mail || !pass || !answer.trim()) {
+      setError(t('setup.resetRequired'));
+      return;
+    }
+    if (pass !== passwordAgain.trim()) {
+      setError(t('setup.passwordsDoNotMatch'));
+      return;
+    }
+    return submitSetup(
+      'phoneUi:setupResetPassword',
+      { email: mail, password: pass, securityAnswer: answer.trim() },
+      makeMockConfig({
+        setupFinished: false,
+        setupHasCredentials: true,
+        setupEmail: mail,
+        phoneAccount: { mail },
+      }),
+      t('setup.resetFailed'),
       () => go('final')
     );
   }
@@ -499,12 +538,15 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
 
     case 'fruit': {
       const creating = fruitMode === 'create';
+      const resetting = fruitMode === 'reset';
+      // Creating and resetting both set a password and answer the security question.
+      const newPassword = creating || resetting;
       content = (
         <form
           className={`${classes.step} ${classes.padded} ${classes.fruitStep}`}
           onSubmit={(event) => {
             event.preventDefault();
-            void (creating ? submitCreateAccount() : submitLogin());
+            void (creating ? submitCreateAccount() : resetting ? submitReset() : submitLogin());
           }}
         >
           {topBar}
@@ -512,7 +554,13 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
             <span className={classes.fruit}>
               <Icon icon="fluent-emoji-high-contrast:grapes" />
             </span>,
-            t(creating ? 'setup.createFruitIdTitle' : 'setup.fruitId'),
+            t(
+              creating
+                ? 'setup.createFruitIdTitle'
+                : resetting
+                  ? 'setup.resetTitle'
+                  : 'setup.fruitId'
+            ),
             t('setup.fruitIdSubtitle')
           )}
           <div className={`${classes.card} ${classes.fields}`}>
@@ -533,14 +581,14 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                 placeholder={t('setup.yourEmail')}
                 onChange={(e) => setEmail(normalizeEmailLocalPart(e.currentTarget.value))}
               />
-              <span className={classes.domain}>{DEFAULT_EMAIL_SUFFIX}</span>
+              <span className={classes.domain}>{emailDomain()}</span>
             </label>
             <label className={classes.field}>
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
-                autoComplete={creating ? 'new-password' : 'current-password'}
-                placeholder={t('setup.yourPassword')}
+                autoComplete={newPassword ? 'new-password' : 'current-password'}
+                placeholder={t(resetting ? 'setup.newPassword' : 'setup.yourPassword')}
                 onChange={(e) => setPassword(e.currentTarget.value)}
               />
               <UnstyledButton
@@ -551,7 +599,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                 <Icon icon={showPassword ? 'solar:eye-closed-linear' : 'solar:eye-linear'} />
               </UnstyledButton>
             </label>
-            {creating && (
+            {newPassword && (
               <label className={classes.field}>
                 <input
                   type={showPasswordAgain ? 'text' : 'password'}
@@ -569,6 +617,18 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                 </UnstyledButton>
               </label>
             )}
+            {newPassword && (
+              <label className={classes.field}>
+                <input
+                  value={answer}
+                  maxLength={50}
+                  autoComplete="off"
+                  aria-label={phoneSettings.securityQuestion}
+                  placeholder={phoneSettings.securityQuestion}
+                  onChange={(e) => setAnswer(e.currentTarget.value)}
+                />
+              </label>
+            )}
           </div>
           <div className={classes.links}>
             <UnstyledButton
@@ -576,11 +636,23 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
               disabled={busy}
               onClick={() => {
                 setError('');
-                setFruitMode(creating ? 'login' : 'create');
+                setFruitMode(creating || resetting ? 'login' : 'create');
               }}
             >
-              {t(creating ? 'setup.haveAccount' : 'setup.noAccount')}
+              {t(creating || resetting ? 'setup.haveAccount' : 'setup.noAccount')}
             </UnstyledButton>
+            {fruitMode === 'login' && (
+              <UnstyledButton
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError('');
+                  setFruitMode('reset');
+                }}
+              >
+                {t('setup.forgotPassword')}
+              </UnstyledButton>
+            )}
           </div>
           <p className={classes.info}>{t('setup.fruitIdRequired')}</p>
           {errorLine}
@@ -588,7 +660,9 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
             {busy ? (
               <Loader size="sm" color="dark" />
             ) : (
-              t(creating ? 'setup.createFruitId' : 'setup.login')
+              t(
+                creating ? 'setup.createFruitId' : resetting ? 'setup.resetPassword' : 'setup.login'
+              )
             )}
           </UnstyledButton>
         </form>

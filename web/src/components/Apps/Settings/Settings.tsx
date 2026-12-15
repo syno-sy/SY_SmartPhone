@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useMantineColorScheme } from '@mantine/core';
 import { useStackNav } from '../../../hooks/useStackNav';
+import { updatePhoneUiConfig } from '../../../stores/phoneUiConfig';
+import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { useAppStatusBar } from '../appActive';
 import HomeSettings, { type SettingsPageId } from './HomeSettings';
 import About from './modules/About/About';
@@ -21,7 +23,10 @@ import classes from './Settings.module.css';
 
 export type SettingsRouteName = 'home' | SettingsPageId;
 
-const PAGES: Record<SettingsPageId, ComponentType<{ onBack: () => void }>> = {
+const PAGES: Record<
+  SettingsPageId,
+  ComponentType<{ onBack: () => void; pickPhoto: () => void }>
+> = {
   account: Account,
   notifications: Notifications,
   ringtones: Ringtones,
@@ -64,6 +69,8 @@ function Settings() {
     back();
   };
 
+  const [picking, setPicking] = useState(false);
+  const pickPhoto = () => setPicking(true);
   const Page = current === 'home' ? null : PAGES[current];
   const pageClassName = `${classes.page} ${
     transitionKey === 0
@@ -76,8 +83,22 @@ function Settings() {
   return (
     <div className={classes.viewport}>
       <div key={`${current}-${transitionKey}`} className={pageClassName}>
-        {!Page ? <HomeSettings open={goForward} /> : <Page onBack={goBack} />}
+        {!Page ? (
+          <HomeSettings open={goForward} pickPhoto={pickPhoto} />
+        ) : (
+          <Page onBack={goBack} pickPhoto={pickPhoto} />
+        )}
       </div>
+      {picking && (
+        <GalleryPicker
+          imagesOnly
+          immediate
+          onClose={() => setPicking(false)}
+          onAdd={([photo]) => {
+            if (photo) updatePhoneUiConfig({ phoneAccount: { avatar: photo.src } });
+          }}
+        />
+      )}
     </div>
   );
 }

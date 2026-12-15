@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Button, Group, Image, Paper, Stack, Text } from '@mantine/core';
 import { useLocales } from '../../providers/LocaleProvider';
+import { settings as phoneSettings } from '../../publicConfig';
 import { phoneLength as u } from '../../theme/theme';
 import { appIcon } from '../Apps/registry';
 import { PhoneDrawer } from '../PhoneDrawer/PhoneDrawer';
@@ -108,7 +109,7 @@ export function PaymentDrawer({
                 {t('payment.balance')}
               </Text>
               <Text fw={600} fz={u(14)}>
-                {balance === null ? '—' : '$' + balance.toLocaleString('de-DE')}
+                {balance === null ? '—' : phoneSettings.currency + balance.toLocaleString('de-DE')}
               </Text>
             </Stack>
           </Group>
@@ -120,7 +121,8 @@ export function PaymentDrawer({
                 {label}
               </Text>
               <Text fz={u(14)} fw={600}>
-                ${amount.toFixed(2).replace('.', ',')}
+                {phoneSettings.currency}
+                {amount.toFixed(2).replace('.', ',')}
               </Text>
             </Group>
           ))}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Carousel, type CarouselProps } from '@mantine/carousel';
 
-import '@mantine/carousel/styles.css';
+import '@mantine/carousel/styles.layer.css';
 
 import {
   ActionIcon,

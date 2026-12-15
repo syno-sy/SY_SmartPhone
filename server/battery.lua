@@ -1,4 +1,4 @@
--- Phone battery (Config.Battery). The server owns the level: it drains it,
+-- Phone battery (Config.BatterySystem). The server owns the level: it drains it,
 -- charges it in vehicles and from power banks, and saves it per character.
 
 local TICK_SECONDS = 5
@@ -7,7 +7,7 @@ local SAVE_EVERY_SECONDS = 60
 local batteries = {} -- [source] = state
 
 local function cfg()
-    return Config.Battery or {}
+    return Config.BatterySystem or {}
 end
 
 local function enabled()
@@ -155,14 +155,25 @@ local function usePowerBank(source)
         TriggerClientEvent('ox_lib:notify', source, { type = 'inform', description = Locale.t('battery.alreadyCharging') })
         return false
     end
-    if Framework and Framework.RemoveItem and not Framework.RemoveItem(source, c.powerBankItemName, 1) then
+    if not PhoneInventory.remove(source, c.powerBankItemName, 1) then
         return false
     end
     state.bankLeft = clampLevel(c.powerBankCharge or 100)
     state.bankAcc = 0
     state.charging = true
     push(source, state)
-    TriggerClientEvent('ox_lib:notify', source, { type = 'success', description = Locale.t('battery.powerBankUsed') })
+    if state.level > 0 then
+        -- On the phone, with the power bank's picture from the inventory.
+        TriggerClientEvent('SY_SmartPhone:client:notification', source, {
+            title = Locale.t('battery.powerBank'),
+            message = Locale.t('battery.powerBankUsed'),
+            appId = 'settings',
+            iconUrl = PhoneInventory.image(c.powerBankItemName),
+        })
+    else
+        -- A dead phone shows no notifications.
+        TriggerClientEvent('ox_lib:notify', source, { type = 'success', description = Locale.t('battery.powerBankUsed') })
+    end
     return true
 end
 

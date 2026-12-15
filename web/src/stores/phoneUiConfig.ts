@@ -55,6 +55,27 @@ export const MAX_ALARMS = phoneSettings.clock.MaxAlarms;
 const isInt = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
+/** A ringtone from an https link (Config.CustomMp3). */
+export type CustomTone = { id: string; name: string; url: string };
+export const MAX_CUSTOM_RINGTONES = 10;
+
+function normalizeCustomRingtones(value: unknown, fallback: CustomTone[]): CustomTone[] {
+  if (!phoneSettings.customMp3) return [];
+  // Lua encodes an empty array as {}.
+  if (!Array.isArray(value)) return value && typeof value === 'object' ? [] : fallback;
+  return value
+    .filter(
+      (tone): tone is CustomTone =>
+        !!tone &&
+        typeof tone.id === 'string' &&
+        typeof tone.name === 'string' &&
+        typeof tone.url === 'string' &&
+        tone.url.startsWith('https://')
+    )
+    .slice(0, MAX_CUSTOM_RINGTONES)
+    .map(({ id, name, url }) => ({ id, name, url }));
+}
+
 function normalizeAlarms(value: unknown, fallback: Alarm[]): Alarm[] {
   // Lua encodes an empty array as {}.
   if (!Array.isArray(value)) return value && typeof value === 'object' ? [] : fallback;
@@ -100,6 +121,9 @@ export type PhoneUiConfig = {
   actionButton: ActionMode;
   customIcons: Record<string, IconStyle>;
   alarms: Alarm[];
+  /** The ringtone in use: 'default' or the id of a custom one. */
+  ringtone: string;
+  customRingtones: CustomTone[];
   widgets: WidgetPrefs;
   islandZoo: boolean;
   islandZooAnimal: string;
@@ -145,6 +169,8 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   actionButton: 'silent',
   customIcons: {},
   alarms: [],
+  ringtone: 'default',
+  customRingtones: [],
   widgets: DEFAULT_WIDGETS,
   islandZoo: true,
   islandZooAnimal: 'cat',
@@ -362,6 +388,15 @@ function normalizeConfig(
   };
 }
 
+function normalizeRingtones(record: Record<string, unknown>, base: PhoneUiConfig) {
+  const customRingtones = normalizeCustomRingtones(record.customRingtones, base.customRingtones);
+  const wanted = typeof record.ringtone === 'string' ? record.ringtone : base.ringtone;
+  return {
+    customRingtones,
+    ringtone: customRingtones.some((tone) => tone.id === wanted) ? wanted : 'default',
+  };
+}
+
 /** Additional phone Settings preferences. */
 function normalizePrefs(record: Record<string, unknown>, base: PhoneUiConfig) {
   return {
@@ -382,6 +417,7 @@ function normalizePrefs(record: Record<string, unknown>, base: PhoneUiConfig) {
       : base.actionButton,
     customIcons: normalizeChoiceMap(record.customIcons, base.customIcons, ICON_STYLES),
     alarms: normalizeAlarms(record.alarms, base.alarms),
+    ...normalizeRingtones(record, base),
     widgets: normalizeToggles(record.widgets, base.widgets),
   };
 }

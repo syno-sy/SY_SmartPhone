@@ -4,8 +4,10 @@ import { Loader, UnstyledButton } from '@mantine/core';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { useVoiceRecorder } from '../../../hooks/useVoiceRecorder';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import { fetchNui } from '../../../utils/fetchNui';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import type { PhoneContact } from '../Phone/phone.types';
 import {
   formatDuration,
@@ -43,7 +45,11 @@ export function AttachmentMenu({
 
   useEscapeClose(true, onClose);
 
-  const items = MENU.filter((item) => allowed(item.kind));
+  // Config.Maps.FriendLocationSharing turns off sending your location.
+  const items = MENU.filter(
+    (item) =>
+      allowed(item.kind) && (item.kind !== 'location' || phoneSettings.maps.FriendLocationSharing)
+  );
 
   return (
     <div className={classes.attachRoot}>
@@ -374,8 +380,8 @@ export function ContactPanel({
               <MessageAvatar name={contact.name} size={38} />
               <span className={classes.suggestText}>
                 <span className={classes.suggestName}>{contact.name}</span>
-                <span data-number className={classes.suggestSub}>
-                  {contact.number}
+                <span className={classes.suggestSub}>
+                  <PhoneNumber value={contact.number} />
                 </span>
               </span>
               {busy === contact.number && <Loader size="xs" />}

@@ -1,4 +1,102 @@
 math.randomseed(GetGameTimer())
+
+-- Private values: never in config/Config.lua, which every player downloads. A server convar
+-- wins; on a local server they can also sit in the git-ignored server/config_local.json.
+local localSecrets = {}
+do
+    local raw = LoadResourceFile(GetCurrentResourceName(), 'server/config_local.json')
+    local ok, decoded = pcall(json.decode, raw or '{}')
+    if ok and type(decoded) == 'table' then localSecrets = decoded end
+end
+
+local function secret(convar, key)
+    return GetConvar(convar, ToStrictString(localSecrets[key]) or '')
+end
+
+local localWebhooks = type(localSecrets.webhooks) == 'table' and localSecrets.webhooks or {}
+
+Secrets = {
+    uploadToken = secret('sy_phone_fivemanage_token', 'uploadToken'),
+    tenorKey = secret('sy_phone_tenor_key', 'tenorKey'),
+    giphyKey = secret('sy_phone_giphy_key', 'giphyKey'),
+    cloudflareKeyId = secret('sy_phone_cloudflare_key_id', 'keyId'),
+    cloudflareApiToken = secret('sy_phone_cloudflare_api_token', 'apiToken'),
+    coturnUsername = secret('sy_phone_coturn_username', 'coturnUsername'),
+    coturnCredential = secret('sy_phone_coturn_credential', 'coturnCredential'),
+    googleSearchKey = secret('sy_phone_google_key', 'googleKey'),
+    webhooks = {},
+}
+for category in pairs(Config.DiscordLogs.categories) do
+    Secrets.webhooks[category] = GetConvar('sy_phone_log_' .. category, ToStrictString(localWebhooks[category]) or '')
+end
+
+--- Percent-encodes text for a URL query.
+function UrlEncode(text)
+    return (tostring(text):gsub('[^%w%-_%.~]', function(char)
+        return ('%%%02X'):format(char:byte())
+    end))
+end
+
+--- An HTTP request that waits for the answer: status, body, headers (names in lower case).
+--- The status is 0 when there is no answer within timeoutMs.
+function HttpRequestAwait(url, method, timeoutMs)
+    local pending = promise.new()
+    PerformHttpRequest(url, function(status, body, headers)
+        if pending.state ~= 0 then return end
+        local lower = {}
+        for name, value in pairs(type(headers) == 'table' and headers or {}) do
+            lower[tostring(name):lower()] = value
+        end
+        pending:resolve({ status = status, body = body, headers = lower })
+    end, method or 'GET')
+    SetTimeout(timeoutMs or 8000, function()
+        if pending.state == 0 then pending:resolve({ status = 0, headers = {} }) end
+    end)
+    local response = Citizen.Await(pending)
+    return response.status, response.body, response.headers
+end
+
+--- Posts one line to the category's Discord webhook (Config.DiscordLogs).
+function PhoneLog(category, player, action)
+    local logs = Config.DiscordLogs
+    local webhook = Secrets.webhooks[category]
+    if not logs.enabled or not logs.categories[category] or not webhook or webhook == '' then return end
+    PerformHttpRequest(webhook, function(status)
+        if status < 200 or status >= 300 then
+            print(('[SY_SmartPhone] %s log failed (%s)'):format(category, status))
+        end
+    end, 'POST', json.encode({
+        username = logs.defaultUsername,
+        content = ('[%s] Player %s: %s'):format(category, player, action),
+        allowed_mentions = { parse = {} }
+    }), { ['Content-Type'] = 'application/json' }, { followLocation = false })
+end
+
+-- Word filter (Config.BlackWords). Text is folded first, so look-alike characters still match.
+local function foldText(text)
+    for char, replacement in pairs(Config.TurkishCharMap) do
+        text = text:gsub(char, replacement)
+    end
+    return text:lower()
+end
+
+local blockedWords = {}
+for _, word in ipairs(Config.BlackWords) do blockedWords[foldText(word)] = true end
+
+--- True when the app filters text (Config.FilterText) and the text has a blocked word.
+function PhoneTextBlocked(app, text)
+    if not Config.FilterText[app] or type(text) ~= 'string' then return false end
+    for word in foldText(text):gmatch('[%w_]+') do
+        if blockedWords[word] then return true end
+    end
+    return false
+end
+
+-- Calendar entries stay on the phone, so the phone asks before saving one.
+lib.callback.register('SY_SmartPhone:server:calendarTextBlocked', function(source, text)
+    if TooSoon(source, 'calendarText', 250) then return true end
+    return PhoneTextBlocked('calendar', type(text) == 'string' and text:sub(1, 2000) or nil)
+end)
 local MIN_SCALE = 0.8
 local MAX_SCALE = 1.1
 
@@ -32,7 +130,7 @@ local BASE_DEFAULT_CONFIG = {
     brightness = 100,
     volume = 100,
     phoneScale = 0.9,
-    phoneLang = Config.language or 'en',
+    phoneLang = Config.Locale or 'en',
     timeDisplay = 'local',
     timeFormat = '24',
     appearanceAuto = false,
@@ -47,7 +145,7 @@ local BASE_DEFAULT_CONFIG = {
     phonePosition = { x = 1, y = 1 },
     islandZoo = true,
     islandZooAnimal = 'cat',
-    darkMode = Config.DarkMode == true,
+    darkMode = Config.DefaultPhoneData.darkMode == true,
     homePassword = type(Config.HomePassword) == 'string'
         and (Config.HomePassword:gsub('%D', '')):sub(1, PIN_LENGTH)
         or '',
@@ -268,6 +366,36 @@ local function normalizeAlarms(value, fallback)
 end
 
 --- Additional phone Settings preferences.
+-- Config.CustomMp3: up to 10 ringtones from https links, and the one in use.
+local MAX_CUSTOM_RINGTONES = 10
+
+local function normalizeCustomRingtones(value, fallback)
+    if not Config.CustomMp3 then return {} end
+    if type(value) ~= 'table' then return type(fallback) == 'table' and fallback or {} end
+    local list, seen = {}, {}
+    for _, tone in ipairs(value) do
+        local id = type(tone) == 'table' and toOptionalString(tone.id, 32)
+        local name = id and toOptionalString(tone.name, 40)
+        local url = name and toOptionalString(tone.url, 500)
+        if url and url:find('^https://') and not seen[id] then
+            seen[id] = true
+            list[#list + 1] = { id = id, name = name, url = url }
+            if #list >= MAX_CUSTOM_RINGTONES then break end
+        end
+    end
+    return list
+end
+
+local function normalizeRingtone(value, fallback, custom)
+    local id = type(value) == 'string' and value or fallback
+    if id ~= 'default' then
+        for _, tone in ipairs(custom) do
+            if tone.id == id then return id end
+        end
+    end
+    return 'default'
+end
+
 local function normalizePrefs(base, value)
     base.timeFormat = (value.timeFormat == '12' or value.timeFormat == '24') and value.timeFormat or base.timeFormat or '24'
     base.appearanceAuto = toBoolean(value.appearanceAuto, base.appearanceAuto == true)
@@ -278,6 +406,8 @@ local function normalizePrefs(base, value)
     base.customIcons = normalizeChoiceMap(value.customIcons, base.customIcons, ICON_STYLES)
     base.actionButton = ACTION_MODES[value.actionButton] and value.actionButton or base.actionButton or 'silent'
     base.alarms = normalizeAlarms(value.alarms, base.alarms)
+    base.customRingtones = normalizeCustomRingtones(value.customRingtones, base.customRingtones)
+    base.ringtone = normalizeRingtone(value.ringtone, base.ringtone, base.customRingtones)
 end
 
 local function normalizeConfig(value, fallback)
@@ -806,6 +936,17 @@ local function getOrCreatePhoneData(source)
     return config, row, owner
 end
 
+--- The https link of the ringtone a player picked (Config.CustomMp3), or nil for the built-in one.
+function PhoneRingtoneUrl(source)
+    if not Config.CustomMp3 then return nil end
+    local config = getOrCreatePhoneData(source)
+    if type(config) ~= 'table' then return nil end
+    for _, tone in ipairs(type(config.customRingtones) == 'table' and config.customRingtones or {}) do
+        if tone.id == config.ringtone then return tone.url end
+    end
+    return nil
+end
+
 local function saveConfigForSource(source, row, owner, nextConfig, options)
     if not row or not owner then
         return false, nil
@@ -945,6 +1086,12 @@ end
 
 exports('SendNotification', SendPhoneNotification)
 
+-- The answer to Config.SecurityAnswer, compared without case or extra spaces.
+local function normalizeSecurityAnswer(value)
+    local answer = toOptionalString(value, 50)
+    return answer and answer:lower():gsub('%s+', ' ') or nil
+end
+
 local function parseLoginPayload(payload)
     if type(payload) ~= 'table' then
         return nil, 'Invalid request payload'
@@ -982,12 +1129,17 @@ local function parseCreateAccountPayload(payload)
         return nil, loginError
     end
 
+    local securityAnswer = normalizeSecurityAnswer(payload.securityAnswer)
+    if not securityAnswer then
+        return nil, 'Answer the security question'
+    end
+
     return {
         name = name,
         avatar = toOptionalString(payload.avatar, 500) or Config.DefaultProfilePhoto,
         email = login.email,
         password = login.password,
-        securityAnswer = toOptionalString(name:upper(), 50)
+        securityAnswer = securityAnswer
     }
 end
 CreateThread(function()
@@ -1026,6 +1178,11 @@ function PhoneQuick(source, key)
     end
     return quick[key] == true
 end
+
+-- Config.AdminBypassLock: players with the sy_phone.admin ACE open any phone without its passcode.
+lib.callback.register('sy_smartphone:canBypassLock', function(source)
+    return Config.AdminBypassLock == true and IsPlayerAceAllowed(source, 'sy_phone.admin')
+end)
 
 lib.callback.register('sy_smartphone:getPhoneUiConfig', function(source)
     local config = getOrCreatePhoneData(source)
@@ -1131,6 +1288,41 @@ lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
         ok = true,
         config = config
     }
+end)
+
+-- A forgotten Fruit ID password: the security answer sets a new one.
+lib.callback.register('sy_smartphone:setupResetPassword', function(source, payload)
+    if TooSoon(source, 'setupResetPassword', 3000) then
+        return { ok = false, error = 'Try again in a moment' }
+    end
+    local parsed, parseError = parseLoginPayload(payload)
+    if not parsed then
+        return { ok = false, error = parseError }
+    end
+
+    local current, row, owner = getOrCreatePhoneData(source)
+    if type(current) ~= 'table' or not row or not owner then
+        return { ok = false, error = 'Failed to load phone data' }
+    end
+
+    local storedEmail = toOptionalString(row.email, 50)
+    local storedAnswer = normalizeSecurityAnswer(row.securityanswer)
+    local answer = normalizeSecurityAnswer(type(payload) == 'table' and payload.securityAnswer)
+    if not storedEmail or storedEmail:lower() ~= parsed.email:lower() or not storedAnswer or answer ~= storedAnswer then
+        return { ok = false, error = 'Email or answer is wrong' }
+    end
+
+    current.phoneAccount.mail = storedEmail
+    current.setupFinished = false
+    local ok, config = saveConfigForSource(source, row, owner, current, {
+        setupFinished = false,
+        email = storedEmail,
+        emailPassword = parsed.password
+    })
+    if not ok or type(config) ~= 'table' then
+        return { ok = false, error = 'Failed to reset password' }
+    end
+    return { ok = true, config = config }
 end)
 
 lib.callback.register('sy_smartphone:setupComplete', function(source, payload)

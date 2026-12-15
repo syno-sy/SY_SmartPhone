@@ -67,3 +67,54 @@ function GetLicenseIdentifier(src)
     end
     return nil
 end
+
+-- Phone items (Config.ItemName, Config.Android.Items and Config.PhoneCases.items).
+
+local function androidItems()
+    return Config.Android and Config.Android.Items or {}
+end
+
+--- True when an inventory item with this name works as a phone.
+function IsPhoneItem(name)
+    if not name then return false end
+    if name == Config.ItemName then return true end
+    if androidItems()[name] ~= nil then return true end
+    if Config.PhoneCases and Config.PhoneCases.enable and Config.PhoneCases.items then
+        return Config.PhoneCases.items[name] ~= nil
+    end
+    return false
+end
+
+--- The case colour a phone item gives, or nil when cases are off or the item has none.
+function GetPhoneCase(name)
+    if not name or not Config.PhoneCases or not Config.PhoneCases.enable then return nil end
+    local items = Config.PhoneCases.items or {}
+    local mapped = items[name] or androidItems()[name]
+    if mapped then
+        if mapped == 'default' and Config.PhoneCases.default and Config.PhoneCases.default ~= 'default' then
+            return Config.PhoneCases.default
+        end
+        return mapped
+    end
+    for _, caseName in pairs(items) do
+        if caseName == name then return name end
+    end
+    return nil
+end
+
+--- Every item name that works as a phone, without duplicates.
+function GetPhoneItemNames()
+    local list, seen = {}, {}
+    local function add(itemName)
+        if itemName and not seen[itemName] then
+            list[#list + 1] = itemName
+            seen[itemName] = true
+        end
+    end
+    add(Config.ItemName)
+    for itemName in pairs(androidItems()) do add(itemName) end
+    if Config.PhoneCases and Config.PhoneCases.enable and Config.PhoneCases.items then
+        for itemName in pairs(Config.PhoneCases.items) do add(itemName) end
+    end
+    return list
+end

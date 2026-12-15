@@ -17,8 +17,8 @@ end
 function Locale.Load(language)
     local english = Locale.Read('en')
     local override = language == 'en' and english or Locale.Read(language)
-    if not override and Config.language ~= language then
-        override = Config.language == 'en' and english or Locale.Read(Config.language)
+    if not override and Config.Locale ~= language then
+        override = Config.Locale == 'en' and english or Locale.Read(Config.Locale)
     end
 
     translations = english or {}

@@ -23,7 +23,7 @@ const CASES = [
 
 function Display({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
-  const { timeLabel } = usePhoneTime();
+  const { hour12, timeLabel } = usePhoneTime();
   const { brightness, setBrightness } = useBrightnessStore();
   const { phoneScale, darkMode, appearanceAuto, wallpaperSrc } = usePhoneUiConfigStore();
   // The size slider moves freely; the phone only resizes when the drag ends.
@@ -41,7 +41,9 @@ function Display({ onBack }: { onBack: () => void }) {
         data-light={!dark || undefined}
         style={{ backgroundImage: `url(${wallpaperSrc})` }}
       >
-        <b>{timeLabel}</b>
+        <b>
+          <span className={hour12 ? classes.shortClock : undefined}>{timeLabel}</span>
+        </b>
         <i />
         <i />
       </span>

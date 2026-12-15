@@ -25,6 +25,7 @@ export type Bill = {
   employee?: string;
   customer?: string;
   commission?: number;
+  canCancel?: boolean;
   id: number;
   issuer: string;
   reason: string;
@@ -95,7 +96,11 @@ const tabs = [
 ] as const;
 
 const DAY = 86400;
-const daysLeft = (b: Bill) => Math.ceil((b.deadline - now()) / DAY);
+const calendarDay = (timestamp: number) => {
+  const d = new Date(timestamp * 1000);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / (DAY * 1000);
+};
+const daysLeft = (b: Bill) => calendarDay(b.deadline) - calendarDay(now());
 const dateOf = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, {
     day: 'numeric',
@@ -104,7 +109,7 @@ const dateOf = (seconds: number) =>
   });
 type Stage = 'late' | 'soon' | 'later' | 'paid';
 const stageOf = (b: Bill): Stage =>
-  b.paid ? 'paid' : b.overdue || daysLeft(b) < 0 ? 'late' : daysLeft(b) <= 7 ? 'soon' : 'later';
+  b.paid ? 'paid' : b.overdue || b.deadline <= now() ? 'late' : daysLeft(b) <= 7 ? 'soon' : 'later';
 
 export default function Bills() {
   const { t } = useLocales();
@@ -140,7 +145,7 @@ export default function Bills() {
       .then((result) => {
         if (!current) return;
         if (result.ok) {
-          setRows(result.rows || []);
+          setRows(Array.isArray(result.rows) ? result.rows : []);
           setRights(result);
         } else setFailed(true);
       })

@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Box, Button, Group, NumberInput, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import { phoneLength as u } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
 import { ContactPicker } from '../../ContactPicker/ContactPicker';
+import { PhoneNumber } from '../../PhoneNumber';
 import { formatMoney } from '../Message/attachments';
 import MessageAvatar from '../Message/MessageAvatar';
 import type { PhoneContact } from '../Phone/phone.types';
@@ -78,7 +80,7 @@ export default function SendMoney({ balance, onSent }: { balance: number; onSent
               {to.name}
             </Text>
             <Text fz={u(12.5)} c="dimmed">
-              {to.number}
+              <PhoneNumber value={to.number} />
             </Text>
           </Box>
           <Icon icon="solar:alt-arrow-right-linear" aria-hidden />
@@ -90,8 +92,8 @@ export default function SendMoney({ balance, onSent }: { balance: number; onSent
         mt={u(36)}
         w="100%"
         inputMode="numeric"
-        prefix="$"
-        placeholder="$0"
+        prefix={phoneSettings.currency}
+        placeholder={phoneSettings.currency + '0'}
         aria-label={t('bank.amount')}
         thousandSeparator=","
         allowDecimal={false}

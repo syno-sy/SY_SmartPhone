@@ -5,6 +5,7 @@ import OffsetSegmentedControl, {
   SegmentLabel,
 } from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import { PillButton } from '../../PillButton/PillButton';
 import MessageAvatar from '../Message/MessageAvatar';
 import type { PhoneActions } from './Phone';
@@ -112,7 +113,7 @@ export default function PhoneCalls({
                       <MessageAvatar name={known?.name ?? call.number} size={42} />
                       <span className={classes.text}>
                         <span className={classes.name}>
-                          {name}
+                          <PhoneNumber value={name} />
                           {line.count > 1 && <em>({line.count})</em>}
                         </span>
                         <span className={classes.kind}>

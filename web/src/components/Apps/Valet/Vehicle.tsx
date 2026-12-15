@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react';
 import { Box, Button, Center, Group, RingProgress, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { phoneLength as u } from '../../../theme/theme';
+import { formatMoney } from '../Message/attachments';
 import { total } from './PaymentScreen';
 import type { Vehicle } from './Valet';
 import classes from './Valet.module.css';
@@ -97,7 +98,7 @@ export default function VehicleSlide({
         className={classes.action}
         data-request={v.inGarage || undefined}
         leftSection={<Icon icon={v.inGarage ? 'solar:car-bold' : 'solar:map-point-bold'} />}
-        rightSection={v.inGarage && !impounded ? '$' + total : null}
+        rightSection={v.inGarage && !impounded ? formatMoney(total) : null}
         justify={v.inGarage ? 'space-between' : 'flex-start'}
       >
         {t(

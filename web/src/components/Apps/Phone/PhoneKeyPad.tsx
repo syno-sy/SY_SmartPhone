@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { PhoneNumber } from '../../PhoneNumber';
 import type { PhoneActions } from './Phone';
 import type { PhoneContact } from './phone.types';
 import { digitsOnly, findContact } from './phoneFormat';
@@ -42,7 +43,9 @@ export default function PhoneKeyPad({
 
   return (
     <div className={classes.kp}>
-      <div className={classes.kpNumber}>{value || ' '}</div>
+      <div className={classes.kpNumber}>
+        <PhoneNumber value={value || ' '} />
+      </div>
       {hidden ? (
         <p className={classes.kpHint}>{t('phone.callerIdHidden')}</p>
       ) : known ? (

@@ -42,7 +42,13 @@ type Draft = {
 };
 type Row = Draft & { id: number; mine: number; attending: number; guests: number; host?: string };
 type Request = Partial<Draft> & { action?: string; id?: number; going?: boolean };
-type Result = { rows: Row[]; allowed: boolean; names?: { guest: string }[]; error?: boolean };
+type Result = {
+  rows: Row[];
+  allowed: boolean;
+  names?: { guest: string }[];
+  reason?: string;
+  error?: boolean;
+};
 const demo: Row[] = isEnvBrowser()
   ? [
       {
@@ -60,6 +66,7 @@ const demo: Row[] = isEnvBrowser()
   : [];
 const aqua = '#5ee7df';
 const now = () => Math.floor(Date.now() / 1000);
+const validStart = (starts?: number) => !!starts && starts > now() && starts <= now() + 31536000;
 function preview(input: Request) {
   const index = demo.findIndex((e) => e.id === input.id);
   const row = demo[index];
@@ -82,19 +89,33 @@ export function usePublicEvents(enabled = true) {
   const active = useAppActive();
   const [data, set] = useState<Result>({ rows: [], allowed: false });
   const [failed, fail] = useState(false);
+  const [saveError, setSaveError] = useState('');
   async function refresh(input: Request = {}) {
+    if (input.title) setSaveError('');
     try {
       const result = await fetchNui<Result>(
         'events:list',
         input,
         isEnvBrowser() ? preview(input) : undefined
       );
+      if (result.error && input.title) {
+        setSaveError(result.reason || 'events.saveFailed');
+        return false;
+      }
       if (result.error) throw Error();
-      set({ ...result, rows: Array.isArray(result.rows) ? result.rows : [] });
+      const rows = Array.isArray(result.rows) ? result.rows : [];
+      if (input.title) {
+        const current = now();
+        rows.sort(
+          (a, b) => Number(a.starts < current) - Number(b.starts < current) || a.starts - b.starts
+        );
+      }
+      set({ ...result, rows });
       fail(false);
       return true;
     } catch {
-      fail(true);
+      if (input.title) setSaveError('events.saveFailed');
+      else fail(true);
       return false;
     }
   }
@@ -104,7 +125,7 @@ export function usePublicEvents(enabled = true) {
     const timer = setInterval(() => void refresh(), Math.max(1, settings.eventInterval) * 60000);
     return () => clearInterval(timer);
   }, [enabled, active]);
-  return { ...data, failed, refresh };
+  return { ...data, failed, refresh, saveError, setSaveError };
 }
 const date = (row: Pick<Row, 'starts'>) => new Date(row.starts * 1000);
 const day = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short' });
@@ -117,7 +138,7 @@ export default function Events() {
   const nav = useStackNav<Screen>('home'),
     screen = nav.current;
   const { openConfirmModal } = usePhoneModal();
-  const { rows, allowed, failed, refresh, names } = usePublicEvents();
+  const { rows, allowed, failed, refresh, names, saveError, setSaveError } = usePublicEvents();
   const [selected, select] = useState(''),
     [query, search] = useState(''),
     [id, show] = useState(0);
@@ -178,14 +199,21 @@ export default function Events() {
   const host = (e: Row) => e.host || t(e.mine ? 'events.you' : 'apps.events');
   function edit(row?: Row) {
     flag(false);
+    setSaveError('');
     change(row ?? {});
     nav.push('editor');
   }
   async function submit(input: Request) {
+    if (busy) return;
+    if (input.title && !validStart(input.starts)) {
+      setSaveError('events.invalidDate');
+      return;
+    }
     wait(true);
     const ok = await refresh(input);
     wait(false);
     if (!ok) return;
+    if (input.title && !input.id) select('');
     if (input.action === 'guests') open('guests');
     else if (input.action === 'delete' || input.title) nav.back();
   }
@@ -337,6 +365,11 @@ export default function Events() {
           </ActionIcon>
         ) : editor ? (
           <Box className={css.foot}>
+            {saveError && (
+              <Text role="alert" c="red" fz={u(14)} mb={u(8)}>
+                {t(saveError)}
+              </Text>
+            )}
             <Button
               fullWidth
               h={u(58)}
@@ -346,9 +379,13 @@ export default function Events() {
               fz={u(17)}
               loading={busy}
               onClick={() => {
-                if (!draft.title?.trim()) flag(true);
-                else if (!(Number(draft.starts) > now())) open('when');
-                else void submit(draft);
+                if (!draft.title?.trim()) {
+                  flag(true);
+                  setSaveError('events.enterTitle');
+                } else if (!validStart(draft.starts)) {
+                  setSaveError('events.invalidDate');
+                  open('when');
+                } else void submit({ ...draft, title: draft.title.trim() });
               }}
             >
               {t(draft.id ? 'common.save' : 'events.create')}
@@ -817,10 +854,25 @@ export default function Events() {
                 dateValue ? dateKey(dateValue) + 'T' + dateValue.toTimeString().slice(0, 5) : ''
               }
               onChange={(e) =>
-                change({ ...draft, starts: Math.floor(Date.parse(e.currentTarget.value) / 1000) })
+                change({
+                  ...draft,
+                  starts: e.currentTarget.value
+                    ? Math.floor(Date.parse(e.currentTarget.value) / 1000)
+                    : undefined,
+                })
               }
             />
-            <Button color={aqua} c="black" radius="xl" onClick={() => open(undefined)}>
+            {!validStart(draft.starts) && <Text c="dimmed">{t('events.invalidDate')}</Text>}
+            <Button
+              color={aqua}
+              c="black"
+              radius="xl"
+              disabled={!validStart(draft.starts)}
+              onClick={() => {
+                setSaveError('');
+                open(undefined);
+              }}
+            >
               {t('common.done')}
             </Button>
           </Stack>

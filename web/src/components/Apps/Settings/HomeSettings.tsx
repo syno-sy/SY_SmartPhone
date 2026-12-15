@@ -9,6 +9,7 @@ import {
 } from '../../../stores/phoneUiConfig';
 import { getMicChoice } from '../../../utils/microphone';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+import { PhoneNumber } from '../../PhoneNumber';
 import { PillSwitch } from '../../Switch/PillSwitch';
 import { PHONE_VERSION } from './modules/About/About';
 import { iconSetName } from './modules/AppIcons/AppIcons';
@@ -39,7 +40,13 @@ export type SettingsPageId =
   | 'islandZoo'
   | 'about';
 
-export default function HomeSettings({ open }: { open: (page: SettingsPageId) => void }) {
+export default function HomeSettings({
+  open,
+  pickPhoto,
+}: {
+  pickPhoto: () => void;
+  open: (page: SettingsPageId) => void;
+}) {
   const { t } = useLocales();
   const config = usePhoneUiConfigStore();
   const { phoneAccount } = config;
@@ -74,18 +81,29 @@ export default function HomeSettings({ open }: { open: (page: SettingsPageId) =>
       </header>
 
       <section className={classes.profile}>
-        <button type="button" className={classes.profileMain} onClick={() => open('account')}>
-          <img className={classes.avatar} src={phoneAccount.avatar} alt="" />
-          <span className={classes.profileText}>
-            <span className={classes.name}>{phoneAccount.name}</span>
-            <span className={classes.sub}>{t('settings.accountInfo')}</span>
-          </span>
-          <Chevron />
-        </button>
+        <div className={classes.profileMain}>
+          <button
+            className={classes.avatar}
+            type="button"
+            aria-label={t('settings.profilePhoto')}
+            onClick={pickPhoto}
+          >
+            <img className={classes.avatar} src={phoneAccount.avatar} alt="" />
+          </button>
+          <button type="button" className={classes.accountLink} onClick={() => open('account')}>
+            <span className={classes.profileText}>
+              <span className={classes.name}>{phoneAccount.name}</span>
+              <span className={classes.sub}>{t('settings.accountInfo')}</span>
+            </span>
+            <Chevron />
+          </button>
+        </div>
         <div className={classes.numberRow}>
           <div className={classes.number}>
             <span>{t('contacts.phoneNumber')}</span>
-            <b>{number || '---'}</b>
+            <b>
+              <PhoneNumber value={number || '---'} own />
+            </b>
           </div>
           <button
             type="button"

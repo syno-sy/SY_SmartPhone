@@ -22,6 +22,7 @@ import { settings as phoneSettings } from '../../../publicConfig';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { useSignalLevel } from '../../../stores/signal';
 import { phoneLength as u } from '../../../theme/theme';
+import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
 import { useContactPicker } from '../../ContactPicker/ContactPicker';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
@@ -83,6 +84,22 @@ function Session({ owner, offline }: { owner: string; offline: boolean }) {
   const url = address(tab);
   const editing = input !== null;
   const saved = bookmarks.includes(url);
+  // Config.Browser.ProbeSites: sites that refuse to be framed get a notice, not a blank page.
+  const [refused, setRefused] = useState<Record<string, boolean>>({});
+  const blocked = !!url && refused[url] === true;
+  useEffect(() => {
+    if (!phoneSettings.browser.ProbeSites || offline || !url || url.startsWith(searchUrl)) return;
+    if (url in refused) return;
+    let current = true;
+    void fetchNui<{ embeddable: boolean }>('browser:probe', { url }, { embeddable: true }).then(
+      (answer) => {
+        if (current) setRefused((map) => ({ ...map, [url]: answer?.embeddable === false }));
+      }
+    );
+    return () => {
+      current = false;
+    };
+  }, [url, offline, refused]);
   const notify = (key: string) => notifyAction('browser', t('apps.browser'), t(key));
   const close = () => setSheet(null);
   function cancel() {
@@ -223,8 +240,8 @@ function Session({ owner, offline }: { owner: string; offline: boolean }) {
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            aria-label={t('browser.address')}
-            placeholder={t('browser.address')}
+            aria-label={t(phoneSettings.googleSearch ? 'browser.addressWeb' : 'browser.address')}
+            placeholder={t(phoneSettings.googleSearch ? 'browser.addressWeb' : 'browser.address')}
             value={input ?? (url ? new URL(url).hostname : '')}
             onFocus={(e) => {
               setInput(url);
@@ -294,7 +311,8 @@ function Session({ owner, offline }: { owner: string; offline: boolean }) {
         tabs.map(
           (item) =>
             address(item) &&
-            !address(item).startsWith(searchUrl) && (
+            !address(item).startsWith(searchUrl) &&
+            refused[address(item)] !== true && (
               <iframe
                 key={item.id + '-' + item.revision}
                 hidden={item !== tab || editing || overview}
@@ -308,6 +326,28 @@ function Session({ owner, offline }: { owner: string; offline: boolean }) {
         )}
       {url.startsWith(searchUrl) && !editing && !overview && !offline && (
         <SearchResults key={url + tab.revision} query={title(url)} onOpen={open} />
+      )}
+      {blocked && !editing && !overview && !offline && (
+        <Center flex={1} p={u(28)}>
+          <Stack align="center" gap={u(12)} ta="center">
+            <Icon icon="solar:shield-warning-bold" fontSize={u(44)} aria-hidden />
+            <Text fw={600} fz={u(17)}>
+              {t('browser.refusedTitle')}
+            </Text>
+            <Text c="dimmed" fz={u(14)}>
+              {t('browser.refused', { site: title(url) })}
+            </Text>
+            <Button
+              radius="xl"
+              onClick={() => {
+                clipboard.reset();
+                void clipboard.copy(url);
+              }}
+            >
+              {t('browser.copyLink')}
+            </Button>
+          </Stack>
+        </Center>
       )}
       {overview ? (
         <PhoneScrollArea flex={1} mih={0}>

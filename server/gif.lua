@@ -9,8 +9,7 @@ local function provider()
 end
 
 local function apiKey(name)
-    local keys = ServerConfig and ServerConfig.Gif or {}
-    local key = name == 'giphy' and keys.giphyKey or keys.tenorKey
+    local key = name == 'giphy' and Secrets.giphyKey or Secrets.tenorKey
     return type(key) == 'string' and key ~= '' and key or nil
 end
 
@@ -18,20 +17,14 @@ local function limit()
     return math.max(4, math.min(50, math.floor(tonumber(Config.Gif and Config.Gif.limit) or 24)))
 end
 
-local function encode(text)
-    return (text:gsub('[^%w%-_%.~]', function(char)
-        return ('%%%02X'):format(char:byte())
-    end))
-end
-
 local function buildUrl(name, key, query)
     if name == 'giphy' then
         local base = query and 'https://api.giphy.com/v1/gifs/search' or 'https://api.giphy.com/v1/gifs/trending'
-        return ('%s?api_key=%s&limit=%d&rating=pg-13%s'):format(base, key, limit(), query and '&q=' .. encode(query) or '')
+        return ('%s?api_key=%s&limit=%d&rating=pg-13%s'):format(base, key, limit(), query and '&q=' .. UrlEncode(query) or '')
     end
     local base = query and 'https://tenor.googleapis.com/v2/search' or 'https://tenor.googleapis.com/v2/featured'
     return ('%s?key=%s&limit=%d&media_filter=gif,tinygif&contentfilter=medium%s')
-        :format(base, key, limit(), query and '&q=' .. encode(query) or '')
+        :format(base, key, limit(), query and '&q=' .. UrlEncode(query) or '')
 end
 
 local function isHttps(value)
@@ -75,16 +68,8 @@ lib.callback.register('SY_SmartPhone:server:gif:search', function(source, query)
     end
 
     local text = type(query) == 'string' and query:gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 60) or ''
-    local pending = promise.new()
-    PerformHttpRequest(buildUrl(name, key, text ~= '' and text or nil), function(status, body)
-        if pending.state == 0 then pending:resolve({ status = status, body = body }) end
-    end, 'GET')
-    SetTimeout(TIMEOUT_MS, function()
-        if pending.state == 0 then pending:resolve({ status = 0 }) end
-    end)
-
-    local response = Citizen.Await(pending)
-    local gifs = response.status == 200 and parse(name, response.body)
+    local status, body = HttpRequestAwait(buildUrl(name, key, text ~= '' and text or nil), 'GET', TIMEOUT_MS)
+    local gifs = status == 200 and parse(name, body)
     if not gifs then
         return { ok = false, error = 'Could not load GIFs.' }
     end

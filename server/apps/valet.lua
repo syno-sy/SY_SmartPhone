@@ -1,104 +1,72 @@
 local DELIVERY_FEE = Config.Valet.DeliveryFee
 local VAT = math.floor(DELIVERY_FEE * Config.Valet.VAT + 0.5)
 local TOTAL_COST = DELIVERY_FEE + VAT
+-- The client picks the spawn point (a road node); it must be near the player.
+local MAX_SPAWN_DISTANCE = 300.0
 
-RegisterNetEvent('valet:getVehicles')
-AddEventHandler('valet:getVehicles', function()
-  local src = source
-  if Config.Framework ~= 'esx' then return end
+lib.callback.register('valet:getVehicles', function(src)
+  local cars = {}
+  for _, car in ipairs(PhoneGarage.list(src)) do
+    cars[#cars + 1] = {
+      plate = car.plate,
+      model = car.props.model,
+      inGarage = car.inGarage,
+      impounded = car.impounded,
+      garage = car.garage,
+      engine = car.engine,
+      body = car.body,
+      fuel = car.fuel,
+    }
+  end
+  return cars
+end)
 
-  if not Framework or not Framework.GetPlayerIdentifier then
-    return
+lib.callback.register('valet:playerName', function(src)
+  return Framework and Framework.GetPlayerName and Framework.GetPlayerName(src, nil) or nil
+end)
+
+local function validSpawn(src, spawn)
+  if type(spawn) ~= 'table' then return nil end
+  local x, y, z, h = tonumber(spawn.x), tonumber(spawn.y), tonumber(spawn.z), tonumber(spawn.h)
+  if not x or not y or not z then return nil end
+  local coords = vector3(x, y, z)
+  if #(coords - GetEntityCoords(GetPlayerPed(src))) > MAX_SPAWN_DISTANCE then return nil end
+  return coords, h or 0.0
+end
+
+lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
+  if not Config.Valet.RequestVehicle or type(plate) ~= 'string' or not plate:find('%S') then
+    return { ok = false }
+  end
+  if TooSoon(src, 'valetRequest', 3000) then return { ok = false } end
+
+  local coords, heading = validSpawn(src, spawn)
+  if not coords then return { ok = false, error = 'valet.tooFar' } end
+
+  if (Framework.GetBankBalance(src) or 0) < TOTAL_COST then
+    return { ok = false, error = 'valet.insufficientFunds' }
   end
 
-  local identifier = Framework.GetPlayerIdentifier(src)
-  if not identifier then
-    return
+  local props, err = PhoneGarage.take(src, plate)
+  if not props then return { ok = false, error = err } end
+
+  -- The car is out now; charge, or park it again.
+  if (Framework.GetBankBalance(src) or 0) < TOTAL_COST or not Framework.RemoveBankMoney(src, TOTAL_COST, 'Valet delivery') then
+    PhoneGarage.restore(src, plate)
+    return { ok = false, error = 'valet.insufficientFunds' }
   end
+  PhoneLog('valet', src, 'Delivery paid: ' .. plate)
 
-  local result = MySQL.query.await('SELECT plate, vehicle, stored FROM owned_vehicles WHERE owner = ?', { identifier })
-  if Framework.GetPlayerIdentifier(src) ~= identifier then return end
-
-  if not result or #result == 0 then
-    TriggerClientEvent('valet:showUI', src, {})
-    return
-  end
-
-  local vehicles = {}
-  for _, v in ipairs(result) do
-    local decoded, props = pcall(json.decode, v.vehicle)
-    if decoded and type(props) == 'table' and props.model then
-      vehicles[#vehicles + 1] = { plate = v.plate, vehicle = props, stored = v.stored }
+  local result = { ok = true, plate = plate, props = props, x = coords.x, y = coords.y, z = coords.z, h = heading }
+  if Config.Valet.ServerSideSpawn then
+    result.netId, result.driverNetId = PhoneGarage.spawn(props, plate, coords, heading, Config.Valet.ValetDrive)
+    if not result.netId then
+      PhoneGarage.restore(src, plate)
+      Framework.AddBankMoney(src, TOTAL_COST, 'Valet refund')
+      return { ok = false, error = 'valet.requestFailed' }
     end
   end
 
-  TriggerClientEvent('valet:showUI', src, vehicles)
-end)
-
-lib.callback.register('valet:requestVehicle', function(src, plate)
-  if not Config.Valet.RequestVehicle or Config.Framework ~= 'esx' or type(plate) ~= 'string' or not plate:find('%S') then
-    return { ok = false }
-  end
-
-  if not Framework or not Framework.GetPlayerObject or not Framework.GetPlayerIdentifier then
-    return { ok = false }
-  end
-
-  local xPlayer = Framework.GetPlayerObject(src)
-  local identifier = Framework.GetPlayerIdentifier(src)
-  if not xPlayer or not identifier or not xPlayer.getAccount or not xPlayer.removeAccountMoney then
-    return { ok = false }
-  end
-
-  local vehicle = MySQL.single.await(
-    'SELECT vehicle, stored FROM owned_vehicles WHERE owner = ? AND plate = ? LIMIT 1',
-    { identifier, plate }
-  )
-  if not vehicle then
-    return { ok = false, error = 'Vehicle not found.' }
-  end
-
-  if vehicle.stored ~= 1 then
-    return { ok = false, error = 'That vehicle is not in the garage.' }
-  end
-
-  local decoded, vehicleProps = pcall(json.decode, vehicle.vehicle)
-  if not decoded or type(vehicleProps) ~= 'table' or not vehicleProps.model then
-    return { ok = false, error = 'Could not load vehicle data.' }
-  end
-
-  local bank = xPlayer.getAccount('bank')
-  local insufficientFunds = 'Insufficient funds. Need $' .. TOTAL_COST .. ' in bank.'
-  if not bank or (tonumber(bank.money) or 0) < TOTAL_COST then
-    return { ok = false, error = insufficientFunds }
-  end
-
-  local updated = MySQL.update.await(
-    'UPDATE owned_vehicles SET stored = 0 WHERE owner = ? AND plate = ? AND stored = 1 LIMIT 1',
-    { identifier, plate }
-  )
-  if updated ~= 1 then
-    return { ok = false, error = 'That vehicle is no longer in the garage.' }
-  end
-
-  local currentPlayer = Framework.GetPlayerObject(src)
-  local currentBank = currentPlayer == xPlayer and currentPlayer.getAccount('bank')
-  if not currentBank or (tonumber(currentBank.money) or 0) < TOTAL_COST then
-    MySQL.update.await(
-      'UPDATE owned_vehicles SET stored = 1 WHERE owner = ? AND plate = ? AND stored = 0 LIMIT 1',
-      { identifier, plate }
-    )
-    return { ok = false, error = insufficientFunds }
-  end
-
-  xPlayer.removeAccountMoney('bank', TOTAL_COST)
-  PhoneLog('valet', src, 'Delivery paid')
-
-  TriggerClientEvent('valet:spawnVehicle', src, {
-    plate = plate,
-    props = vehicleProps,
-  })
-
-  TriggerClientEvent('valet:notify', src, '~g~$' .. TOTAL_COST .. ' deducted from bank.')
-  return { ok = true }
+  TriggerClientEvent('valet:notify', src, Locale.t('valet.paid', { amount = Config.Currency .. TOTAL_COST }))
+  return result
 end)

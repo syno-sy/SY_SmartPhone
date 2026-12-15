@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SegmentedControl, type SegmentedControlProps } from '@mantine/core';
+import glass from '../Glass/Glass.module.css';
 import classes from './OffsetSegmentedControl.module.css';
 
 /** Glass segmented control. */
@@ -7,7 +8,7 @@ export default function OffsetSegmentedControl(props: SegmentedControlProps) {
   return (
     <SegmentedControl
       withItemsBorders={false}
-      classNames={classes}
+      classNames={{ ...classes, root: `${glass.root} ${classes.root}` }}
       role="radiogroup"
       // Thumb spring (0.35 s, slight overshoot).
       transitionDuration={350}

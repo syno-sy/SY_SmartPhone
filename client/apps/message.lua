@@ -462,6 +462,10 @@ end)
 -- Sends the player's current position; the street name is read here because
 -- only the client can resolve it.
 RegisterNUICallback('message:sendLocation', function(data, cb)
+    if not Config.Maps.FriendLocationSharing then
+        cb({ ok = false })
+        return
+    end
     local payload = type(data) == 'table' and data or {}
     local coords = GetEntityCoords(PlayerPedId())
     local street, crossing = GetPhoneStreet(coords)

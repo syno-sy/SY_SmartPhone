@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { Icon } from '@iconify/react';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { PhoneNumber } from '../../PhoneNumber';
 import { PillButton } from '../../PillButton/PillButton';
 import MessageAvatar from '../Message/MessageAvatar';
 import type { PhoneActions } from './Phone';
@@ -68,7 +69,9 @@ export default function PhoneContacts({
             <MessageAvatar name={profile.name || profile.number} size={56} />
             <span className={classes.meText}>
               <b>{profile.name || t('phone.myCard')}</b>
-              <span data-number>{profile.number}</span>
+              <span>
+                <PhoneNumber value={profile.number} own />
+              </span>
             </span>
           </div>
         )}
@@ -88,8 +91,8 @@ export default function PhoneContacts({
                   <MessageAvatar name={contact.name} size={40} />
                   <span className={classes.text}>
                     <span className={classes.rowName}>{contact.name}</span>
-                    <span data-number className={classes.rowSub}>
-                      {contact.number}
+                    <span className={classes.rowSub}>
+                      <PhoneNumber value={contact.number} />
                     </span>
                   </span>
                   {contact.favorite && (
