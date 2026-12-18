@@ -72,4 +72,10 @@ The sections below list what to use for each job. Put changes shared by several 
 - Use [usePhoneClipboard](src/hooks/usePhoneClipboard.ts) for copy actions. It handles clipboard restrictions in FiveM's embedded browser.
 - Use [useLocales](src/providers/LocaleProvider.tsx) for user-facing text. Add English fallback entries in [locales/en.json](../locales/en.json).
 
-Use [PhoneNumber](src/components/PhoneNumber.tsx) for displayed phone numbers and numeric caller or sender labels. Pass `own` for the player’s profile. Keep raw values for routing and storage.
+## Phone numbers in every app
+
+Every app must use the [shared phone number formatter](src/utils/phoneNumber.ts) wherever it displays or accepts a phone number. Follow `Config.PhoneFormatType` and `Config.PhoneNumberFormats`. Never hardcode separators, digit limits, or app-specific formatting.
+
+- Render numbers and numeric caller or sender labels with [PhoneNumber](src/components/PhoneNumber.tsx) to preserve privacy settings. Pass `own` for the player's number.
+- Use `phoneInputProps` with `tel` for number fields, `recipient` for name-or-number entry, and `search` for lookup. Enable `phoneNumbers: true` in [GlassDock](src/components/Glass/GlassDock.tsx) search and use `matchesPhone` for number matching.
+- For custom keypads, use `phoneDigitLimit()` and `formatPhoneNumber()` from the same module. Keep raw values for routing and storage.

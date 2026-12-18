@@ -210,12 +210,14 @@ end)
 
 RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
     cb({
+        phoneFormat = Config.ActivePhoneFormat,
         defaultProfilePhoto = Config.DefaultProfilePhoto,
         defaultBannerPhoto = Config.DefaultBannerPhoto,
         currency = Config.Currency,
         domain = Config.Domain,
         securityQuestion = Config.SecurityAnswer,
         customMp3 = Config.CustomMp3 == true,
+        facePass = Config.FacePass == true,
         adminBypassLock = Config.AdminBypassLock and lib.callback.await('sy_smartphone:canBypassLock', false) == true,
         defaults = Config.DefaultPhoneData,
         catalog = Config.AppStore,
@@ -231,8 +233,28 @@ RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
         calendar = Config.Calendar,
         weather = Config.Weather,
         valet = { fee = Config.Valet.DeliveryFee, vat = Config.Valet.VAT },
+        fetch = { fee = Config.Fetch.PostFee, vat = Config.Fetch.VAT, categories = Config.Fetch.Categories, maxPhotos = Config.Fetch.MaxPhotos },
         maps = Config.Maps,
     })
+end)
+
+RegisterNUICallback('lockScreen:facePass', function(_, cb)
+    if not Config.FacePass then return cb(false) end
+    local ped = PlayerPedId()
+    local model = GetEntityModel(ped)
+    local gender = model == joaat('mp_m_freemode_01') and 'male'
+        or model == joaat('mp_f_freemode_01') and 'female'
+    local allowed = gender and Config.NoMaskDrawables[gender]
+    if not allowed then return cb(false) end
+
+    local mask = GetPedDrawableVariation(ped, 1)
+    for _, drawable in ipairs(allowed) do
+        if drawable == mask then
+            local ok = lib.callback.await('sy_smartphone:facePass', false)
+            return cb(ok == true and ped == PlayerPedId() and GetPedDrawableVariation(ped, 1) == mask)
+        end
+    end
+    cb(false)
 end)
 
 RegisterNUICallback('phoneUi:getConfig', function(_, cb)
@@ -264,6 +286,10 @@ end
 
 for _, action in ipairs({ 'setupCreateAccount', 'setupLogin', 'setupResetPassword', 'setupComplete' }) do
     forwardUiCallback('phoneUi:' .. action, 'sy_smartphone:' .. action)
+end
+
+for _, action in ipairs({ 'list', 'send', 'lookup', 'read', 'delete' }) do
+    forwardUiCallback('mail:' .. action, 'sy_smartphone:mail:' .. action)
 end
 
 for _, action in ipairs({ 'list', 'save', 'delete', 'share' }) do

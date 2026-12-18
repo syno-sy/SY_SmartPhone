@@ -716,6 +716,10 @@
   inset: 0;
 }
 
+.kpNumber[data-long] {
+  font-size: calc(30 * var(--u));
+}
+
 .kpNumber {
   position: absolute;
   top: calc(128 * var(--u));

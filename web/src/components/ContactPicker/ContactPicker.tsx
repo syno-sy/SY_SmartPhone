@@ -4,10 +4,12 @@ import { Loader } from '@mantine/core';
 import { useLocales } from '../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../providers/PhoneDrawerProvider';
 import { fetchNui } from '../../utils/fetchNui';
+import { matchesPhone, phoneDigits, phoneInputProps } from '../../utils/phoneNumber';
 import MessageAvatar from '../Apps/Message/MessageAvatar';
 import { mockContacts } from '../Apps/Phone/phone.mock';
 import type { PhoneContact } from '../Apps/Phone/phone.types';
 import { letterOf, LETTERS, normalizeContacts } from '../Apps/Phone/phoneFormat';
+import { PhoneNumber } from '../PhoneNumber';
 import classes from './ContactPicker.module.css';
 
 /** Sends to the picked contact; resolves false to keep the sheet open with an error. */
@@ -66,15 +68,15 @@ export function ContactPicker({
 
   const q = query.trim().toLowerCase();
   const shown = (contacts ?? [])
-    .filter((c) => !q || c.name.toLowerCase().includes(q) || c.number.includes(q))
+    .filter((c) => !q || c.name.toLowerCase().includes(q) || matchesPhone(c.number, q))
     .sort((a, b) => a.name.localeCompare(b.name));
   const favourites = q ? [] : shown.filter((c) => c.favorite);
   const sections = LETTERS.map(
     (letter) => [letter, shown.filter((c) => letterOf(c.name) === letter)] as const
   ).filter(([, list]) => list.length > 0);
-  const digits = /^[\d\s()+-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const digits = phoneDigits(q);
   const typed =
-    allowNumber && digits.length >= 3 && !shown.some((c) => c.number.replace(/\D/g, '') === digits)
+    allowNumber && digits.length >= 3 && !shown.some((c) => phoneDigits(c.number) === digits)
       ? digits
       : null;
 
@@ -93,10 +95,9 @@ export function ContactPicker({
       <label className={classes.search}>
         <Icon icon="solar:magnifer-linear" aria-hidden />
         <input
-          value={query}
+          {...phoneInputProps(query, setQuery, allowNumber ? 'recipient' : 'search')}
           placeholder={t('message.searchContacts')}
           aria-label={t('message.searchContacts')}
-          onChange={(event) => setQuery(event.currentTarget.value)}
         />
       </label>
 
@@ -115,7 +116,9 @@ export function ContactPicker({
           >
             <MessageAvatar name={typed} size={42} />
             <span className={classes.info}>
-              <span className={classes.name}>{t('contactPicker.sendTo', { name: typed })}</span>
+              <span className={classes.name}>
+                <PhoneNumber value={typed} label={(name) => t('contactPicker.sendTo', { name })} />
+              </span>
             </span>
           </button>
         </div>
@@ -138,7 +141,9 @@ export function ContactPicker({
                 onClick={() => void pick(contact)}
               >
                 <MessageAvatar name={contact.name} size={56} />
-                <span>{contact.name.split(' ')[0]}</span>
+                <span>
+                  <PhoneNumber value={contact.name} firstName />
+                </span>
               </button>
             ))}
           </div>
@@ -160,8 +165,12 @@ export function ContactPicker({
               >
                 <MessageAvatar name={contact.name} size={42} />
                 <span className={classes.info}>
-                  <span className={classes.name}>{contact.name}</span>
-                  <span className={classes.phone}>{contact.number}</span>
+                  <span className={classes.name}>
+                    <PhoneNumber value={contact.name} />
+                  </span>
+                  <span className={classes.phone}>
+                    <PhoneNumber value={contact.number} />
+                  </span>
                 </span>
                 <span className={classes.send}>
                   {pending === contact.number ? (

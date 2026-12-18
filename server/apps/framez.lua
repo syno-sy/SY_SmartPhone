@@ -545,6 +545,23 @@ local function signal(target,kind,id,sdp)
     TriggerClientEvent('SY_SmartPhone:client:framez:live', target, {kind=kind,id=id,sdp=sdp})
 end
 
+-- Comments, joins, hearts and the viewer count go to the host and every viewer.
+local function tell(room,payload)
+    TriggerClientEvent('SY_SmartPhone:client:framez:live', room.host, payload)
+    for _,viewer in pairs(room.viewers) do TriggerClientEvent('SY_SmartPhone:client:framez:live', viewer, payload) end
+end
+
+local function tellCount(room)
+    local count=0
+    for _ in pairs(room.viewers) do count=count+1 end
+    tell(room,{kind='count',count=count})
+    return count
+end
+
+local function speaker(me)
+    return MySQL.single.await(('SELECT username,avatar FROM %s WHERE id=?'):format(PROFILES),{me}) or {}
+end
+
 leave = function(source)
     for id,room in pairs(broadcasts) do
         if room.host==source then
@@ -555,6 +572,7 @@ leave = function(source)
                 if viewer==source then
                     room.viewers[peer]=nil
                     signal(room.host,'leave',peer)
+                    tellCount(room)
                 end
             end
         end
@@ -648,10 +666,29 @@ endpoint('live',false,function(me,data,source)
         if broadcasts[id]~=room then return fail('framez.unavailable') end
         room.viewers[me]=source
         signal(room.host,'join',me)
-    else
-        broadcasts[me]={host=source,viewers={}}
+        local who=speaker(me)
+        tell(room,{kind='chat',username=who.username,avatar=who.avatar,joined=true})
+        return {ok=true,config=config,host=host,viewers=tellCount(room),hearts=room.hearts}
     end
+    broadcasts[me]={host=source,viewers={},hearts=0}
     return {ok=true,config=config}
+end)
+
+-- A comment or a heart on a live video, from its host or a viewer.
+endpoint('liveSay',400,function(me,data,source)
+    local id=toId(data.id) or me
+    local room=id and broadcasts[id]
+    if not room or (room.host~=source and room.viewers[me]~=source) then return fail('framez.unavailable') end
+    if data.heart==true then
+        room.hearts=room.hearts+1
+        tell(room,{kind='heart',hearts=room.hearts})
+        return {ok=true}
+    end
+    local text=toText(data.text,120)
+    if not text or text=='' then return fail() end
+    local who=speaker(me)
+    tell(room,{kind='chat',username=who.username,avatar=who.avatar,text=text})
+    return {ok=true}
 end)
 
 endpoint('relay',false,function(me,data,source)

@@ -54,7 +54,7 @@ exports('IssueBill', function(identifier, issuer, reason, amount, deadline, tax)
         or not integer(amount, 100000000) or not integer(deadline, 4294967295) then return end
     return MySQL.insert.await([[
         INSERT INTO sy_phone_bills (owner, issuer, reason, amount, issued, deadline, tax)
-        VALUES (?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, ?)
+        VALUES (?, ?, ?, ?, UNIX_TIMESTAMP(), ?, ?)
     ]], { identifier, issuer, reason, amount, deadline, tax == true and 1 or 0 })
 end)
 

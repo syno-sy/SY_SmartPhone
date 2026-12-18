@@ -29,6 +29,30 @@
   }
 }
 
+.root[data-face-pass] {
+  & .clockBlock,
+  & .nc {
+    transform: translateY(calc(68 * var(--phone-unit)));
+  }
+
+  & .nc {
+    bottom: calc(110 * var(--u) + 68 * var(--phone-unit));
+  }
+
+  & .passcodeLock {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clockBlock,
+  .nc {
+    transition:
+      transform 0.28s ease-out,
+      bottom 0.28s ease-out;
+  }
+}
+
 .topBlock {
   display: flex;
   flex-direction: column;

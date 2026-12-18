@@ -95,11 +95,7 @@ local function phoneExistsInSmartphoneData(phone)
 end
 
 local function generateUniquePhone()
-    local format
-    for _, choice in ipairs(Config.PhoneNumberFormats) do
-        if choice.type == Config.PhoneFormatType then format = choice end
-    end
-    assert(format, 'Unknown PhoneFormatType')
+    local format = assert(Config.ActivePhoneFormat, 'Unknown PhoneFormatType')
     local tries = math.floor(tonumber(Config.PhoneNumberMaxTries) or 50)
     for _ = 1, tries do
         local prefix = Config.PhoneNumberPrefix[math.random(#Config.PhoneNumberPrefix)]

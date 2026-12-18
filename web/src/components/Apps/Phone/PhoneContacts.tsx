@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Icon } from '@iconify/react';
+import { UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PhoneNumber } from '../../PhoneNumber';
@@ -81,7 +82,7 @@ export default function PhoneContacts({
             <p className={classes.letter}>{section.letter}</p>
             <div className={classes.card}>
               {section.list.map((contact) => (
-                <button
+                <UnstyledButton
                   key={contact.number}
                   type="button"
                   className={classes.row}
@@ -90,7 +91,9 @@ export default function PhoneContacts({
                 >
                   <MessageAvatar name={contact.name} size={40} />
                   <span className={classes.text}>
-                    <span className={classes.rowName}>{contact.name}</span>
+                    <span className={classes.rowName}>
+                      <PhoneNumber value={contact.name} />
+                    </span>
                     <span className={classes.rowSub}>
                       <PhoneNumber value={contact.number} />
                     </span>
@@ -113,7 +116,7 @@ export default function PhoneContacts({
                       <Icon icon="solar:forbidden-circle-bold" />
                     </span>
                   )}
-                </button>
+                </UnstyledButton>
               ))}
             </div>
           </section>

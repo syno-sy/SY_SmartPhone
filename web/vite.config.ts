@@ -86,15 +86,30 @@ function phoneApps(): Plugin {
 }
 
 export default defineConfig(() => {
-  // Browser previews have no Lua runtime. Expose only the configured avatar.
+  // Browser previews have no Lua runtime. Read the avatar and active phone format for the simulator.
   const config = readFileSync(new URL('../config/Config.lua', import.meta.url), 'utf8');
   const avatar = config.match(/^\s*Config\.DefaultProfilePhoto\s*=\s*(['"])(.+?)\1/m)?.[2];
   if (!avatar) throw new Error('Config.DefaultProfilePhoto must be a quoted path or URL');
 
+  const formatType = config.match(/^\s*Config\.PhoneFormatType\s*=\s*['"]([^'"]+)['"]/m)?.[1];
+  const format = config
+    .split('Config.PhoneNumberFormats')[1]
+    ?.split(/\btype\s*=\s*/)
+    .find((entry) => entry.match(/^['"]([^'"]+)['"]/)?.[1] === formatType);
+  const pattern = format?.match(/\bpattern\s*=\s*['"]([^'"]+)['"]/)?.[1];
+  const digitGroups = format
+    ?.match(/digitGroups\s*=\s*\{([^}]+)\}/)?.[1]
+    .match(/\d+/g)
+    ?.map(Number);
+  if (!pattern || !digitGroups?.length) throw new Error('Invalid Config.PhoneNumberFormats entry');
+
   const appChunkNames = new Set<string>();
 
   return {
-    define: { 'import.meta.env.VITE_DEFAULT_PROFILE_PHOTO': JSON.stringify(avatar) },
+    define: {
+      'import.meta.env.VITE_DEFAULT_PROFILE_PHOTO': JSON.stringify(avatar),
+      'import.meta.env.VITE_PHONE_FORMAT': JSON.stringify({ pattern, digitGroups }),
+    },
     plugins: [react(), phoneApps(), copyStaticResourceFolders()],
     base: './',
     server: {
@@ -104,6 +119,22 @@ export default defineConfig(() => {
       outDir: 'build',
       rolldownOptions: {
         output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react',
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 40,
+              },
+              { name: 'mantine', test: /[\\/]node_modules[\\/]@mantine[\\/]/, priority: 30 },
+              {
+                name: 'icons',
+                test: /[\\/](node_modules[\\/]@iconify[\\/]|src[\\/]icons\.json$)/,
+                priority: 20,
+              },
+              { name: 'dnd', test: /[\\/]node_modules[\\/]@dnd-kit[\\/]/, priority: 10 },
+            ],
+          },
           entryFileNames: 'assets/[name]-[hash].js',
           chunkFileNames: (chunkInfo) => {
             const isAppChunk =

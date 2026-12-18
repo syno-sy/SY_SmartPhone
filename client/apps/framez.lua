@@ -2,7 +2,7 @@
 local ENDPOINTS = {
     'getFeed', 'getProfile', 'search', 'saveProfile', 'createPost',
     'session', 'connections', 'approve', 'privacy', 'verify', 'accounts', 'switch',
-    'story', 'stories', 'storySeen', 'storyViewers', 'send', 'inbox', 'chat', 'clearChat', 'live', 'relay',
+    'story', 'stories', 'storySeen', 'storyViewers', 'send', 'inbox', 'chat', 'clearChat', 'live', 'liveSay', 'relay',
     'like', 'getComments', 'addComment', 'delete', 'follow',
 }
 

@@ -459,47 +459,11 @@
 }
 
 /* Search box and form fields, laid out like grouped list rows. */
-.search {
-  margin-bottom: calc(10 * var(--u));
-  border-radius: 99px;
-  background: var(--bl-card);
-  padding-inline: calc(4 * var(--u));
-}
-.search input {
-  height: calc(40 * var(--u));
-  color: inherit;
-}
 .form {
-  background: var(--bl-card);
-  border-radius: calc(20 * var(--u));
-  overflow: hidden;
-  margin-bottom: calc(6 * var(--u));
-}
-.field {
   display: flex;
-  align-items: center;
-  gap: calc(12 * var(--u));
-  padding: calc(4 * var(--u)) calc(16 * var(--u));
-  min-height: calc(50 * var(--u));
-}
-.field + .field {
-  border-top: 1px solid var(--bl-line);
-}
-.fieldLabel {
-  flex: none;
-  min-width: calc(110 * var(--u));
-  font-size: calc(15 * var(--u));
-  font-weight: 500;
-  color: var(--bl-dim);
-}
-.field > div {
-  flex: 1;
-}
-.fieldInput {
-  text-align: right;
-  font-size: calc(16 * var(--u));
-  font-weight: 600;
-  color: inherit;
+  flex-direction: column;
+  gap: calc(10 * var(--u));
+  margin-bottom: calc(6 * var(--u));
 }
 .addLine {
   all: unset;

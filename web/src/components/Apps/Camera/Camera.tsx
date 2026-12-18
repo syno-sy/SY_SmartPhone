@@ -14,6 +14,7 @@ import { settings } from '../../../publicConfig';
 import { setPhoneRotation, usePhoneRotation } from '../../../stores/phoneRotation';
 import { fetchPhotosLibrary, usePhotosStore, type MediaType } from '../../../stores/photosStore';
 import { fetchNui } from '../../../utils/fetchNui';
+import { isEnvBrowser } from '../../../utils/misc';
 import { notifyAction } from '../../../utils/notify';
 import { Glass } from '../../Glass';
 import { MediaPreview } from '../../MediaGrid/MediaGrid';
@@ -72,7 +73,10 @@ const clock = (ms: number) => {
   return `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export default function Camera() {
+export default function Camera({
+  onCapture,
+  onCancel,
+}: { onCapture?: (file: { src: string; type: MediaType }) => void; onCancel?: () => void } = {}) {
   const { t } = useLocales();
   const active = useAppActive();
   const rotation = usePhoneRotation();
@@ -124,6 +128,8 @@ export default function Camera() {
 
   const save = useCallback(
     async (blob: Blob, kind: MediaType) => {
+      if (import.meta.env.DEV && onCapture && isEnvBrowser())
+        return onCapture({ src: URL.createObjectURL(blob), type: kind });
       const label = t(kind === 'video' ? 'camera.video' : 'camera.photo');
       notifyAction('camera', t('camera.title'), t('camera.uploadingKind', { kind: label }));
       const result = await uploadMedia(
@@ -145,9 +151,12 @@ export default function Camera() {
         t('camera.title'),
         saved?.ok ? t('camera.savedKind', { kind: label }) : t('camera.saveFailed')
       );
-      if (saved?.ok) void fetchPhotosLibrary();
+      if (saved?.ok) {
+        void fetchPhotosLibrary();
+        onCapture?.({ src: result.url, type: kind });
+      }
     },
-    [t]
+    [t, onCapture]
   );
 
   const stopRecording = useCallback(async () => {
@@ -352,14 +361,23 @@ export default function Camera() {
           />
         </Box>
         <Group className={classes.controls} wrap="nowrap">
-          <UnstyledButton
-            className={classes.thumb}
-            onClick={openPhotosApp}
-            disabled={recording}
-            aria-label={t('camera.openPhotos')}
-          >
-            <MediaPreview item={latest} />
-          </UnstyledButton>
+          {onCancel ? (
+            <PillButton
+              icon="solar:close-circle-bold"
+              aria-label={t('common.cancel')}
+              disabled={busy || recording}
+              onClick={onCancel}
+            />
+          ) : (
+            <UnstyledButton
+              className={classes.thumb}
+              onClick={openPhotosApp}
+              disabled={recording}
+              aria-label={t('camera.openPhotos')}
+            >
+              <MediaPreview item={latest} />
+            </UnstyledButton>
+          )}
           <UnstyledButton
             className={classes.shutter}
             onClick={() => void shoot()}

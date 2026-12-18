@@ -8,6 +8,7 @@ import { ensureSecureUrl } from '../../../utils/cdn';
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 import { notifyAction } from '../../../utils/notify';
+import { digitsOnly, matchesPhone } from '../../../utils/phoneNumber';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
 import { useAppActive, useAppStatusBar } from '../appActive';
 import { mockContacts } from '../Phone/phone.mock';
@@ -305,7 +306,13 @@ export default function Message() {
       const title = resolveTitle(channel).toLowerCase();
       const name = (channel.name ?? '').toLowerCase();
       const message = (channel.last_message ?? '').toLowerCase();
-      return title.includes(term) || name.includes(term) || message.includes(term);
+      return (
+        title.includes(term) ||
+        name.includes(term) ||
+        message.includes(term) ||
+        matchesPhone(name, term) ||
+        matchesPhone(title, term)
+      );
     });
   }, [channels, resolveTitle, search]);
 
@@ -1139,7 +1146,7 @@ export default function Message() {
     const reply = await fetchNui<CallReply>(
       'CallContact',
       {
-        ContactData: { name, number: phone.replace(/\D/g, '') },
+        ContactData: { name, number: digitsOnly(phone) },
         Anonymous: false,
       },
       { CanCall: true, IsOnline: true, InCall: false }

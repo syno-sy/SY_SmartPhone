@@ -1,4 +1,15 @@
-import { createTheme, DEFAULT_THEME, type MantineColorsTuple } from '@mantine/core';
+import {
+  Autocomplete,
+  createTheme,
+  DEFAULT_THEME,
+  NumberInput,
+  PasswordInput,
+  Select,
+  Textarea,
+  TextInput,
+  type MantineColorsTuple,
+} from '@mantine/core';
+import inputs from './inputs.module.css';
 
 export const PHONE_LAYOUT_HEIGHT = 680;
 export const PHONE_REFERENCE_HEIGHT = 956;
@@ -27,26 +38,40 @@ const DeepRed: MantineColorsTuple = [
 ];
 
 const DeepBlue: MantineColorsTuple = [
-  '#e7f2ff',
-  '#d1e0ff',
-  '#a2bef9',
-  '#709af3',
-  '#467bee',
-  '#2563eb',
-  '#1a5eec',
-  '#084ed2',
-  '#0045bd',
-  '#003ba7',
+  '#e3f7ff',
+  '#cde9ff',
+  '#9cd0ff',
+  '#67b6fd',
+  '#3ca0fa',
+  '#2292fa',
+  '#0485f7',
+  '#0078e1',
+  '#006bca',
+  '#005cb3',
 ];
+
+// Every text field: 42px rounded box. Search boxes pass radius="xl" to stay pills.
+const field = {
+  defaultProps: { size: 'md', radius: 'field', variant: 'filled' },
+  classNames: { wrapper: inputs.wrapper, input: inputs.input, label: inputs.label },
+} as const;
 
 export const theme = createTheme({
   colors: {
     deepRed: DeepRed,
     deepBlue: DeepBlue,
   },
+  components: {
+    TextInput: TextInput.extend(field),
+    Textarea: Textarea.extend(field),
+    NumberInput: NumberInput.extend(field),
+    PasswordInput: PasswordInput.extend(field),
+    Select: Select.extend(field),
+    Autocomplete: Autocomplete.extend(field),
+  },
   cursorType: 'pointer',
   focusRing: 'never',
-  // primaryColor: 'deepBlue',
+  primaryColor: 'deepBlue',
   defaultRadius: 'lg',
   radius: {
     profile: phoneLength(26),
@@ -54,6 +79,7 @@ export const theme = createTheme({
     inset: phoneLength(18),
     drawer: phoneLength(34),
     avatar: '50%',
+    field: lpx(14),
   },
   fontFamily: 'Roboto, sans-serif',
   fontFamilyMonospace: 'Roboto Mono, monospace    ',

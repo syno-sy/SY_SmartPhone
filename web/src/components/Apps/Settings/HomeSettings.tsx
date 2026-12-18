@@ -1,3 +1,4 @@
+import { settings as phoneSettings } from '../../../publicConfig';
 import { Icon } from '@iconify/react';
 import { usePhoneClipboard } from '../../../hooks/usePhoneClipboard';
 import { useLocales } from '../../../providers/LocaleProvider';
@@ -194,7 +195,7 @@ export default function HomeSettings({
         <SettingsGroup>
           {row(
             'passcode',
-            t('settings.passcodeFacepass'),
+            t(phoneSettings.facePass ? 'settings.passcodeFacepass' : 'settings.passcode'),
             <SettingsGlyph icon="solar:lock-password-bold" from="#41fe70" to="#30d158" />,
             t(config.homePassword ? 'common.on' : 'common.off')
           )}

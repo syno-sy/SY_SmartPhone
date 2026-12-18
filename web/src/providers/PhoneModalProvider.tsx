@@ -12,6 +12,7 @@ import {
 import type { TextInput } from '@mantine/core';
 import { GlassDialog } from '../components/Glass';
 import { useLocales } from '../providers/LocaleProvider';
+import { phoneInputProps } from '../utils/phoneNumber';
 import classes from './PhoneModalProvider.module.css';
 
 export type PhoneTextModalOptions = {
@@ -122,6 +123,8 @@ export function PhoneModalProvider({
 }) {
   const { t } = useLocales();
   const [modalState, setModalState] = useState<PhoneModalState | null>(null);
+  const updateField = (key: string, value: string) =>
+    setFormValues((current) => ({ ...current, [key]: value }));
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const resolverRef = useRef<((value: Record<string, string> | null) => void) | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -317,14 +320,16 @@ export function PhoneModalProvider({
                   type={field.type}
                   label={field.label}
                   placeholder={field.placeholder}
-                  value={formValues[field.key] ?? ''}
-                  onChange={(event) => {
-                    const nextValue = event.currentTarget.value;
-                    setFormValues((current) => ({
-                      ...current,
-                      [field.key]: nextValue,
-                    }));
-                  }}
+                  {...(field.type === 'tel'
+                    ? phoneInputProps(
+                        formValues[field.key] ?? '',
+                        (next) => updateField(field.key, next),
+                        'tel'
+                      )
+                    : {
+                        value: formValues[field.key] ?? '',
+                        onChange: (event) => updateField(field.key, event.currentTarget.value),
+                      })}
                 />
               ))}
             </GlassDialog.Fields>

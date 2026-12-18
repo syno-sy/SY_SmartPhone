@@ -1,0 +1,23 @@
+/* One look for every phone text field; unstyled (inline) fields are left alone. */
+[data-mantine-color-scheme] .wrapper.wrapper[data-variant='filled'] {
+  --input-bg: rgba(128, 128, 128, 0.16);
+  --input-bd: transparent;
+  --input-bd-focus: var(--app-accent, var(--mantine-primary-color-filled));
+}
+
+.wrapper[data-variant='filled'] .input {
+  color: inherit;
+}
+
+.wrapper[data-variant='filled'] .input::placeholder {
+  color: currentColor;
+  opacity: 0.45;
+}
+
+.label {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.6;
+}

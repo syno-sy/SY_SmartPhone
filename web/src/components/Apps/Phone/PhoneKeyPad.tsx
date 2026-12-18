@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { formatPhoneNumber, phoneDigitLimit } from '../../../utils/phoneNumber';
 import { PhoneNumber } from '../../PhoneNumber';
 import type { PhoneActions } from './Phone';
 import type { PhoneContact } from './phone.types';
@@ -35,21 +36,31 @@ export default function PhoneKeyPad({
   const [value, setValue] = useState('');
 
   const hidden = value.startsWith(HIDE_ID);
-  const number = digitsOnly(hidden ? value.slice(HIDE_ID.length) : value);
+  const dial = hidden ? value.slice(HIDE_ID.length) : value;
+  const number = digitsOnly(dial);
+  const display = formatPhoneNumber(dial);
   const known = findContact(contacts, number);
 
-  const press = (key: string) =>
-    setValue((current) => (current.length >= 20 ? current : current + key));
+  function press(key: string) {
+    if (value.length >= 20 || number.length >= phoneDigitLimit()) return;
+    setValue(value + key);
+  }
 
   return (
     <div className={classes.kp}>
-      <div className={classes.kpNumber}>
-        <PhoneNumber value={value || ' '} />
+      <div
+        className={classes.kpNumber}
+        data-long={display.length + (hidden ? HIDE_ID.length : 0) > 13 || undefined}
+      >
+        {hidden && HIDE_ID}
+        <PhoneNumber value={dial || ' '} />
       </div>
       {hidden ? (
         <p className={classes.kpHint}>{t('phone.callerIdHidden')}</p>
       ) : known ? (
-        <p className={classes.kpHint}>{known.name}</p>
+        <p className={classes.kpHint}>
+          <PhoneNumber value={known.name} />
+        </p>
       ) : (
         number && (
           <button type="button" className={classes.kpAdd} onClick={() => actions.save(number)}>

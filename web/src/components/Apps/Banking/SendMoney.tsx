@@ -77,7 +77,7 @@ export default function SendMoney({ balance, onSent }: { balance: number; onSent
           <MessageAvatar name={to.name} size={42} />
           <Box flex={1} miw={0}>
             <Text fz={u(15)} fw={500} truncate>
-              {to.name}
+              <PhoneNumber value={to.name} />
             </Text>
             <Text fz={u(12.5)} c="dimmed">
               <PhoneNumber value={to.number} />

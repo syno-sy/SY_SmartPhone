@@ -143,6 +143,7 @@ local BASE_DEFAULT_CONFIG = {
     alarms = {},
     widgets = { weather = true, clock = false, calendar = false, music = false, wallet = false, battery = false },
     phonePosition = { x = 1, y = 1 },
+    facePass = false,
     islandZoo = true,
     islandZooAnimal = 'cat',
     darkMode = Config.DefaultPhoneData.darkMode == true,
@@ -455,6 +456,7 @@ local function normalizeConfig(value, fallback)
     base.islandZoo = toBoolean(value.islandZoo, base.islandZoo)
     base.islandZooAnimal = toRequiredString(value.islandZooAnimal, base.islandZooAnimal, 32)
     base.homePassword = normalizeHomePassword(value.homePassword, base.homePassword)
+    base.facePass = base.homePassword ~= '' and toBoolean(value.facePass, base.facePass)
     base.storeApps = {}
     if type(value.storeApps) == 'table' then
         for _, id in ipairs(value.storeApps) do
@@ -1179,6 +1181,15 @@ function PhoneQuick(source, key)
     return quick[key] == true
 end
 
+lib.callback.register('sy_smartphone:facePass', function(source)
+    if not Config.FacePass or not SySmartPhone.HasPhone(source, true) then return false end
+    local owner = getPlayerIdentifier(source)
+    local row = owner and selectRowByOwner(owner)
+    if not row then return false end
+    local config = buildConfigFromRow(row, BASE_DEFAULT_CONFIG)
+    return config.facePass == true and config.homePassword ~= ''
+end)
+
 -- Config.AdminBypassLock: players with the sy_phone.admin ACE open any phone without its passcode.
 lib.callback.register('sy_smartphone:canBypassLock', function(source)
     return Config.AdminBypassLock == true and IsPlayerAceAllowed(source, 'sy_phone.admin')
@@ -1486,6 +1497,8 @@ end)
 
 SySmartPhone = SySmartPhone or {}
 SySmartPhone.GetPlayerIdentifier = getPlayerIdentifier
+SySmartPhone.AccountByOwner = selectRowByOwner
+SySmartPhone.AccountByEmail = selectRowByEmail
 SySmartPhone.GetPlayerName = getPlayerName
 SySmartPhone.GetPhoneBySource = getPhoneBySource
 SySmartPhone.ToCleanString = ToCleanString
@@ -1528,6 +1541,38 @@ function GetOwnPhoneKey(source)
     local phone = getPhoneBySource(source)
     if not phone or tostring(phone) == tostring(source) then return nil end
     return ToPhoneKey(phone)
+end
+
+--- The phone profile (Settings > Account name and photo) of each number: { [phoneKey] = { name, avatar } }.
+--- For apps with no login of their own. A number with no saved phone is left out.
+-- shortcut: matches `phone_number` as stored, so a framework that saves numbers with separators misses; normalise the column if one does.
+function GetPhoneProfiles(numbers)
+    local keys, seen = {}, {}
+    for _, number in pairs(numbers) do
+        local key = ToPhoneKey(number)
+        if key and not seen[key] then
+            seen[key] = true
+            keys[#keys + 1] = key
+        end
+    end
+    local profiles = {}
+    if #keys == 0 then return profiles end
+    local rows = MySQL.query.await(([[
+        SELECT `phone_number`,
+            JSON_UNQUOTE(JSON_EXTRACT(`settings`, '$.phoneAccount.name')) AS `name`,
+            JSON_UNQUOTE(JSON_EXTRACT(`settings`, '$.phoneAccount.avatar')) AS `avatar`
+        FROM `%s` WHERE `phone_number` IN (%s) AND JSON_VALID(`settings`)
+    ]]):format(TABLE_NAME, ('?, '):rep(#keys):sub(1, -3)), keys) or {}
+    for _, row in ipairs(rows) do
+        local key = ToPhoneKey(row.phone_number)
+        if key then
+            profiles[key] = {
+                name = toOptionalString(row.name, 60),
+                avatar = toOptionalString(row.avatar, 500),
+            }
+        end
+    end
+    return profiles
 end
 
 --- True for a photo or video the phone camera uploaded, the only hosted URLs safe to show others.

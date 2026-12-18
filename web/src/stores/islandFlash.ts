@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /** The island briefly widens to show a mode change (silent, theme, mute) or an accepted SDrop. */
 export type IslandFlash = {
-  kind: 'silent' | 'theme' | 'volume' | 'sdrop';
+  kind: 'silent' | 'theme' | 'volume' | 'sdrop' | 'scan' | 'facePass';
   on: boolean;
   id: number;
   /** Shrinking back into the island before it is removed. */
@@ -26,6 +26,15 @@ const subscribe = (listener: () => void) => {
 export function flashIsland(kind: IslandFlash['kind'], on: boolean) {
   flash = { kind, on, id: (flash?.id ?? 0) + 1, leaving: false };
   window.clearTimeout(timer);
+  if (kind === 'scan') {
+    const current = flash;
+    emit();
+    return () => {
+      if (flash !== current) return;
+      flash = null;
+      emit();
+    };
+  }
   timer = window.setTimeout(() => {
     if (flash) flash = { ...flash, leaving: true };
     emit();
@@ -33,7 +42,7 @@ export function flashIsland(kind: IslandFlash['kind'], on: boolean) {
       flash = null;
       emit();
     }, FLASH_LEAVE_MS);
-  }, FLASH_MS);
+  }, kind === 'facePass' && on ? 0 : FLASH_MS);
   emit();
 }
 
@@ -51,4 +60,9 @@ export function setIslandPill(key: string, on: boolean) {
 
 /** The island is wider than itself: a flash that is not leaving, or a pill. */
 export const useIslandWide = () =>
-  useSyncExternalStore(subscribe, () => (!!flash && !flash.leaving) || pills.size > 0);
+  useSyncExternalStore(
+    subscribe,
+    () =>
+      (!!flash && flash.kind !== 'scan' && flash.kind !== 'facePass' && !flash.leaving) ||
+      pills.size > 0
+  );

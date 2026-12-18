@@ -23,6 +23,10 @@
   border-radius: 999px;
 }
 
+.islandContainer[data-scanning] {
+  visibility: hidden;
+}
+
 .islandContainer::after {
   content: '';
   position: absolute;
@@ -325,6 +329,64 @@
 }
 
 /* A 226u pill with a mode icon and label, shown for 1.5 s. */
+.facePass {
+  position: absolute;
+  z-index: 160;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(121 * var(--phone-unit));
+  height: calc(121 * var(--phone-unit));
+  border-radius: calc(33 * var(--phone-unit));
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #82ff87;
+  box-shadow: 0 calc(8 * var(--u)) calc(30 * var(--u)) #0006;
+
+  &[data-tone='red'] {
+    color: #ff453a;
+  }
+
+  & .flashIcon {
+    width: 51%;
+    height: auto;
+  }
+
+  &[data-leaving] {
+    width: calc(120.955 * var(--phone-unit));
+    height: var(--island-height);
+    border-radius: calc(var(--island-height) / 2);
+    box-shadow: none;
+    & > * {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .facePass {
+    animation: faceExpand 0.28s ease-out;
+    transition:
+      width 0.3s,
+      height 0.3s,
+      border-radius 0.3s,
+      box-shadow 0.3s;
+    & .flashIcon {
+      transition: opacity 0.12s;
+    }
+  }
+}
+
+@keyframes faceExpand {
+  from {
+    width: calc(120.955 * var(--phone-unit));
+    height: var(--island-height);
+    border-radius: calc(var(--island-height) / 2);
+  }
+}
+
 .flash {
   position: absolute;
   z-index: 160;
@@ -375,6 +437,23 @@
     & > * {
       opacity: 0;
     }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scanLine {
+    stroke: white;
+    filter: drop-shadow(0 0 2px #82ff87);
+    animation: scanFace 0.42s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes scanFace {
+  from {
+    transform: translateY(-40%);
+  }
+  to {
+    transform: translateY(40%);
   }
 }
 

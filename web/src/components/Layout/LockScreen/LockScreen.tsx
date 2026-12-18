@@ -1,15 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Text, UnstyledButton } from '@mantine/core';
 import { usePhoneTime } from '../../../hooks/usePhoneTime';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings } from '../../../publicConfig';
+import { flashIsland, useIslandFlash } from '../../../stores/islandFlash';
+import { consumeFacePassTest, useFacePassTest } from '../../../stores/lockScreen';
 import {
   clearPhoneNotifications,
   usePhoneNotifications,
   type PhoneNotificationEntry,
 } from '../../../stores/notifications';
+import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { useHomeBarStyle } from '../../../stores/statusBar';
 import { toggleTorch, useTorch } from '../../../stores/torch';
+import { fetchNui } from '../../../utils/fetchNui';
 import { NotificationCard, notificationTime } from '../../Notifications/NotificationCard';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import classes from './LockScreen.module.css';
@@ -77,6 +82,7 @@ type LockScreenProps = {
   isVisible: boolean;
   hasPassword: boolean;
   pinLength?: number;
+  onFacePass: () => void;
   onUnlockWithoutPassword: () => void;
   onUnlockWithPassword: (password: string) => boolean;
   onNotificationOpen: (intent: NotificationOpenIntent) => void;
@@ -87,6 +93,7 @@ export default function LockScreen({
   isVisible,
   hasPassword,
   pinLength = DEFAULT_PIN_LENGTH,
+  onFacePass,
   onUnlockWithoutPassword,
   onUnlockWithPassword,
   onNotificationOpen,
@@ -186,6 +193,7 @@ export default function LockScreen({
       return false;
     }
 
+    if (settings.facePass && facePass) flashIsland('facePass', true);
     if (pendingNotificationIntent) {
       onNotificationOpen(pendingNotificationIntent);
       setPendingNotificationIntent(null);
@@ -196,6 +204,59 @@ export default function LockScreen({
     return true;
   }
 
+  const flash = useIslandFlash();
+  const { facePass, homePassword } = usePhoneUiConfigStore();
+  const scan = useRef<AbortController | null>(null);
+  useLayoutEffect(
+    () => () => scan.current?.abort(),
+    [isVisible, facePass, homePassword, hasPassword]
+  );
+
+  const test = useFacePassTest();
+  const runTest = useEffectEvent((masked: boolean) => {
+    consumeFacePassTest();
+    scan.current?.abort();
+    resetPinEntry();
+    void requestUnlock(null, masked);
+  });
+
+  useEffect(() => {
+    if (!test || !isVisible || !hasPassword || !facePass) return;
+    const timer = window.setTimeout(() => runTest(test.masked), 0);
+    return () => window.clearTimeout(timer);
+  }, [test, isVisible, hasPassword, facePass]);
+
+  async function requestUnlock(intent: NotificationOpenIntent | null = null, masked = false) {
+    if (scan.current && !scan.current.signal.aborted) return;
+    if (settings.facePass && facePass) {
+      const attempt = new AbortController();
+      scan.current = attempt;
+      const clearScan = flashIsland('scan', true);
+      const timeout = new Promise<boolean>((resolve) => {
+        const timer = window.setTimeout(() => resolve(false), 2000);
+        attempt.signal.addEventListener('abort', () => {
+          window.clearTimeout(timer);
+          clearScan?.();
+        });
+      });
+      const check = fetchNui<boolean>('lockScreen:facePass', {}, !masked).catch(() => false);
+      const [matched] = await Promise.all([
+        Promise.race([check, timeout]),
+        new Promise((resolve) => window.setTimeout(resolve, 850)),
+      ]);
+      if (attempt.signal.aborted) return;
+      flashIsland('facePass', matched === true);
+      attempt.abort();
+      if (matched === true) {
+        onFacePass();
+        if (intent) onNotificationOpen(intent);
+        return;
+      }
+    }
+    setPendingNotificationIntent(intent);
+    setShowPinEntry(true);
+  }
+
   function handleHomePress() {
     if (!hasPassword) {
       onUnlockWithoutPassword();
@@ -203,7 +264,7 @@ export default function LockScreen({
     }
 
     if (!showPinEntry) {
-      setShowPinEntry(true);
+      void requestUnlock();
       return;
     }
 
@@ -237,8 +298,7 @@ export default function LockScreen({
     };
 
     if (hasPassword) {
-      setPendingNotificationIntent(intent);
-      setShowPinEntry(true);
+      void requestUnlock(intent);
       setInput('');
       setWrong(false);
       return;
@@ -268,6 +328,9 @@ export default function LockScreen({
   return (
     <div
       className={classes.root}
+      data-face-pass={
+        ((flash?.kind === 'scan' || flash?.kind === 'facePass') && !flash.leaving) || undefined
+      }
       onPointerDown={(event) => {
         swipeStart.current = showPasscodeView ? null : event.clientY;
       }}
@@ -431,7 +494,13 @@ export default function LockScreen({
           type="button"
           className={classes.lockScreenHomeButton}
           data-dark={homeBarStyle === 'dark' || undefined}
-          aria-label={t(hasPassword ? 'lockScreen.pressHomeForPin' : 'lockScreen.pressHomeToOpen')}
+          aria-label={t(
+            hasPassword && settings.facePass && facePass
+              ? 'settings.facePass'
+              : hasPassword
+                ? 'lockScreen.pressHomeForPin'
+                : 'lockScreen.pressHomeToOpen'
+          )}
           onClick={handleHomePress}
         />
       </div>

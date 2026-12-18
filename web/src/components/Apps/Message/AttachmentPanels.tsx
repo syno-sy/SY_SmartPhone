@@ -6,6 +6,7 @@ import { useVoiceRecorder } from '../../../hooks/useVoiceRecorder';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { settings as phoneSettings } from '../../../publicConfig';
 import { fetchNui } from '../../../utils/fetchNui';
+import { matchesPhone, phoneInputProps } from '../../../utils/phoneNumber';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PhoneNumber } from '../../PhoneNumber';
 import type { PhoneContact } from '../Phone/phone.types';
@@ -337,7 +338,7 @@ export function ContactPanel({
     const term = query.trim().toLowerCase();
     const sorted = [...contacts].sort((a, b) => a.name.localeCompare(b.name));
     return term
-      ? sorted.filter((c) => c.name.toLowerCase().includes(term) || c.number.includes(term))
+      ? sorted.filter((c) => c.name.toLowerCase().includes(term) || matchesPhone(c.number, term))
       : sorted;
   }, [contacts, query]);
 
@@ -349,11 +350,7 @@ export function ContactPanel({
       <PanelHead title={t('message.attach.contact')} onClose={onClose} />
       <label className={classes.panelSearch}>
         <Icon icon="mingcute:search-line" />
-        <input
-          value={query}
-          placeholder={t('message.searchContacts')}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
+        <input {...phoneInputProps(query, setQuery)} placeholder={t('message.searchContacts')} />
       </label>
       {error && (
         <p className={classes.panelHint} data-on role="alert">
@@ -379,7 +376,9 @@ export function ContactPanel({
             >
               <MessageAvatar name={contact.name} size={38} />
               <span className={classes.suggestText}>
-                <span className={classes.suggestName}>{contact.name}</span>
+                <span className={classes.suggestName}>
+                  <PhoneNumber value={contact.name} />
+                </span>
                 <span className={classes.suggestSub}>
                   <PhoneNumber value={contact.number} />
                 </span>

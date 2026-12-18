@@ -4,6 +4,7 @@ import { Loader, UnstyledButton } from '@mantine/core';
 import { usePhoneClipboard } from '../../../hooks/usePhoneClipboard';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { PhoneNumber } from '../../PhoneNumber';
 import { formatClock, toDate } from './messageFormat';
 import { MessageSheet, useMountedSheet } from './MessageSheet';
 import { REACTION_EMOJIS, type MessageRow, type ReactionEmoji } from './types';
@@ -109,7 +110,9 @@ export default function MessageActions({
       </div>
       <div className={classes.ctxPreview}>
         <div className={classes.ctxMeta}>
-          <span className={classes.ctxWho}>{own ? t('message.you') : who}</span>
+          <span className={classes.ctxWho}>
+            {own ? t('message.you') : <PhoneNumber value={who} />}
+          </span>
           {date && <span className={classes.ctxTime}>{formatClock(date)}</span>}
         </div>
         <div className={classes.ctxText} data-own={own || undefined}>

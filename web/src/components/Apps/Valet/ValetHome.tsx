@@ -132,9 +132,7 @@ export default function ValetHome({ vehicles, player, onDelivered }: Props) {
       >
         <Stack h="100%" gap={u(14)}>
           <TextInput
-            variant="filled"
-            size="xs"
-            radius="md"
+            radius="xl"
             placeholder={t('valet.search')}
             aria-label={t('valet.search')}
             leftSection={<Icon icon="solar:magnifer-linear" width={18} height={18} />}

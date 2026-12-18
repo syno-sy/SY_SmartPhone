@@ -19,6 +19,7 @@ import {
   type StylesApiProps,
 } from '@mantine/core';
 import { useUncontrolled } from '@mantine/hooks';
+import { phoneInputProps } from '../../utils/phoneNumber';
 import { Glass } from './Glass';
 import classes from './GlassDock.module.css';
 
@@ -71,6 +72,7 @@ export interface GlassDockAction {
 }
 
 export interface GlassDockSearch {
+  phoneNumbers?: boolean;
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
@@ -275,10 +277,11 @@ export const GlassDock = factory<GlassDockFactory>((_props) => {
             {renderIcon('mingcute:search-line', getStyles('fieldIcon').className)}
             <input
               {...getStyles('input')}
-              value={query}
+              {...(searchConfig?.phoneNumbers
+                ? phoneInputProps(query, setQuery)
+                : { value: query, onChange: (event) => setQuery(event.currentTarget.value) })}
               autoFocus={!persistent}
               placeholder={searchConfig?.placeholder ?? 'Search'}
-              onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape' && !persistent) closeSearch();
               }}

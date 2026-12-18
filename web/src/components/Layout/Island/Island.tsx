@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import { Icon } from '@iconify/react';
+import { VisuallyHidden } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { useVisibility } from '../../../providers/VisibilityProvider';
@@ -70,6 +71,12 @@ function getDisplayName(
 
 /** Icon, label key, and tone for each island flash. */
 function flashContent({ kind, on }: IslandFlash) {
+  if (kind === 'scan') return { icon: '', label: 'island.scanning', tone: 'green' };
+  if (kind === 'facePass') {
+    return on
+      ? { icon: '', label: 'island.unlocked', tone: 'green' }
+      : { icon: 'solar:lock-password-bold', label: 'island.usePin', tone: 'red' };
+  }
   if (kind === 'sdrop') return { icon: '', label: 'island.accepted', tone: 'green' };
   if (kind === 'silent') {
     return on
@@ -147,6 +154,8 @@ function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandPr
   const callCardShown = notif.visible && !hideCallAlert;
   const offerPhotos =
     offer?.items.filter((item) => item.url && item.type !== 'video').slice(0, 3) ?? [];
+  const showFlash = !minimizedCall && !callCardShown && !offer;
+  const facePass = flash?.kind === 'scan' || flash?.kind === 'facePass';
   const flashView = flash && flashContent(flash);
 
   useNuiEvent<IncomingAlertPayload>('IncomingCallAlert', (data) => {
@@ -179,7 +188,7 @@ function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandPr
   }, []);
   return (
     <div className={classes.island}>
-      <div className={classes.islandContainer}>
+      <div className={classes.islandContainer} data-scanning={(showFlash && facePass) || undefined}>
         {islandZoo && (
           <div className={classes.island_zoo}>
             <img className={classes.island_zoo_img} src={islandZooUrl} alt="" />
@@ -275,16 +284,30 @@ function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandPr
           </div>
         </div>
       )}
-      {flash && flashView && !minimizedCall && !callCardShown && !offer && (
+      {flash && flashView && showFlash && (
         <div
-          key={flash.id}
-          className={classes.flash}
+          key={facePass ? 'facePass' : flash.id}
+          className={facePass ? classes.facePass : classes.flash}
           data-kind={flash.kind}
           data-tone={flashView.tone}
           data-leaving={flash.leaving || undefined}
           role="status"
         >
-          {flash.kind === 'sdrop' ? (
+          {facePass ? (
+            <svg
+              className={classes.flashIcon}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.55"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M2 7Q2 2 7 2M17 2Q22 2 22 7M22 17Q22 22 17 22M7 22Q2 22 2 17M7.5 9v1.8M16.5 9v1.8M12 9v3.4q0 1-1.4 1" />
+              <path d={flash.on ? 'M9 16q3 3 6 0' : 'M9 17h6'} />
+              {flash.kind === 'scan' && <path className={classes.scanLine} d="M2 12h20" />}
+            </svg>
+          ) : flash.kind === 'sdrop' ? (
             <svg className={classes.flashIcon} viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="11" fill="#30d158" />
               <path className={classes.flashCheck} d="M7 12.5l3.2 3.2L17 9" />
@@ -292,7 +315,11 @@ function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandPr
           ) : (
             <Icon icon={flashView.icon} className={classes.flashIcon} />
           )}
-          <span>{t(flashView.label)}</span>
+          {facePass ? (
+            <VisuallyHidden>{t(flashView.label)}</VisuallyHidden>
+          ) : (
+            <span>{t(flashView.label)}</span>
+          )}
         </div>
       )}
       {!minimizedCall && !callCardShown && !offer && !flash && (

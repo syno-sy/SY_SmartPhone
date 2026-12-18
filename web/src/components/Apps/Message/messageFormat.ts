@@ -1,3 +1,4 @@
+import { digitsOnly } from '../../../utils/phoneNumber';
 import type { MessageRow } from './types';
 
 export function toDate(value: string | null | undefined) {
@@ -90,6 +91,5 @@ export function normalizePhoneKey(value: string | null | undefined) {
   if (!value) return '';
   const trimmed = value.trim();
   if (trimmed.length === 0) return '';
-  const digitsOnly = trimmed.replace(/\D/g, '');
-  return digitsOnly.length > 0 ? digitsOnly : trimmed;
+  return digitsOnly(trimmed) || trimmed;
 }

@@ -115,10 +115,17 @@ Config.PhoneNumberFormats  = {
     },
 }
 
+for _, format in ipairs(Config.PhoneNumberFormats) do
+    if format.type == Config.PhoneFormatType then
+        Config.ActivePhoneFormat = format
+        break
+    end
+end
+
 Config.DefaultProfilePhoto = './img/app_details/default.png'
 Config.DefaultBannerPhoto  = './img/backgrounds/b7.png' -- Behind the header of Framez profiles
 
--- Not used yet: kept for the planned Face ID unlock, with Config.NoMaskDrawables.
+-- Allow players with a PIN to enable Face Pass in Settings.
 Config.FacePass            = true
 
 -- Players with the sy_phone.admin ACE open any phone without its passcode.
@@ -174,7 +181,7 @@ Config.Weather             = {
     Sunset  = { hour = 20, minute = 30 },
 }
 
--- Not used yet: masks that will not block the planned Face ID unlock.
+-- Allowed mask drawables (component 1) for Face Pass. Other models require a PIN.
 Config.NoMaskDrawables     = {
     male = { -- mp_m_freemode_01
         0,
@@ -220,6 +227,26 @@ Config.Events              = {
     EnableReminders = true,
     ReminderMinutesBefore = 5,
     ReminderCheckIntervalMinutes = 1,
+}
+
+-- Fetch: buy-and-sell posts. A new post costs PostFee plus VAT from the bank; edits are free.
+Config.Fetch               = {
+
+    EnableBlackWord = true,
+
+    PostFee = 500,
+
+    VAT = 0.05,
+
+    -- Category ids; each needs a 'fetch.category.<id>' entry in locales/en.json.
+    Categories = { 'vehicles', 'items', 'property', 'services', 'ads' },
+
+    MaxPhotos = 6,
+
+    PostCooldownSeconds = 30,
+
+    -- Posts older than this are deleted. 0 keeps them.
+    ExpireDays = 7,
 }
 
 Config.Valet               = {
@@ -512,7 +539,9 @@ Config.FilterText = {
     events = Config.Events.EnableBlackWord,
     calendar = Config.Calendar.EnableBlackWord,
     message = true,
+    mail = true,
     framez = true,
+    fetch = Config.Fetch.EnableBlackWord,
 }
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -538,9 +567,11 @@ Config.CellTower = {
     apps = {
         phone = 1,   -- calls and voicemail
         message = 2,
+        mail = 2,
         banking = 1, -- money sent and requested in Messages
         valet = 1,
         framez = 2,
+        fetch = 2,
     },
 
     -- Map overlays shown from the start. The command below shows or hides them all.

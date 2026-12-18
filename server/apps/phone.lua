@@ -856,7 +856,7 @@ lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, cont
     return true, true
 end)
 
-lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
+function SySmartPhone.HasPhone(source, ownerOnly)
     if not Config.ItemRequired then return true end
     local identifier = SySmartPhone.GetPlayerIdentifier(source)
     if not identifier then return false end
@@ -872,10 +872,14 @@ lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
                 PhoneInventory.setMetadata(source, item, metadata)
                 return true
             end
-            if owner == identifier or Config.AllowStolenPhones then return true end
+            if owner == identifier or (not ownerOnly and Config.AllowStolenPhones) then return true end
         end
     end
     return false
+end
+
+lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
+    return SySmartPhone.HasPhone(source, false)
 end)
 
 lib.callback.register('SY_SmartPhone:server:GetRecentCalls', function(source, limit)

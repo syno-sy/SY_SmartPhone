@@ -128,6 +128,7 @@ export type PhoneUiConfig = {
   islandZoo: boolean;
   islandZooAnimal: string;
   darkMode: boolean;
+  facePass: boolean;
   homePassword: string;
   setupFinished: boolean;
   setupHasCredentials: boolean;
@@ -175,6 +176,7 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   islandZoo: true,
   islandZooAnimal: 'cat',
   darkMode: phoneSettings.defaults.darkMode,
+  facePass: false,
   homePassword: '',
   setupFinished: true,
   setupHasCredentials: true,
@@ -374,6 +376,7 @@ function normalizeConfig(
     islandZoo: normalizeBoolean(record.islandZoo, base.islandZoo),
     islandZooAnimal: normalizeIslandZooAnimal(record.islandZooAnimal, base.islandZooAnimal),
     darkMode: normalizeBoolean(record.darkMode, base.darkMode),
+    facePass: normalizeBoolean(record.facePass, base.facePass),
     homePassword: normalizeHomePassword(record.homePassword, base.homePassword),
     setupFinished: normalizeBoolean(record.setupFinished, base.setupFinished),
     setupHasCredentials: normalizeBoolean(record.setupHasCredentials, base.setupHasCredentials),
@@ -529,6 +532,8 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
       phoneUiConfig.quickControls
     ),
   };
+
+  if (!merged.homePassword) merged.facePass = false;
 
   // User changes only: config loaded from Lua does not come through here, so it never flashes.
   const before = phoneUiConfig;

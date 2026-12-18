@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { matchesPhone, phoneInputProps } from '../../../utils/phoneNumber';
 import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PhoneNumber } from '../../PhoneNumber';
@@ -387,9 +388,7 @@ function AddMembers({
     const term = query.trim().toLowerCase();
     return contacts
       .filter((c) => !taken.has(normalizePhoneKey(c.number)))
-      .filter(
-        (c) => !term || c.name.toLowerCase().includes(term) || c.number.toLowerCase().includes(term)
-      )
+      .filter((c) => !term || c.name.toLowerCase().includes(term) || matchesPhone(c.number, term))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [contacts, query, taken]);
 
@@ -405,11 +404,7 @@ function AddMembers({
       </div>
       <label className={classes.panelSearch}>
         <Icon icon="mingcute:search-line" />
-        <input
-          value={query}
-          placeholder={t('common.search')}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
+        <input {...phoneInputProps(query, setQuery)} placeholder={t('common.search')} />
       </label>
       <PhoneScrollArea className={classes.sheetBody}>
         {list.length === 0 ? (
@@ -425,7 +420,9 @@ function AddMembers({
               >
                 <MessageAvatar name={contact.name} size={42} />
                 <span className={classes.suggestText}>
-                  <span className={classes.suggestName}>{contact.name}</span>
+                  <span className={classes.suggestName}>
+                    <PhoneNumber value={contact.name} />
+                  </span>
                   <span className={classes.suggestSub}>
                     <PhoneNumber value={contact.number} />
                   </span>

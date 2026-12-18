@@ -85,7 +85,6 @@ export function Directory({
   return (
     <Stack gap={u(16)} px={u(14)} pt={u(6)}>
       <TextInput
-        className={classes.search}
         value={query}
         maxLength={20}
         radius="xl"

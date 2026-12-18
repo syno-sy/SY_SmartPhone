@@ -1,5 +1,6 @@
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../../../providers/PhoneModalProvider';
+import { settings as phoneSettings } from '../../../../../publicConfig';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
 import { PillSwitch } from '../../../../Switch/PillSwitch';
 import { SettingsGlyph, SettingsGroup, SettingsItem, SettingsPage } from '../../SettingsList';
@@ -11,7 +12,7 @@ const PIN_LENGTH = 4;
 function Passcode({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { openTextModal } = usePhoneModal();
-  const { homePassword } = usePhoneUiConfigStore();
+  const { homePassword, facePass } = usePhoneUiConfigStore();
 
   async function askPin() {
     const value = await openTextModal({
@@ -25,7 +26,10 @@ function Passcode({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <SettingsPage title={t('settings.passcodeFacepass')} onBack={onBack}>
+    <SettingsPage
+      title={t(phoneSettings.facePass ? 'settings.passcodeFacepass' : 'settings.passcode')}
+      onBack={onBack}
+    >
       <SettingsGroup>
         <SettingsItem
           label={t('settings.enablePasscode')}
@@ -40,6 +44,20 @@ function Passcode({ onBack }: { onBack: () => void }) {
             />
           }
         />
+        {phoneSettings.facePass && (
+          <SettingsItem
+            label={t('settings.facePass')}
+            icon={<SettingsGlyph icon="solar:lock-password-bold" from="#44aaff" to="#007aff" />}
+            right={
+              <PillSwitch
+                aria-label={t('settings.facePass')}
+                disabled={!homePassword}
+                checked={!!homePassword && facePass}
+                onChange={(e) => updatePhoneUiConfig({ facePass: e.currentTarget.checked })}
+              />
+            }
+          />
+        )}
       </SettingsGroup>
       <p className={classes.label} />
       <SettingsGroup>

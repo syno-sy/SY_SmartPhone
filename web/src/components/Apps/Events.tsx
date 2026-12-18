@@ -40,12 +40,19 @@ type Draft = {
   x?: number;
   y?: number;
 };
-type Row = Draft & { id: number; mine: number; attending: number; guests: number; host?: string };
+type Row = Draft & {
+  id: number;
+  mine: number;
+  attending: number;
+  guests: number;
+  host?: string;
+  avatar?: string;
+};
 type Request = Partial<Draft> & { action?: string; id?: number; going?: boolean };
 type Result = {
   rows: Row[];
   allowed: boolean;
-  names?: { guest: string }[];
+  names?: { guest: string; avatar?: string }[];
   reason?: string;
   error?: boolean;
 };
@@ -607,9 +614,7 @@ export default function Events() {
               placeholder: !draft.title?.trim(),
             })}
             <TextInput
-              variant="unstyled"
-              className={css.field}
-              data-missing={missing || undefined}
+              error={missing}
               label={t('events.titleLabel')}
               placeholder={t(missing ? 'events.enterTitle' : 'events.titlePlaceholder')}
               maxLength={120}
@@ -650,8 +655,6 @@ export default function Events() {
               )}
             </Box>
             <Textarea
-              variant="unstyled"
-              className={css.field}
               label={t('events.about')}
               placeholder={t('events.aboutPlaceholder')}
               maxLength={500}
@@ -786,7 +789,7 @@ export default function Events() {
                 </UnstyledButton>
               )}
               <Box className={css.info}>
-                <Avatar src={event.mine ? avatar : undefined} name={host(event)} size={u(46)} />
+                <Avatar src={event.mine ? avatar : event.avatar} name={host(event)} size={u(46)} />
                 <Stack gap={0} miw={0}>
                   <Text fw={600} fz={u(16)} truncate>
                     {host(event)}
@@ -921,7 +924,7 @@ export default function Events() {
           <Stack gap={u(14)}>
             {event && (
               <Group wrap="nowrap">
-                <Avatar src={event.mine ? avatar : undefined} name={host(event)} size={u(44)} />
+                <Avatar src={event.mine ? avatar : event.avatar} name={host(event)} size={u(44)} />
                 <Text fw={600} fz={u(16)} style={{ flex: 1 }} truncate>
                   {host(event)}
                 </Text>
@@ -934,7 +937,7 @@ export default function Events() {
             {Array.isArray(names) &&
               names.map((n, i) => (
                 <Group key={i} wrap="nowrap">
-                  <Avatar name={n.guest} size={u(44)} />
+                  <Avatar src={n.avatar} name={n.guest} size={u(44)} />
                   <Text fw={500} fz={u(16)} style={{ flex: 1 }} truncate>
                     {n.guest}
                   </Text>

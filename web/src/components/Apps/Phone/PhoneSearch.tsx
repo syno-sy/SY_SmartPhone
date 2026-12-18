@@ -23,7 +23,8 @@ export default function PhoneSearch({
   const needle = query.trim().toLowerCase();
   const digits = digitsOnly(needle);
   const matches = (name: string, number: string) =>
-    !!needle && (name.toLowerCase().includes(needle) || (!!digits && number.includes(digits)));
+    !!needle &&
+    (name.toLowerCase().includes(needle) || (!!digits && digitsOnly(number).includes(digits)));
 
   const people = contacts.filter((c) => matches(c.name, c.number));
   const seen = new Set<string>();
@@ -50,7 +51,9 @@ export default function PhoneSearch({
             >
               <MessageAvatar name={contact.name} size={44} />
               <span className={classes.text}>
-                <b>{contact.name}</b>
+                <b>
+                  <PhoneNumber value={contact.name} />
+                </b>
                 <em>
                   <PhoneNumber value={contact.number} />
                 </em>

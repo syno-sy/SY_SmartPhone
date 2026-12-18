@@ -3,16 +3,6 @@
   overflow-wrap: anywhere;
   --surface: #16171b;
 }
-.page :global(.mantine-Input-input) {
-  background: #1f2025;
-  color: white;
-  border: 0;
-  border-radius: calc(15 * var(--u));
-  color-scheme: dark;
-}
-.page :global(.mantine-InputWrapper-label) {
-  color: white;
-}
 .day,
 .ticket,
 .show {
@@ -96,34 +86,6 @@
 }
 .field {
   padding: calc(16 * var(--u)) calc(18 * var(--u));
-}
-.page .field :global(.mantine-InputWrapper-label) {
-  margin-bottom: calc(6 * var(--u));
-  color: #ffffff80;
-  font-size: calc(13 * var(--u));
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.page .field :global(.mantine-Input-input) {
-  padding: 0;
-  min-height: 0;
-  height: auto;
-  background: transparent;
-  border-radius: 0;
-  font-size: calc(20 * var(--u));
-}
-.page .field textarea:global(.mantine-Input-input) {
-  font-size: calc(16 * var(--u));
-}
-.page .field :global(.mantine-Input-input)::placeholder {
-  color: #ffffff60;
-}
-.field[data-missing] {
-  box-shadow: inset 0 0 0 1px #ff6b6b80;
-}
-.page .field[data-missing] :global(.mantine-Input-input)::placeholder {
-  color: #ff8787;
 }
 .group {
   overflow: hidden;

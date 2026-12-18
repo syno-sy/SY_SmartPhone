@@ -9,7 +9,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
-import { Button, Paper, Slider, Transition } from '@mantine/core';
+import { Button, Transition } from '@mantine/core';
 import { resolveAppId } from '../../appConfig';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { useLocales } from '../../providers/LocaleProvider';
@@ -162,6 +162,7 @@ function DraggablePhone({
   isLocked,
   hasPassword,
   pinLength,
+  onFacePass,
   onUnlockWithoutPassword,
   onUnlockWithPassword,
   isHomeEditMode,
@@ -195,6 +196,7 @@ function DraggablePhone({
   isLocked: boolean;
   hasPassword: boolean;
   pinLength: number;
+  onFacePass: () => void;
   onUnlockWithoutPassword: () => void;
   onUnlockWithPassword: (password: string) => boolean;
   isHomeEditMode: boolean;
@@ -351,6 +353,7 @@ function DraggablePhone({
                         isVisible={isVisible}
                         hasPassword={hasPassword}
                         pinLength={pinLength}
+                        onFacePass={onFacePass}
                         onUnlockWithoutPassword={onUnlockWithoutPassword}
                         onUnlockWithPassword={onUnlockWithPassword}
                         onNotificationOpen={onLockScreenNotificationOpen}
@@ -726,21 +729,6 @@ export default function PhoneLayout() {
 
   return (
     <div className={classes.overflowWrapper} data-locale="en">
-      {isEnvBrowser() && (
-        <div style={{ position: 'absolute', top: 140, left: 10, zIndex: 999999, width: 220 }}>
-          <Paper withBorder p="md" shadow="lg">
-            <Slider
-              value={Math.round(phoneScale * 100)}
-              onChange={(v) => updatePhoneUiConfig({ phoneScale: v / 100 })}
-              min={50}
-              max={150}
-              label={(val) => `${val}%`}
-              marks={[{ value: 50 }, { value: 100 }, { value: 150 }]}
-            />
-          </Paper>
-        </div>
-      )}
-
       <DndContext
         sensors={positionSensors}
         modifiers={[restrictToWindowEdges]}
@@ -759,6 +747,7 @@ export default function PhoneLayout() {
           isLocked={isLocked}
           hasPassword={isPasswordEnabled}
           pinLength={pinLength}
+          onFacePass={() => setIsUnlocked(true)}
           onUnlockWithoutPassword={unlockWithoutPassword}
           onUnlockWithPassword={unlockWithPassword}
           isHomeEditMode={isHomeEditMode}

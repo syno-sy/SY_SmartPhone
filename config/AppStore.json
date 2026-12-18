@@ -1,11 +1,4 @@
 [
-  {
-    "enable": true,
-    "name": "stopwatch",
-    "category": "apps",
-    "description": "store.stopwatch",
-    "developer": "SY"
-  },
    {
     "enable": true,
     "name": "framez",
@@ -32,6 +25,13 @@
     "name": "events",
     "category": "apps",
     "description": "store.events",
+    "developer": "SY"
+  },
+  {
+    "enable": true,
+    "name": "fetch",
+    "category": "apps",
+    "description": "store.fetch",
     "developer": "SY"
   }
 ]

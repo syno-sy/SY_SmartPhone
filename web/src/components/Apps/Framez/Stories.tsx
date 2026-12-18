@@ -1,22 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
-import {
-  ActionIcon,
-  Box,
-  Button,
-  Group,
-  SimpleGrid,
-  Stack,
-  Text,
-  UnstyledButton,
-} from '@mantine/core';
-import { useCameraFeed } from '../../../hooks/useCameraFeed';
-import { useNuiEvent } from '../../../hooks/useNuiEvent';
+import { ActionIcon, Box, Group, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
 import { phoneLength as u } from '../../../theme/theme';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
-import { BackButton } from '../../PillButton/PillButton';
 import { useAppActive } from '../appActive';
 import MessageAvatar from '../Message/MessageAvatar';
 import { darkSheet } from './Account';
@@ -99,6 +87,7 @@ export function Stories({
         {},
         {
           ok: true,
+          live: [samplePeople[2]],
           stories: samplePeople.flatMap((p) =>
             Array.from({ length: p.id === 2 ? 4 : 1 }, (_, i) => ({
               ...p,
@@ -280,100 +269,5 @@ export function Stories({
         })}
       </Group>
     </PhoneScrollArea>
-  );
-}
-
-type Signal = { id: number; kind: 'offer' | 'answer' | 'stop' | 'join' | 'leave'; sdp?: string };
-type Config = { iceServers: RTCIceServer[]; relayOnly: boolean };
-export function Live({ id, back }: { id?: number; back: () => void }) {
-  const { t } = useLocales();
-  const active = useAppActive();
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState('');
-  const receive = useRef<(s: Signal) => void>(() => {});
-  useNuiEvent<Signal>('framez:live', (s) => receive.current(s));
-  useCameraFeed(canvas, { active: active && !id && !error, front: true });
-  useEffect(() => {
-    if (!active) {
-      back();
-      return;
-    }
-    const peers = new Map<number, RTCPeerConnection>();
-    let mounted = true;
-    const stream = canvas.current?.captureStream(24);
-    const start = framez<{ config: Config }>(
-      'live',
-      { id },
-      { ok: true, config: { iceServers: [], relayOnly: false } }
-    );
-    void start.then((r) => {
-      if (mounted && !r.config) setError(r.error ?? 'framez.videoOff');
-    });
-    async function handle(s: Signal) {
-      const { config } = await start;
-      if (!config || !mounted) return;
-      if (s.kind === 'stop') return back();
-      if (s.kind === 'leave') {
-        peers.get(s.id)?.close();
-        peers.delete(s.id);
-        return;
-      }
-      if (s.kind === 'answer')
-        return peers.get(s.id)?.setRemoteDescription({ type: 'answer', sdp: s.sdp });
-      peers.get(s.id)?.close();
-      const pc = new RTCPeerConnection({
-        iceServers: config.iceServers,
-        iceTransportPolicy: config.relayOnly ? 'relay' : 'all',
-      });
-      peers.set(s.id, pc);
-      pc.onicecandidate = (event) => {
-        if (!event.candidate && mounted && pc.localDescription)
-          void framez('relay', { id: s.id, sdp: pc.localDescription.sdp }, { ok: true });
-      };
-      pc.ontrack = (e) => {
-        if (video.current) video.current.srcObject = e.streams[0];
-      };
-      if (stream) {
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-        await pc.setLocalDescription(await pc.createOffer());
-      } else {
-        await pc.setRemoteDescription({ type: 'offer', sdp: s.sdp });
-        await pc.setLocalDescription(await pc.createAnswer());
-      }
-    }
-    receive.current = (s) =>
-      void handle(s).catch(() => {
-        if (mounted) setError('framez.errors.failed');
-      });
-    return () => {
-      mounted = false;
-      receive.current = () => {};
-      stream?.getTracks().forEach((track) => track.stop());
-      peers.forEach((pc) => pc.close());
-      void start.then(() => framez('live', { stop: true }, { ok: true }));
-    };
-  }, [active, id]);
-  return (
-    <Stack h="100%" px={u(16)} pb={u(40)}>
-      <Group>
-        <BackButton onClick={back} />
-        <Text c="red">{t('framez.live')}</Text>
-      </Group>
-      {error ? (
-        <Text>{t(error)}</Text>
-      ) : (
-        <Box flex={1} mih={0}>
-          {id ? (
-            <video ref={video} autoPlay playsInline muted className={classes.stream} />
-          ) : (
-            <canvas ref={canvas} className={classes.stream} />
-          )}
-        </Box>
-      )}
-      <Button color="red" radius="xl" onClick={back}>
-        {t('framez.stop')}
-      </Button>
-    </Stack>
   );
 }

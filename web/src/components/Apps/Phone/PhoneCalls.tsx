@@ -81,7 +81,9 @@ export default function PhoneCalls({
                 onClick={() => actions.call(contact.number, contact.name)}
               >
                 <MessageAvatar name={contact.name} size={60} />
-                <span className={classes.favName}>{contact.name.split(' ')[0]}</span>
+                <span className={classes.favName}>
+                  <PhoneNumber value={contact.name} firstName />
+                </span>
               </button>
             ))}
           </div>

@@ -3,11 +3,13 @@ import defaults from '../../config/DefaultPhoneData.json';
 import { isEnvBrowser } from './utils/misc';
 
 export const settings = {
+  phoneFormat: import.meta.env.VITE_PHONE_FORMAT as { pattern: string; digitGroups: number[] },
   defaultProfilePhoto: import.meta.env.VITE_DEFAULT_PROFILE_PHOTO as string,
   defaultBannerPhoto: './img/backgrounds/b7.png',
   currency: '$',
   domain: '@sy.com',
   securityQuestion: 'What is the name of your first pet?',
+  facePass: true,
   adminBypassLock: false,
   customMp3: true,
   catalog,
@@ -52,6 +54,12 @@ export const settings = {
     Sunset: { hour: 20, minute: 30 },
   },
   valet: { fee: 2500, vat: 0.02 },
+  fetch: {
+    fee: 500,
+    vat: 0.05,
+    categories: ['vehicles', 'items', 'property', 'services', 'ads'],
+    maxPhotos: 6,
+  },
   maps: { FriendLocationSharing: true },
   /** The server has a Google search key and Config.Browser.GoogleCX (server/browser.lua). */
   googleSearch: false,

@@ -85,7 +85,7 @@ lib.callback.register('SY_SmartPhone:events', function(src, data)
         end
     end
     local rows = MySQL.query.await([[
-        SELECT e.id, e.title, e.starts, e.details, e.cover, e.host, e.place, e.x, e.y,
+        SELECT e.id, e.owner, e.title, e.starts, e.details, e.cover, e.host, e.place, e.x, e.y,
             IF(e.owner = ?, 1, 0) AS mine,
             (SELECT COUNT(*) FROM sy_phone_event_guests g WHERE g.event_id=e.id) AS guests,
             EXISTS(SELECT 1 FROM sy_phone_event_guests g WHERE g.event_id=e.id AND g.phone=?) AS attending
@@ -97,7 +97,22 @@ lib.callback.register('SY_SmartPhone:events', function(src, data)
     end
     local names = {}
     if data.action == 'guests' and id then
-        names = MySQL.query.await('SELECT guest FROM sy_phone_event_guests WHERE event_id = ? ORDER BY guest LIMIT 200', {id})
+        names = MySQL.query.await('SELECT guest, phone FROM sy_phone_event_guests WHERE event_id = ? ORDER BY guest LIMIT 200', {id})
+    end
+    -- Hosts and guests show their phone profile; their numbers stay on the server.
+    local numbers = {}
+    for _, row in ipairs(rows) do numbers[#numbers + 1] = row.owner end
+    for _, row in ipairs(names) do numbers[#numbers + 1] = row.phone end
+    local profiles = GetPhoneProfiles(numbers)
+    for _, row in ipairs(rows) do
+        local profile = profiles[ToPhoneKey(row.owner)]
+        row.owner = nil
+        if profile then row.host, row.avatar = profile.name or row.host, profile.avatar end
+    end
+    for _, row in ipairs(names) do
+        local profile = profiles[ToPhoneKey(row.phone)]
+        row.phone = nil
+        if profile then row.guest, row.avatar = profile.name or row.guest, profile.avatar end
     end
     return {allowed = allowed, rows = rows, names = names}
 end)

@@ -1,8 +1,9 @@
+import { digitsOnly } from '../../../utils/phoneNumber';
 import type { PhoneContact, RecentCall, Voicemail } from './phone.types';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-export const digitsOnly = (value: string) => value.replace(/\D/g, '');
+export { digitsOnly } from '../../../utils/phoneNumber';
 
 export const findContact = (contacts: PhoneContact[], number: string) => {
   const digits = digitsOnly(number);

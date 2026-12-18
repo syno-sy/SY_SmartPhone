@@ -5,6 +5,7 @@ import { useLocales } from '../../../../providers/LocaleProvider';
 import { setStatusBarScreen } from '../../../../stores/statusBar';
 import { fetchNui } from '../../../../utils/fetchNui';
 import { micAudio } from '../../../../utils/microphone';
+import { matchesPhone, phoneInputProps } from '../../../../utils/phoneNumber';
 import { PhoneNumber } from '../../../PhoneNumber';
 import { openMessageComposer } from '../../Message/composeIntent';
 import MessageAvatar from '../../Message/MessageAvatar';
@@ -443,7 +444,7 @@ function AddCallPicker({
           (c) =>
             !needle ||
             c.name.toLowerCase().includes(needle) ||
-            (!!digits && c.number.includes(digits))
+            (!!digits && matchesPhone(c.number, digits))
         )
         .sort((a, b) => a.name.localeCompare(b.name)),
     [contacts, needle, digits]
@@ -460,9 +461,8 @@ function AddCallPicker({
       <label className={classes.pickerInput}>
         <Icon icon="mingcute:search-line" />
         <input
-          value={query}
+          {...phoneInputProps(query, setQuery, 'recipient')}
           placeholder={t('phone.nameOrNumber')}
-          onChange={(event) => setQuery(event.currentTarget.value)}
         />
         <button
           type="button"
@@ -483,7 +483,9 @@ function AddCallPicker({
           >
             <MessageAvatar name={contact.name} size={40} />
             <span className={classes.rowText}>
-              <b>{contact.name}</b>
+              <b>
+                <PhoneNumber value={contact.name} />
+              </b>
               <em>
                 <PhoneNumber value={contact.number} />
               </em>

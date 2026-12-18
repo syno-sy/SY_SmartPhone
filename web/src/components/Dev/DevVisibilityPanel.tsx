@@ -46,11 +46,17 @@ export default function DevVisibilityPanel() {
   const { visible, setVisible, phoneVisible, isPeekMode, triggerPeek, clearPeek } = useVisibility();
   const { setupFinished, homePassword, darkMode } = usePhoneUiConfigStore();
 
+  function testFacePass(masked: boolean) {
+    setVisible(true);
+    updatePhoneUiConfig({ facePass: true, homePassword: homePassword || '1234' });
+    requestLockScreen({ masked });
+  }
+
   return (
     <Paper
       className={classes.panel}
       withBorder
-      radius="md"
+      radius="lg"
       shadow="sm"
       pos="fixed"
       top={16}
@@ -161,6 +167,15 @@ export default function DevVisibilityPanel() {
             >
               {t(homePassword ? 'dev.clearPin' : 'dev.setPin')}
             </Control>
+            <Section icon="lock-keyhole" title={t('dev.facePass')} />
+            <SimpleGrid cols={2} spacing={8}>
+              <Control disabled={!setupFinished} onClick={() => testFacePass(false)}>
+                {t('dev.noMask')}
+              </Control>
+              <Control disabled={!setupFinished} onClick={() => testFacePass(true)}>
+                {t('dev.withMask')}
+              </Control>
+            </SimpleGrid>
           </Stack>
           <Divider />
           <BatteryControls show={() => setVisible(true)} />

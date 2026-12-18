@@ -76,13 +76,13 @@
 
 .profile {
   position: relative;
-  padding-top: calc(4 * var(--u));
+  padding-top: calc(4 * var(--u) + var(--page-safe-top, 0px));
   min-height: 100%;
 }
 .banner {
   position: absolute;
   inset: 0 0 auto;
-  height: calc(230 * var(--u));
+  height: calc(230 * var(--u) + var(--page-safe-top, 0px));
   background: center / cover no-repeat;
   opacity: 0.5;
   mask-image: linear-gradient(#000 25%, transparent);
@@ -136,12 +136,6 @@
   --sc-text-on: black;
   background: #121212;
   box-shadow: none;
-}
-.search input {
-  height: calc(46 * var(--u));
-  background: #121212;
-  border: 1px solid #ffffff14;
-  color: white;
 }
 .card,
 .option,
@@ -310,23 +304,6 @@
   background: white;
   color: black;
 }
-.auth :global(.mantine-Input-input) {
-  --input-height: calc(56 * var(--u));
-  --input-radius: calc(20 * var(--u));
-  background: #121212;
-  border-color: transparent;
-  color: white;
-  font-size: calc(16 * var(--u));
-}
-.auth :global(.mantine-Input-input):focus-within {
-  border-color: #ffffff47;
-}
-.auth input {
-  color: white;
-}
-.auth input::placeholder {
-  color: #ffffff75;
-}
 
 .ring[data-story='seen'],
 .portrait[data-story='seen'] {
@@ -430,4 +407,100 @@
 .page:has(:global(.mantine-GlassDock-tab:nth-of-type(3)[data-active]))
   :global(.mantine-GlassDock-bar) {
   --glass-bg: linear-gradient(#666, #444);
+}
+
+.liveRoot {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3a2440, #0c0a10 75%);
+  color: white;
+}
+
+.liveStream {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.liveTop,
+.liveBottom {
+  position: absolute;
+  left: calc(16 * var(--u));
+  right: calc(16 * var(--u));
+}
+
+.liveTop {
+  top: calc(4 * var(--u) + var(--page-safe-top, 0px));
+}
+
+.liveBottom {
+  bottom: calc(34 * var(--u));
+}
+
+.liveCenter {
+  position: absolute;
+  top: 45%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.liveBadge {
+  font-size: calc(10 * var(--u));
+  font-weight: 700;
+  padding: calc(1 * var(--u)) calc(6 * var(--u));
+  background: #ed285c;
+  border-radius: calc(5 * var(--u));
+}
+
+.liveDot {
+  width: calc(8 * var(--u));
+  height: calc(8 * var(--u));
+  border-radius: 50%;
+  background: #ed285c;
+}
+
+/* Older comments fade out at the top. */
+.liveChat {
+  max-height: calc(230 * var(--u));
+  overflow: hidden;
+  justify-content: flex-end;
+  mask-image: linear-gradient(transparent, black 30%);
+  text-shadow: 0 1px 2px #0008;
+}
+
+.liveInput {
+  background: #ffffff14;
+  border-color: #ffffff2e;
+  color: white;
+}
+
+.dim {
+  color: #ffffffa0;
+}
+
+.liveHeart {
+  position: absolute;
+  right: calc(22 * var(--u));
+  bottom: calc(80 * var(--u));
+  pointer-events: none;
+  animation: liveHeart 1.8s ease-out forwards;
+}
+
+@keyframes liveHeart {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.3), -20%) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), calc(-260 * var(--u))) scale(0.9);
+  }
 }

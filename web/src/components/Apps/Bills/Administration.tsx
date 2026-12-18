@@ -6,6 +6,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { fetchNui } from '../../../utils/fetchNui';
+import { lpx } from '../../../theme/theme';
 import { isEnvBrowser } from '../../../utils/misc';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PaymentDrawer } from '../../PaymentDrawer/PaymentDrawer';
@@ -253,8 +254,8 @@ export default function Administration({
   const matches = (s: string) => s.toLowerCase().includes(query.trim().toLowerCase());
   const input = (
     <TextInput
-      className={classes.search}
-      variant="unstyled"
+      radius="xl"
+      mb={lpx(10)}
       placeholder={label('search')}
       value={query}
       onChange={(e) => search(e.currentTarget.value)}
@@ -270,8 +271,6 @@ export default function Administration({
     min = 0
   ) => (
     <NumberInput
-      classNames={{ root: classes.field, label: classes.fieldLabel, input: classes.fieldInput }}
-      variant="unstyled"
       label={label(key)}
       value={value || ''}
       min={min}
@@ -681,12 +680,6 @@ export default function Administration({
               >
                 <div className={classes.form}>
                   <TextInput
-                    classNames={{
-                      root: classes.field,
-                      label: classes.fieldLabel,
-                      input: classes.fieldInput,
-                    }}
-                    variant="unstyled"
                     label={label('reason')}
                     maxLength={90}
                     value={l.reason}
@@ -1013,12 +1006,6 @@ export default function Administration({
             <SettingsSection label={label('charge')}>
               <div className={classes.form}>
                 <TextInput
-                  classNames={{
-                    root: classes.field,
-                    label: classes.fieldLabel,
-                    input: classes.fieldInput,
-                  }}
-                  variant="unstyled"
                   label={label('reason')}
                   maxLength={140}
                   value={rule.reason}

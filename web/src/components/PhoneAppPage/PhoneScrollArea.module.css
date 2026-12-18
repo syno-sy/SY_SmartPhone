@@ -9,9 +9,25 @@
   initial-value: 0px;
 }
 
+/* Hidden strip above the fade; grows to --phone-scroll-top (the status bar, set by PhoneAppPage). */
+@property --phone-scroll-hide {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* A nested scroller does not start at the screen top. */
+.root {
+  --phone-scroll-top: 0px;
+}
+
 .root > :global(.mantine-ScrollArea-viewport) {
   /* At 0 (not scrolled, or nothing to scroll) the mask is solid: no fade. */
-  mask-image: linear-gradient(to bottom, transparent, black var(--phone-scroll-fade));
+  mask-image: linear-gradient(
+    to bottom,
+    transparent var(--phone-scroll-hide),
+    black calc(var(--phone-scroll-hide) + var(--phone-scroll-fade))
+  );
   animation: phoneScrollFade linear both;
   animation-timeline: scroll(self);
   animation-range: 0 calc(16 * var(--u));
@@ -20,6 +36,7 @@
 @keyframes phoneScrollFade {
   to {
     --phone-scroll-fade: calc(16 * var(--u));
+    --phone-scroll-hide: var(--phone-scroll-top);
   }
 }
 

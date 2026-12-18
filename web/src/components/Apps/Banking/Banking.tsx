@@ -5,6 +5,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { phoneLength as u } from '../../../theme/theme';
+import { matchesPhone } from '../../../utils/phoneNumber';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import AppTemplate, { createAppTabs } from '../AppTemplate';
@@ -55,7 +56,8 @@ function Empty({ children }: { children: string }) {
 function Banking() {
   const { t } = useLocales();
   const { openDrawer, closeDrawer } = usePhoneDrawer();
-  const name = usePhoneUiConfigStore().phoneAccount.name.trim();
+  const { name: fullName, avatar } = usePhoneUiConfigStore().phoneAccount;
+  const name = fullName.trim();
   const { loaded, failed, balance, history, reload } = useBank();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -89,7 +91,7 @@ function Banking() {
   const q = query.trim().toLowerCase();
   const shown = history.filter(
     (item) =>
-      (!q || item.name.toLowerCase().includes(q) || item.number.includes(q)) &&
+      (!q || item.name.toLowerCase().includes(q) || matchesPhone(item.number, q)) &&
       (filter === 'all' || (filter === 'in') === item.amount > 0)
   );
   const shownTotals = totals(shown);
@@ -97,7 +99,7 @@ function Banking() {
   const home = (
     <Panel>
       <Group gap={u(11)} px={u(20)}>
-        <Avatar size={u(40)} variant="filled" color={RED} aria-hidden>
+        <Avatar src={avatar} size={u(40)} variant="filled" color={RED} aria-hidden>
           {name ? name.charAt(0).toUpperCase() : <Icon icon="solar:user-bold" />}
         </Avatar>
         <Text fz={u(17)} fw={500}>
@@ -208,6 +210,7 @@ function Banking() {
       tabs={tabs}
       statusBar="light"
       dockSearch={{
+        phoneNumbers: true,
         value: query,
         onChange: setQuery,
         placeholder: t('bank.search'),
@@ -218,7 +221,7 @@ function Banking() {
         background: '#0b0c0a',
         inlinePadding: 0,
         bottomInset: 0,
-        styles: { content: { padding: 0 } },
+        styles: { content: { padding: 0, paddingTop: 'var(--page-safe-top)' } },
       }}
     />
   );

@@ -14,11 +14,12 @@ import { Portrait } from './Account';
 import { usePosts, type Person, type Post, type Profile } from './api';
 import Auth, { auth } from './Auth';
 import { Chat, Inbox } from './Conversation';
+import { Live } from './Live';
 import NewPost from './NewPost';
 import { Connections, Directory, type Mode } from './People';
 import PostCard from './PostCard';
 import ProfileView, { PostGrid } from './ProfileView';
-import { Live, Stories, storyRing, type Story } from './Stories';
+import { Stories, storyRing, type Story } from './Stories';
 import { Viewer } from './Viewer';
 import classes from './Framez.module.css';
 
@@ -293,6 +294,9 @@ function Session({
       panel: <ProfileView {...profileProps} own={own} />,
     },
   ]);
+  const profilePage = current.kind === 'profile' || (current.kind === 'tabs' && section === '5');
+  // The profile banner and live video reach behind the status bar.
+  const fullBleed = profilePage || current.kind === 'live';
   return (
     <AppTemplate
       tabs={tabs}
@@ -309,11 +313,10 @@ function Session({
         inlinePadding: 0,
         bottomInset: 0,
         styles: {
-          root:
-            current.kind === 'profile' || (current.kind === 'tabs' && section === '5')
-              ? { ...root, background: 'linear-gradient(#443a33,black ' + u(370) + ')' }
-              : root,
-          content: { padding: 0 },
+          root: profilePage
+            ? { ...root, background: 'linear-gradient(#443a33,black ' + u(370) + ')' }
+            : root,
+          content: { padding: 0, paddingTop: fullBleed ? 0 : 'var(--page-safe-top)' },
         },
       }}
     >

@@ -373,6 +373,7 @@ export default function Phone() {
         setSearching(false);
       }}
       dockSearch={{
+        phoneNumbers: true,
         value: search,
         onChange: setSearch,
         opened: searching,

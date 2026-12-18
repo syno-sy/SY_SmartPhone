@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { matchesPhone, phoneInputProps } from '../../../utils/phoneNumber';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PhoneNumber } from '../../PhoneNumber';
 import MessageAvatar from './MessageAvatar';
@@ -38,7 +39,9 @@ export default function ForwardSheet({
       (channel) =>
         !needle ||
         resolveTitle(channel).toLowerCase().includes(needle) ||
-        (channel.name ?? '').toLowerCase().includes(needle)
+        (channel.name ?? '').toLowerCase().includes(needle) ||
+        matchesPhone(channel.name ?? '', needle) ||
+        matchesPhone(resolveTitle(channel), needle)
     );
   }, [channels, query, resolveTitle]);
 
@@ -65,11 +68,7 @@ export default function ForwardSheet({
     <MessageSheet {...sheetProps} top={110} title={t('message.forwardTo')}>
       <label className={classes.panelSearch}>
         <Icon icon="mingcute:search-line" />
-        <input
-          value={query}
-          placeholder={t('common.search')}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
+        <input {...phoneInputProps(query, setQuery)} placeholder={t('common.search')} />
       </label>
       <PhoneScrollArea className={classes.pickerScroll}>
         {list.length === 0 ? (

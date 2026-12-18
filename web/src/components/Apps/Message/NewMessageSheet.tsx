@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { Loader, Portal, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { matchesPhone, phoneDigits, phoneInputProps } from '../../../utils/phoneNumber';
 import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PHONE_DRAWER_LAYER } from '../../PhoneDrawer/PhoneDrawer';
@@ -115,17 +116,11 @@ function SheetBody({
       .filter((c) => !picked.has(normalizePhoneKey(c.number)))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (!term) return list;
-    return list.filter(
-      (c) => c.name.toLowerCase().includes(term) || c.number.toLowerCase().includes(term)
-    );
+    return list.filter((c) => c.name.toLowerCase().includes(term) || matchesPhone(c.number, term));
   }, [contacts, picked, query]);
 
-  const typedNumber = query
-    .trim()
-    .replace(/[^\d+\-\s()]/g, '')
-    .trim();
-  const canUseTyped =
-    typedNumber.replace(/\D/g, '').length >= 3 && !picked.has(normalizePhoneKey(typedNumber));
+  const typedNumber = phoneDigits(query);
+  const canUseTyped = typedNumber.length >= 3 && !picked.has(normalizePhoneKey(typedNumber));
 
   const isGroup = recipients.length >= 2;
   const conversation = (): NewConversation => ({ recipients, groupName: groupName.trim() });
@@ -253,12 +248,15 @@ function SheetBody({
           <input
             ref={toRef}
             className={classes.toInput}
-            value={query}
+            {...phoneInputProps(
+              query,
+              (next) => {
+                setQuery(next);
+                setError(null);
+              },
+              'recipient'
+            )}
             placeholder={recipients.length === 0 ? t('message.toNamePlaceholder') : ''}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-              setError(null);
-            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -332,9 +330,14 @@ function SheetBody({
         <div className={classes.section}>{sectionLabel}</div>
         {suggestions.length === 0 ? (
           <p className={classes.none}>
-            {canUseTyped
-              ? t('message.sendToNumber', { number: typedNumber })
-              : t('contacts.noContactsFound')}
+            {canUseTyped ? (
+              <PhoneNumber
+                value={typedNumber}
+                label={(number) => t('message.sendToNumber', { number })}
+              />
+            ) : (
+              t('contacts.noContactsFound')
+            )}
           </p>
         ) : (
           suggestions.map((contact, index) => (
@@ -346,7 +349,9 @@ function SheetBody({
             >
               <MessageAvatar name={contact.name} size={42} />
               <span className={classes.suggestText}>
-                <span className={classes.suggestName}>{contact.name}</span>
+                <span className={classes.suggestName}>
+                  <PhoneNumber value={contact.name} />
+                </span>
                 <span className={classes.suggestSub}>
                   <PhoneNumber value={contact.number} />
                 </span>

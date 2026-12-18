@@ -417,7 +417,9 @@ export default function MessageThread({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <span className={classes.quoteText}>
-          <b>{whoSent(quoted)}</b>
+          <b>
+            <PhoneNumber value={whoSent(quoted)} />
+          </b>
           <span>{describe(quoted)}</span>
         </span>
         {thumb && <img className={classes.quoteMedia} src={thumb} alt="" draggable={false} />}
@@ -588,7 +590,12 @@ export default function MessageThread({
           <div className={classes.replyBar}>
             <Icon icon="solar:reply-linear" className={classes.replyIcon} />
             <span className={classes.replyText}>
-              <b>{t('message.replyingTo', { name: whoSent(replyTo) })}</b>
+              <b>
+                <PhoneNumber
+                  value={whoSent(replyTo)}
+                  label={(name) => t('message.replyingTo', { name })}
+                />
+              </b>
               <span>{describe(replyTo)}</span>
             </span>
             {mediaThumb(replyTo) && (

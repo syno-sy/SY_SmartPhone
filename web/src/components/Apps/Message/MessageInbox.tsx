@@ -185,7 +185,9 @@ export default function MessageInbox({
                       </span>
                     )}
                   </span>
-                  <span className={classes.favName}>{fav.name.split(' ')[0]}</span>
+                  <span className={classes.favName}>
+                    <PhoneNumber value={fav.name} firstName />
+                  </span>
                 </UnstyledButton>
               ))}
             </div>
@@ -303,6 +305,7 @@ export default function MessageInbox({
           className={classes.dock}
           search={{
             persistent: true,
+            phoneNumbers: true,
             value: search,
             onChange: onSearchChange,
             placeholder: t('message.searchPlaceholder'),

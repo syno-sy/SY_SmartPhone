@@ -1,0 +1,87 @@
+.page {
+  --pill-accent: #1684ff;
+  --surface: #fff;
+  --page-bg-default: #f4f5f9;
+  --mail-line: #0001;
+  @mixin dark {
+    --surface: #1c1c1e;
+    --page-bg-default: #070709;
+    --mail-line: #ffffff17;
+  }
+}
+.header {
+  min-height: calc(64 * var(--u));
+  margin-bottom: calc(8 * var(--u));
+}
+.folder,
+.subject {
+  font-size: calc(31 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.folder {
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  margin-right: auto;
+  & svg {
+    font-size: 0.65em;
+    color: var(--mantine-color-dimmed);
+  }
+}
+.row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: calc(13 * var(--u));
+  text-align: left;
+  padding: calc(15 * var(--u)) calc(6 * var(--u));
+  border-bottom: 1px solid var(--mail-line);
+  &:active,
+  &[data-selected] {
+    background: #1684ff20;
+  }
+  & > svg {
+    color: #1684ff;
+    font-size: calc(25 * var(--u));
+  }
+}
+.dot {
+  width: calc(9 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #1684ff;
+}
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  font-size: calc(17 * var(--u));
+  line-height: 1.5;
+}
+.file {
+  position: relative;
+  width: calc(94 * var(--u));
+  aspect-ratio: 1;
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  & > svg {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: #0008;
+    border-radius: 50%;
+    color: white;
+  }
+}
+.dock {
+  margin: 0 calc(21 * var(--u)) calc(36 * var(--u));
+  & button {
+    box-shadow: 0 5px 20px #0002;
+  }
+}
+
+.actions {
+  margin: 0 auto calc(36 * var(--u));
+}

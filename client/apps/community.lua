@@ -3,6 +3,11 @@ RegisterNUICallback('events:list', function(data, cb)
     cb(ok and result or { error = true })
 end)
 
+RegisterNUICallback('fetch:list', function(data, cb)
+    local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:fetch', false, data)
+    cb(ok and result or { error = true })
+end)
+
 local installed = {}
 RegisterNUICallback('community:apps', function(data, cb)
     installed = data
