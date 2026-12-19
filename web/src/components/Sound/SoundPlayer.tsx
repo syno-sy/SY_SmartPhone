@@ -8,6 +8,8 @@ type Remote = { pan?: number; lowpass?: number };
 type PlayPayload = {
   id?: string;
   file?: string;
+  /** 'wav' for a .wav file in web/sounds; otherwise .mp3. */
+  ext?: string;
   volume?: number;
   loop?: boolean;
   maxMs?: number;
@@ -57,7 +59,12 @@ function sourceOf(data: PlayPayload, id: string) {
     const url = isRemote(id) ? data.url : customRingtoneUrl(getPhoneUiConfigSnapshot());
     if (url && url.startsWith('https://')) return url;
   }
-  return `./sounds/${data.file}.mp3`;
+  return builtIn(data);
+}
+
+/** A sound in web/sounds: .mp3, or .wav where shared/sounds.lua says so. */
+function builtIn(data: PlayPayload) {
+  return `./sounds/${data.file}.${data.ext === 'wav' ? 'wav' : 'mp3'}`;
 }
 
 /** Plays the sounds Lua asks for (client/sound.lua). Renders nothing. */
@@ -97,7 +104,7 @@ export default function SoundPlayer() {
     // A custom link that fails falls back to the built-in sound.
     void audio.play().catch(() => {
       if (src.startsWith('./') || playing.current.get(id) !== entry) return stop(id);
-      audio.src = `./sounds/${data.file}.mp3`;
+      audio.src = builtIn(data);
       void audio.play().catch(() => stop(id));
     });
   });

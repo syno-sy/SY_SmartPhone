@@ -1,4 +1,4 @@
--- Phone sounds, played by the NUI page (web/sounds/<name>.mp3).
+-- Phone sounds, played by the NUI page (web/sounds/<name>.mp3, or .wav where shared/sounds.lua says so).
 -- Built in so the phone does not need InteractSound. Differences:
 --   * a looping sound (ringtone, dial tone) is started once and stopped once,
 --     instead of being re-sent every few seconds;
@@ -40,7 +40,8 @@ local function play(id, name, volume, loop, url, remote)
     SendNUIMessage({
         action = 'sound:play',
         data = {
-            id = id, file = name, volume = clampVolume(volume), loop = loop == true, maxMs = maxLoopMs(),
+            id = id, file = name, ext = PhoneSounds[name] == 'wav' and 'wav' or nil,
+            volume = clampVolume(volume), loop = loop == true, maxMs = maxLoopMs(),
             url = Config.CustomMp3 and type(url) == 'string' and url:find('^https://') and url or nil,
             remote = remote,
         }

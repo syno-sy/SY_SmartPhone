@@ -416,6 +416,10 @@ local function startCallSound(incoming)
     end
 end
 
+local ANNOUNCEMENT_ID = 'phone_call_announcement'
+-- Length of web/sounds/phone_<reason>.wav, after which the call hangs up.
+local ANNOUNCEMENT_MS = { busy = 11500, offline = 12000, unavailable = 13200 }
+
 --- Stop playback of the current call sound.
 local function stopCallSound()
     if callSoundNearby then
@@ -429,6 +433,8 @@ end
 ---@param phoneData SYPhoneState
 local function resetCallData(phoneData)
     stopCallSound()
+    PhoneSound.Stop(ANNOUNCEMENT_ID)
+    phoneData.CallData.Announcing = nil
     clearCallVoice()
     phoneData.CallData.Anonymous = nil
     phoneData.CallData.Muted = false
@@ -458,6 +464,27 @@ end
 local function clearAnimationState(phoneData)
     phoneData.AnimationData.lib = nil
     phoneData.AnimationData.anim = nil
+end
+
+-- Phone to the ear for a call; with the phone open the screen stays up while it plays.
+---@param phoneData SYPhoneState
+local function holdPhoneToEar(phoneData)
+    DoPhoneAnimation('cellphone_text_to_call')
+    SetTimeout(400, function()
+        if phoneData.CallData.InCall then DoPhoneAnimation('cellphone_call_listen_base') end
+    end)
+end
+
+-- After a call, bring an open phone back down from the ear.
+---@param phoneData SYPhoneState
+local function lowerPhoneFromEar(phoneData)
+    local anim = phoneData.AnimationData.anim
+    clearAnimationState(phoneData)
+    if not phoneData.isOpen or type(anim) ~= 'string' or not anim:find('call') then return end
+    DoPhoneAnimation('cellphone_call_to_text')
+    SetTimeout(400, function()
+        if phoneData.isOpen and not phoneData.CallData.InCall then DoPhoneAnimation('cellphone_text_read_base') end
+    end)
 end
 
 ---@param target table
@@ -506,7 +533,8 @@ RegisterNUICallback('CallContact', function(data, cb)
 
     ---@param canCall boolean
     ---@param isOnline boolean
-    lib.callback('SY_SmartPhone:server:GetCallState', false, function(canCall, isOnline)
+    ---@param reason? 'offline'|'busy'|'unavailable'
+    lib.callback('SY_SmartPhone:server:GetCallState', false, function(canCall, isOnline, reason)
         local status = {
             CanCall = canCall == true,
             IsOnline = isOnline == true,
@@ -517,8 +545,11 @@ RegisterNUICallback('CallContact', function(data, cb)
 
         local targetNumber = tostring(contactData.number or '')
         local ownNumber = tostring(phoneData.PlayerData.charinfo.phone or '')
-        if status.CanCall and not status.InCall and targetNumber ~= '' and targetNumber ~= ownNumber then
+        if status.InCall or targetNumber == '' or targetNumber == ownNumber then return end
+        if status.CanCall then
             CallContact(contactData, payload.Anonymous == true)
+        elseif reason then
+            CallContact(contactData, payload.Anonymous == true, reason)
         end
     end, contactData)
 end)
@@ -782,10 +813,27 @@ local function generateCallId(caller, target)
     return callId
 end
 
+-- The calling screen stays up while the network message plays, then the call hangs up.
+-- Ending it sooner (the End button) stops the message.
+---@param phoneData SYPhoneState
+---@param reason 'busy'|'offline'|'unavailable'
+---@param offerVoicemailAfter? boolean
+local function announceAndHangUp(phoneData, reason, offerVoicemailAfter)
+    local callId = phoneData.CallData.CallId
+    phoneData.CallData.Announcing = reason
+    stopCallSound()
+    PhoneSound.Play(ANNOUNCEMENT_ID, 'phone_' .. reason, (Config.Sounds or {}).dialToneVolume or 0.25, false)
+    SetTimeout(ANNOUNCEMENT_MS[reason] or 12000, function()
+        if phoneData.CallData.InCall and phoneData.CallData.CallId == callId then CancelCall(offerVoicemailAfter) end
+    end)
+end
+
 --- Start an outgoing call with the selected caller ID policy.
+--- failReason: the server already said it cannot connect; only the calling screen and the message play.
 ---@param callData table
 ---@param anonymousCall? boolean
-function CallContact(callData, anonymousCall)
+---@param failReason? 'busy'|'offline'|'unavailable'
+function CallContact(callData, anonymousCall, failReason)
     local phoneData = ensurePhoneData()
     local targetData = type(callData) == 'table' and callData or {}
     if targetData.number == nil then
@@ -800,6 +848,8 @@ function CallContact(callData, anonymousCall)
     phoneData.CallData.CallId = generateCallId(ownPhoneNumber, targetData.number)
     phoneData.CallData.Anonymous = anonymousCall == true
     syncCallDataToNui(phoneData)
+    holdPhoneToEar(phoneData)
+    if failReason then return announceAndHangUp(phoneData, failReason) end
 
     TriggerServerEvent('SY_SmartPhone:server:CallContact', phoneData.CallData.TargetData, phoneData.CallData.CallId,
         anonymousCall == true)
@@ -811,12 +861,14 @@ function CallContact(callData, anonymousCall)
     startCallSound(false)
 
     for _ = 1, repeats + 1 do
-        if phoneData.CallData.AnsweredCall then
+        if phoneData.CallData.AnsweredCall or phoneData.CallData.Announcing then
             break
         end
 
         if repeatCount + 1 == repeats + 1 then
-            CancelCall(true)
+            -- Nobody answered: end it on the server, then play the message before hanging up here.
+            TriggerServerEvent('SY_SmartPhone:server:CancelCall', phoneData.CallData)
+            announceAndHangUp(phoneData, 'unavailable', true)
             break
         end
 
@@ -843,7 +895,7 @@ local function finishCall(phoneData, offerVoicemailAfter)
 
     resetCallData(phoneData)
     stopPhoneAnimationAndPropIfClosed(phoneData)
-    clearAnimationState(phoneData)
+    lowerPhoneFromEar(phoneData)
 
     TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
     syncCallDataToNui(phoneData)
@@ -992,8 +1044,13 @@ RegisterNetEvent('SY_SmartPhone:client:AnswerCall', function()
 end)
 
 -- The other side declined, hung up or let it ring out.
-RegisterNetEvent('SY_SmartPhone:client:CancelCall', function()
+---@param declined? boolean The person we rang turned the call down.
+RegisterNetEvent('SY_SmartPhone:client:CancelCall', function(declined)
     local phoneData = ensurePhoneData()
+    if declined and phoneData.CallData.CallType == 'outgoing' and not phoneData.CallData.AnsweredCall then
+        return announceAndHangUp(phoneData, 'busy', true)
+    end
+    if phoneData.CallData.Announcing then return end
     if phoneData.CallData.CallType == 'ongoing' then
         SendNUIMessage({ action = 'CancelOngoingCall', data = {} })
     end
@@ -1061,7 +1118,7 @@ RegisterNetEvent('SY_SmartPhone:client:GetCalled', function(callerNumber, callId
 
         if repeatCount + 1 == repeats + 1 then
             notifyMissedIncomingCall(phoneData, callData, anonymousCall)
-            TriggerServerEvent('SY_SmartPhone:server:CancelCall', { CallId = callId })
+            TriggerServerEvent('SY_SmartPhone:server:CancelCall', { CallId = callId, Missed = true })
             resetCallData(phoneData)
             TriggerServerEvent('SY_SmartPhone:server:SetCallState', false)
             syncCallDataToNui(phoneData)

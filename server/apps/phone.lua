@@ -700,25 +700,27 @@ end
 ---@param key string
 ---@param call table
 ---@param except? integer
-local function endCall(key, call, except)
+---@param declined? boolean The person rung turned it down: the caller hears the busy message.
+local function endCall(key, call, except, declined)
     activeCalls[key] = nil
     for _, src in ipairs(call.order) do
         if src ~= except and (call.members[src] or call.ringing[src]) then
-            TriggerClientEvent('SY_SmartPhone:client:CancelCall', src)
+            TriggerClientEvent('SY_SmartPhone:client:CancelCall', src, declined == true)
         end
     end
 end
 
 ---@param src integer Server player ID.
 ---@param key string
-local function leaveCall(src, key)
+---@param missed? boolean It rang out on this player's phone, rather than being declined.
+local function leaveCall(src, key, missed)
     local call = activeCalls[key]
     if not call then return end
 
     if call.ringing[src] then
         call.ringing[src] = nil
         -- The person first rung declined or missed it: the call is over.
-        if not call.started then return endCall(key, call, src) end
+        if not call.started then return endCall(key, call, src, not missed) end
         return pushMembers(key, call)
     end
 
@@ -736,7 +738,7 @@ end
 local function leaveAllCalls(src)
     for key, call in pairs(activeCalls) do
         if call.members[src] or call.ringing[src] then
-            leaveCall(src, key)
+            leaveCall(src, key, true)
         end
     end
 end
@@ -746,7 +748,7 @@ RegisterNetEvent('SY_SmartPhone:server:CancelCall', function(callData)
     local src = source
     local key = type(callData) == 'table' and toCallIdKey(callData.CallId) or nil
     if key and activeCalls[key] then
-        return leaveCall(src, key)
+        return leaveCall(src, key, callData.Missed == true)
     end
     leaveAllCalls(src)
 end)
@@ -916,35 +918,37 @@ RegisterNetEvent('SY_SmartPhone:server:CallTalking', function(callId, talking)
     end
 end)
 
+-- reason: why the call cannot go through, for the caller's message (web/sounds/phone_<reason>.wav).
+-- A block reads as unavailable.
 ---@param source integer
 ---@param contactData table
----@return boolean canCall, boolean online
+---@return boolean canCall, boolean online, 'offline'|'busy'|'unavailable'? reason
 lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, contactData)
     local payload = type(contactData) == 'table' and contactData or {}
     local targetSource = getSourceByPhoneNumber(payload.number)
     if not targetSource then
-        return false, false
+        return false, false, 'offline'
     end
 
     if targetSource == source then
         return false, true
     end
 
-    if PhoneQuick(source, 'airplaneMode') then
+    if PhoneQuick(source, 'airplaneMode') or not getPhoneBySource(source) then
         return false, true
     end
 
     -- A phone with a dead battery or in airplane mode cannot be reached.
     if PhoneBatteryIsDead(targetSource) or PhoneQuick(targetSource, 'airplaneMode') then
-        return false, false
-    end
-
-    if callStates[targetSource] or not getPhoneBySource(source) then
-        return false, true
+        return false, false, 'offline'
     end
 
     if PhoneIsBlocked(getPhoneBySource(targetSource), getPhoneBySource(source)) then
-        return false, true
+        return false, true, 'unavailable'
+    end
+
+    if callStates[targetSource] then
+        return false, true, 'busy'
     end
 
     return true, true

@@ -81,10 +81,11 @@ local function initPhoneSystem()
   })
 end
 
+-- An answered call, or one we are ringing out on: the phone is held to the ear.
 ---@return boolean
-local function hasAnsweredCallInProgress()
+local function isPhoneAtEar()
   local callData = PhoneData.CallData
-  return callData and callData.InCall and callData.AnsweredCall
+  return callData and callData.InCall and (callData.AnsweredCall or callData.CallType == 'outgoing')
 end
 
 ---@return boolean
@@ -131,7 +132,7 @@ local function openNui(open)
 
       NewPhoneProp()
 
-      if hasAnsweredCallInProgress() then
+      if isPhoneAtEar() then
         DoPhoneAnimation('cellphone_call_to_text')
       else
         DoPhoneAnimation('cellphone_text_in')
@@ -145,10 +146,10 @@ local function openNui(open)
     return
   end
 
-  if hasAnsweredCallInProgress() then
+  if isPhoneAtEar() then
     DoPhoneAnimation('cellphone_text_to_call')
     SetTimeout(260, function()
-      if not PhoneData.isOpen and hasAnsweredCallInProgress() then
+      if not PhoneData.isOpen and isPhoneAtEar() then
         DoPhoneAnimation('cellphone_call_listen_base')
       end
     end)
