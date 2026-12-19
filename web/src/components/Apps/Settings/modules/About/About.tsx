@@ -1,5 +1,6 @@
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { useBattery } from '../../../../../stores/battery';
+import { usePhoneCase } from '../../../../../stores/phoneCase';
 import { usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
 import { PhoneNumber } from '../../../../PhoneNumber';
 import { SettingsGroup, SettingsItem, SettingsPage } from '../../SettingsList';
@@ -17,12 +18,16 @@ const serialOf = (number: string) => {
 function About({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { level } = useBattery();
+  const { phoneCase } = usePhoneCase();
   const { phoneAccount, phoneLang, wallpaperSrc } = usePhoneUiConfigStore();
 
   const stats = [
     [t('settings.battery'), `${Math.round(level)}%`],
     [t('settings.versionLabel'), PHONE_VERSION],
-    [t('settings.phoneCase'), t('settings.case.rose')],
+    [
+      t('settings.phoneCase'),
+      t(`settings.case.${phoneCase === 'lightgreen' ? 'lightGreen' : phoneCase}`),
+    ],
     [t('settings.language'), phoneLang.toUpperCase()],
   ];
 

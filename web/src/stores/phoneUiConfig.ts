@@ -22,7 +22,7 @@ export type QuickControls = {
   hideNumber: boolean;
 };
 
-/** App icon art: one of the sets in sy-assets/apps, or 'custom' to pick per app. */
+/** App icon art: one of the sets in img/apps, or 'custom' to pick per app. */
 export type IconStyle = 'prism' | 'frost' | 'onyx';
 export type IconSet = IconStyle | 'custom';
 /** What the Action Button on the side of the phone does. */
@@ -127,6 +127,8 @@ export type PhoneUiConfig = {
   widgets: WidgetPrefs;
   islandZoo: boolean;
   islandZooAnimal: string;
+  /** Case colour picked in Settings, used when no phone item gives one (see stores/phoneCase). */
+  phoneCase: PhoneCase;
   darkMode: boolean;
   facePass: boolean;
   homePassword: string;
@@ -175,6 +177,7 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   widgets: DEFAULT_WIDGETS,
   islandZoo: true,
   islandZooAnimal: 'cat',
+  phoneCase: 'rose',
   darkMode: phoneSettings.defaults.darkMode,
   facePass: false,
   homePassword: '',
@@ -293,6 +296,23 @@ function normalizeChoiceMap<T extends string>(
   return out;
 }
 
+/** Case colours of Config.PhoneCases; each has a frame in img/frames. */
+export const PHONE_CASES = [
+  'black',
+  'white',
+  'cream',
+  'mint',
+  'rose',
+  'fuchsia',
+  'lightgreen',
+  'orange',
+] as const;
+export type PhoneCase = (typeof PHONE_CASES)[number];
+
+export function normalizePhoneCase(value: unknown, fallback: PhoneCase): PhoneCase {
+  return PHONE_CASES.find((c) => c === value) ?? fallback;
+}
+
 function normalizeIslandZooAnimal(value: unknown, fallback: string): string {
   if (typeof value !== 'string' || value.trim() === '') return fallback;
   return value.trim().slice(0, 32);
@@ -375,6 +395,7 @@ function normalizeConfig(
     ...normalizePrefs(record, base),
     islandZoo: normalizeBoolean(record.islandZoo, base.islandZoo),
     islandZooAnimal: normalizeIslandZooAnimal(record.islandZooAnimal, base.islandZooAnimal),
+    phoneCase: normalizePhoneCase(record.phoneCase, base.phoneCase),
     darkMode: normalizeBoolean(record.darkMode, base.darkMode),
     facePass: normalizeBoolean(record.facePass, base.facePass),
     homePassword: normalizeHomePassword(record.homePassword, base.homePassword),
@@ -492,6 +513,7 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
       patch.islandZooAnimal !== undefined
         ? normalizeIslandZooAnimal(patch.islandZooAnimal, phoneUiConfig.islandZooAnimal)
         : phoneUiConfig.islandZooAnimal,
+    phoneCase: normalizePhoneCase(patch.phoneCase, phoneUiConfig.phoneCase),
     wallpaperSrc:
       patch.wallpaperSrc !== undefined
         ? normalizeWallpaper(patch.wallpaperSrc, phoneUiConfig.wallpaperSrc)

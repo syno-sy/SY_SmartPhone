@@ -191,6 +191,7 @@ local PIN_LENGTH = 4
 ---@field facePass boolean
 ---@field islandZoo boolean
 ---@field islandZooAnimal string
+---@field phoneCase string The case colour picked in Settings (see PhoneCaseChoosable)
 ---@field darkMode boolean
 ---@field homePassword string
 ---@field homeLayout? table|string
@@ -220,6 +221,7 @@ local BASE_DEFAULT_CONFIG = {
     facePass = false,
     islandZoo = true,
     islandZooAnimal = 'cat',
+    phoneCase = IsPhoneCase(Config.PhoneCases and Config.PhoneCases.default) and Config.PhoneCases.default or 'rose',
     darkMode = Config.DefaultPhoneData.darkMode == true,
     homePassword = type(Config.HomePassword) == 'string'
         and (Config.HomePassword:gsub('%D', '')):sub(1, PIN_LENGTH)
@@ -561,6 +563,7 @@ local function normalizeConfig(value, fallback)
         base.darkMode = toBoolean(base.darkMode, BASE_DEFAULT_CONFIG.darkMode)
         base.islandZoo = toBoolean(base.islandZoo, true)
         base.islandZooAnimal = toRequiredString(base.islandZooAnimal, 'cat', 32)
+        base.phoneCase = IsPhoneCase(base.phoneCase) and base.phoneCase or BASE_DEFAULT_CONFIG.phoneCase
         base.homePassword = normalizeHomePassword(base.homePassword, BASE_DEFAULT_CONFIG.homePassword)
         base.homeLayout = type(base.homeLayout) == 'table' and base.homeLayout or nil
         base.phoneAccount = normalizePhoneAccount(base.phoneAccount, BASE_DEFAULT_CONFIG.phoneAccount)
@@ -590,6 +593,7 @@ local function normalizeConfig(value, fallback)
     base.darkMode = toBoolean(value.darkMode, base.darkMode)
     base.islandZoo = toBoolean(value.islandZoo, base.islandZoo)
     base.islandZooAnimal = toRequiredString(value.islandZooAnimal, base.islandZooAnimal, 32)
+    if IsPhoneCase(value.phoneCase) then base.phoneCase = value.phoneCase end
     base.homePassword = normalizeHomePassword(value.homePassword, base.homePassword)
     base.facePass = base.homePassword ~= '' and toBoolean(value.facePass, base.facePass)
     base.storeApps = {}

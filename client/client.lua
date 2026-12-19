@@ -55,6 +55,11 @@ local function pushPhoneUiConfigToWeb()
     action = 'phoneUi:setConfig',
     data = uiConfig
   })
+  if PhoneCaseChoosable() then
+    -- No item gives a colour: the one picked in Settings, for the prop too.
+    PhoneData.phoneCase = IsPhoneCase(uiConfig.phoneCase) and uiConfig.phoneCase or nil
+    SendNUIMessage({ action = 'phone:case', data = { choose = true } })
+  end
 end
 
 local phoneSystemInitialized = false

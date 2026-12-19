@@ -102,7 +102,7 @@ Config.VoiceSettings      = {
 
 Config.PhoneCases         = {
 
-    enable = false,
+    enable = true,
 
     default = 'black',
 
@@ -124,11 +124,11 @@ Config.PhoneCases         = {
 Config.PhoneProps         = {
     default = 'sy_phone',
     -- Where an SY model sits in the right hand (metres and degrees). The GTA phone ignores these.
-    offset = vec3(0.0, 0.0, 0.0),
-    rotation = vec3(0.0, 0.0, 0.0),
+    offset = vec3(0.0, 0.0, 0.01),
+    rotation = vec3(100.0, 0.0, 0.0),
     -- With the phone open, /phoneprop (F8 console) moves it in your hand with the keyboard and copies the
     -- values to paste above. Only changes your own phone; turn it off once the phone sits right.
-    tune = true,
+    tune = false,
     cases = {
         black      = 'sy_phone_black',
         white      = 'sy_phone_white',

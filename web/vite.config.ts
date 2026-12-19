@@ -38,17 +38,10 @@ function copyStaticResourceFolders(): Plugin {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      const staticCopies = [
-        { source: 'img', target: 'img' },
-        { source: 'sounds', target: 'sounds' },
-        { source: 'sy-assets/CREDITS.txt', target: 'CREDITS.txt' },
-      ];
-
-      for (const { source, target } of staticCopies) {
-        const sourcePath = path.resolve(root, source);
+      for (const folder of ['img', 'sounds']) {
+        const sourcePath = path.resolve(root, folder);
         if (!existsSync(sourcePath)) continue;
-        const targetPath = path.resolve(root, outDir, target);
-        cpSync(sourcePath, targetPath, {
+        cpSync(sourcePath, path.resolve(root, outDir, folder), {
           recursive: true,
           filter: (filePath) =>
             filePath !== path.join(root, 'img', 'garage') &&
@@ -117,6 +110,7 @@ export default defineConfig(() => {
     },
     build: {
       outDir: 'build',
+      assetsInlineLimit: (file) => (toPosixPath(file).includes('/img/') ? false : undefined),
       rolldownOptions: {
         output: {
           codeSplitting: {
@@ -153,7 +147,11 @@ export default defineConfig(() => {
             const baseName = path.basename(fileName, ext);
 
             if (FONT_EXTENSIONS.has(ext)) return 'fonts/[name]-[hash][extname]';
-            if (IMAGE_EXTENSIONS.has(ext)) return 'img/[name]-[hash][extname]';
+            if (IMAGE_EXTENSIONS.has(ext)) {
+              // Imported images share the static copy's path, including the icon theme.
+              const image = assetInfo.originalFileNames.map(toPosixPath).find((file) => file.startsWith('img/'));
+              return image ?? 'img/[name]-[hash][extname]';
+            }
             if (AUDIO_EXTENSIONS.has(ext)) return 'sounds/[name]-[hash][extname]';
 
             if (

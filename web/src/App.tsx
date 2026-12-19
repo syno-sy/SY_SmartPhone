@@ -7,6 +7,7 @@ import { useNuiEvent } from './hooks/useNuiEvent';
 import { useVisibility } from './providers/VisibilityProvider';
 import { loadMissedCalls, setMissedCalls } from './stores/missedCalls';
 import { loadPhoneNotifications } from './stores/notifications';
+import { setPhoneCase } from './stores/phoneCase';
 import {
   applyPhoneUiConfigFromLua,
   getPhoneUiConfigSnapshot,
@@ -30,6 +31,7 @@ const App: React.FC = () => {
   });
 
   useNuiEvent('phone:missedCalls', setMissedCalls);
+  useNuiEvent('phone:case', setPhoneCase);
 
   // Settings changes the saved theme; the colour scheme follows it. Only on a real change:
   // setting it stops every CSS transition for a moment (switches would jump, not slide).

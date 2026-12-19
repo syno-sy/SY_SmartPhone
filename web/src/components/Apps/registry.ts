@@ -7,7 +7,7 @@ import { getPhoneUiConfigSnapshot, type IconStyle } from '../../stores/phoneUiCo
 // Every icon of every set, by "<set>/<file>".
 const ICON_URLS = Object.fromEntries(
   Object.entries(
-    import.meta.glob<string>('../../../sy-assets/apps/*/*.webp', { eager: true, import: 'default' })
+    import.meta.glob<string>('../../../img/apps/*/*.webp', { eager: true, import: 'default' })
   ).map(([path, url]) => [path.split('/').slice(-2).join('/'), url])
 );
 

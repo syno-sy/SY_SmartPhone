@@ -111,7 +111,11 @@ end
 function HasPhoneItem()
     if not Config.ItemRequired then return true end
     local ok, allowed, itemName = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false)
-    -- The case colour of the phone in use, for the prop in the player's hand.
-    PhoneData.phoneCase = ok and GetPhoneCase(itemName) or nil
+    -- The case colour of the phone in use: the frame on screen and the prop in the player's hand.
+    local phoneCase = ok and GetPhoneCase(itemName) or nil
+    if phoneCase ~= PhoneData.phoneCase then
+        SendNUIMessage({ action = 'phone:case', data = { case = phoneCase, choose = false } })
+    end
+    PhoneData.phoneCase = phoneCase
     return ok and allowed == true
 end

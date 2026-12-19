@@ -21,6 +21,7 @@ import { useBrightnessStore } from '../../stores/brightness';
 import { subscribeLockScreen } from '../../stores/lockScreen';
 import { setMessageUnreadFromChannels, setMessageUnreadTotal } from '../../stores/messageUnread';
 import { removePhoneNotification } from '../../stores/notifications';
+import { usePhoneCase } from '../../stores/phoneCase';
 import { usePhoneRotation } from '../../stores/phoneRotation';
 import {
   setPhonePositionEditing,
@@ -219,6 +220,7 @@ function DraggablePhone({
   onEndOngoingCall: () => void;
 }) {
   const { streamerMode } = usePhoneUiConfigStore().quickControls;
+  const { phoneCase } = usePhoneCase();
   const { t } = useLocales();
   const canSetPhonePosition = usePhonePositionEditing();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } =
@@ -299,7 +301,7 @@ function DraggablePhone({
           {...(canSetPhonePosition ? attributes : undefined)}
         >
           <div className={classes.devicePlate} aria-hidden="true" />
-          <img className={classes.phoneFrame} src="./img/frames/rose.png" alt="frame" />
+          <img className={classes.phoneFrame} src={`./img/frames/${phoneCase}.png`} alt="frame" />
           <SideButtons />
           <div
             className={classes.phoneContainer}

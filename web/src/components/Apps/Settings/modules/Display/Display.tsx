@@ -4,27 +4,33 @@ import { Slider } from '@mantine/core';
 import { usePhoneTime } from '../../../../../hooks/usePhoneTime';
 import { useLocales } from '../../../../../providers/LocaleProvider';
 import { useBrightnessStore } from '../../../../../stores/brightness';
-import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
+import { usePhoneCase } from '../../../../../stores/phoneCase';
+import {
+  updatePhoneUiConfig,
+  usePhoneUiConfigStore,
+  type PhoneCase,
+} from '../../../../../stores/phoneUiConfig';
 import { PillSwitch } from '../../../../Switch/PillSwitch';
 import { SettingsItem, SettingsPage, SettingsSection, SettingsTick } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
-// Case colours. Rose uses the frame image in img/frames/rose.png.
-const CASES = [
-  { id: 'black', color: '#2b2b2e' },
-  { id: 'white', color: '#f2f2f2' },
-  { id: 'cream', color: '#efe3c8' },
-  { id: 'mint', color: '#bfe6d4' },
-  { id: 'rose', color: '#d9a7a0', available: true },
-  { id: 'fuchsia', color: '#c2418f' },
-  { id: 'lightGreen', color: '#b9dd8f' },
-  { id: 'orange', color: '#f29a52' },
+// Case colours, one per phone item (Config.PhoneCases); the frames are in img/frames.
+const CASES: { id: PhoneCase; label: string; color: string }[] = [
+  { id: 'black', label: 'black', color: '#2b2b2e' },
+  { id: 'white', label: 'white', color: '#f2f2f2' },
+  { id: 'cream', label: 'cream', color: '#efe3c8' },
+  { id: 'mint', label: 'mint', color: '#bfe6d4' },
+  { id: 'rose', label: 'rose', color: '#d9a7a0' },
+  { id: 'fuchsia', label: 'fuchsia', color: '#c2418f' },
+  { id: 'lightgreen', label: 'lightGreen', color: '#b9dd8f' },
+  { id: 'orange', label: 'orange', color: '#f29a52' },
 ];
 
 function Display({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { hour12, timeLabel } = usePhoneTime();
   const { brightness, setBrightness } = useBrightnessStore();
+  const { phoneCase, choose } = usePhoneCase();
   const { phoneScale, darkMode, appearanceAuto, wallpaperSrc } = usePhoneUiConfigStore();
   // The size slider moves freely; the phone only resizes when the drag ends.
   const [scale, setScale] = useState(() => Math.round(phoneScale * 100));
@@ -134,15 +140,19 @@ function Display({ onBack }: { onBack: () => void }) {
               key={c.id}
               type="button"
               className={classes.case}
-              disabled={!c.available}
-              data-on={c.id === 'rose' || undefined}
+              disabled={!choose}
+              aria-pressed={c.id === phoneCase}
+              data-on={c.id === phoneCase || undefined}
+              onClick={() => updatePhoneUiConfig({ phoneCase: c.id })}
             >
               <span style={{ background: c.color }} />
-              {t(`settings.case.${c.id}`)}
+              {t(`settings.case.${c.label}`)}
             </button>
           ))}
         </div>
-        <p className={classes.note}>{t('settings.caseNote')}</p>
+        <p className={classes.note}>
+          {t(choose ? 'settings.caseNoteChoose' : 'settings.caseNote')}
+        </p>
       </SettingsSection>
     </SettingsPage>
   );

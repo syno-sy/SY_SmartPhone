@@ -25,6 +25,15 @@ Before changing a framework-dependent feature, consult [FRAMEWORKS.md](FRAMEWORK
 
 Every setting lives in `config/Config.lua`, the only Lua config file. It is a shared script, so every player downloads it: never put a key, token, password or webhook there. Those go in `Secrets` (`server/functions.lua`), read from a server convar or the git-ignored `server/config_local.json`. Read a setting by its name in `Config.lua`; don't add aliases for it. The app list and App Store catalogue stay in `config/DefaultPhoneData.json` and `config/AppStore.json`, which the web build also reads.
 
+## Lua annotations and validation
+
+Apply these rules whenever you write or change Lua, across all supported frameworks.
+
+- Follow the [ESX annotation guide](https://docs.esx-framework.org/en/tutorial/coding_practices/annotations). Document function and callback parameters and returns with `---@param` and `---@return`. Mark optional values accurately and reuse `---@class`, `---@field` and `---@alias` definitions for shared data.
+- Keep code compatible with FiveM's Lua 5.4 runtime. Use natives available on the correct side (client or server). Keep editor-only declarations in `types/` outside the resource manifest.
+- Before finishing, run `lua-language-server --check=. --checklevel=Warning` from the resource root using the project’s `.luarc.json`. Require zero warnings and errors. Fix the underlying code or types and declare only genuine runtime globals. Never suppress diagnostics or exclude files to hide warnings.
+- If LuaLS cannot run, report the blocker and mark validation as incomplete.
+
 ## Reuse before you add Lua
 
 Before writing a new Lua function, or the same check in a second handler, search `client/`, `server/`, `shared/` and `modules/` for code that already does it. Search for the behaviour as well as the name: `gsub('%D'`, `GetEntityCoords(`, `GetPlayerIdentifiers(`, `tonumber(volume)`. Reuse the helper or extend it. When one rule must hold in two places, write one helper and call it from both.
@@ -33,7 +42,7 @@ Shared helpers (shared scripts load first on both sides, before the framework mo
 
 | File | Helpers |
 |------|---------|
-| `shared/utils.lua` | `ToCleanString`, `ToOptionalString`, `ToStrictString` (strings only), `ToBoolean`, `ToPhoneKey`, `ClampVolume`, `SanitizeTableName`, `GetLicenseIdentifier`, `SHARE_NEARBY_RANGE`, `IsPhoneItem`, `GetPhoneCase`, `GetPhoneItemNames` |
+| `shared/utils.lua` | `ToCleanString`, `ToOptionalString`, `ToStrictString` (strings only), `ToBoolean`, `ToPhoneKey`, `ClampVolume`, `SanitizeTableName`, `GetLicenseIdentifier`, `SHARE_NEARBY_RANGE`, `IsPhoneItem`, `GetPhoneCase`, `IsPhoneCase`, `PhoneCaseChoosable`, `GetPhoneItemNames` |
 | `shared/apps.lua` | `Config.DefaultPhoneData`, `Config.AppStore` (read from `config/*.json`), `ResolvePhoneApp`, `PhoneNotificationsAllowed` |
 | `shared/messages.lua` | `MessageTypes`, `MessageContentLimit`, `NormalizeLimit`, `NormalizeChannelType`, `NormalizeMessageType`, `NormalizeMessageFlag`, `NormalizeTimestamp` |
 | `server/functions.lua` | `Secrets` (private keys, tokens and webhooks), `PhoneLog` (Discord logs), `PhoneTextBlocked` (word filter), `HttpRequestAwait` (an HTTP request that waits), `UrlEncode`, `PhoneRingtoneUrl` (a player's custom ringtone), `GetSourceByPhoneNumber`, `CanShareWith` (SDrop checks), `OfferSDrop` (ask the receiver to accept a share), `PhoneQuick` (Quick Controls), `TooSoon` (per-player throttle), `EnsureColumns` (add missing columns to old tables), `GetOwnPhoneKey` (the number to key saved data by; nil without one), `GetPhoneProfiles` (the Settings > Account name and photo of each number, for apps with no login of their own), `IsCaptureUrl` (a camera upload, safe to show others), `PhoneIsBlocked` (in `server/apps/phone.lua`) |

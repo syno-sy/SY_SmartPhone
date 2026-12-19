@@ -300,6 +300,10 @@ end)
 ---@param cb SYNuiReply
 RegisterNUICallback('phoneUi:updateConfig', function(data, cb)
     local ok = lib.callback.await('sy_smartphone:updatePhoneUiConfig', false, data)
+    if ok and PhoneCaseChoosable() and IsPhoneCase(data.phoneCase) and data.phoneCase ~= PhoneData.phoneCase then
+        PhoneData.phoneCase = data.phoneCase
+        if PhoneData.isOpen then CreateThread(NewPhoneProp) end -- the hand prop in the new colour
+    end
     cb({ ok = ok == true })
 end)
 

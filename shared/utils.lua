@@ -203,6 +203,23 @@ function IsPhoneItem(name)
     return false
 end
 
+--- Whether a name is a case colour of Config.PhoneCases.items (such as 'mint').
+---@param name unknown
+---@return boolean
+function IsPhoneCase(name)
+    if type(name) ~= 'string' or name == 'default' or not Config.PhoneCases then return false end
+    for _, caseName in pairs(Config.PhoneCases.items or {}) do
+        if caseName == name then return true end
+    end
+    return false
+end
+
+--- Players pick their case colour in Settings: cases are on but no phone item is needed to give one.
+---@return boolean
+function PhoneCaseChoosable()
+    return Config.PhoneCases ~= nil and Config.PhoneCases.enable == true and not Config.ItemRequired
+end
+
 --- The case colour a phone item gives, or nil when cases are off or the item has none.
 ---@param name? string
 ---@return string?
