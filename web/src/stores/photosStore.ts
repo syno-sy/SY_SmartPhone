@@ -31,7 +31,7 @@ let state: PhotosState = import.meta.env.DEV
       media: [
         {
           id: '1',
-          src: './img/backgrounds/b7.png',
+          src: './img/backgrounds/sy_aurora.webp',
           type: 'image',
           createdAt: new Date().toISOString(),
           source: 'other',
@@ -46,7 +46,7 @@ let state: PhotosState = import.meta.env.DEV
         },
         {
           id: '3',
-          src: './img/backgrounds/b8.png',
+          src: './img/backgrounds/sy_ember.webp',
           type: 'image',
           createdAt: new Date(Date.now() - 86_400_000).toISOString(),
           source: 'camera',

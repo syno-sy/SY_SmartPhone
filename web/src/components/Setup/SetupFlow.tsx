@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Icon } from '@iconify/react';
 import { Loader, UnstyledButton, useMantineColorScheme } from '@mantine/core';
-import { useLocales } from '../../providers/LocaleProvider';
+import { LANGUAGES, useLocales } from '../../providers/LocaleProvider';
 import { settings as phoneSettings } from '../../publicConfig';
 import {
   applyPhoneUiConfigFromLua,
@@ -36,21 +36,6 @@ const PIN_LENGTH = 4;
 const PROGRESS_STEPS: SetupStep[] = ['language', 'appearance', 'passcode', 'fruit'];
 
 /** Greeting + native name per locale code, used on the language cards. */
-const LANGUAGE_META: Record<string, { hello: string; name: string }> = {
-  en: { hello: 'Hello', name: 'English' },
-  nl: { hello: 'Hallo', name: 'Nederlands' },
-  pl: { hello: 'Cześć', name: 'Polski' },
-  tr: { hello: 'Merhaba', name: 'Türkçe' },
-  fr: { hello: 'Bonjour', name: 'Français' },
-  de: { hello: 'Hallo', name: 'Deutsch' },
-  es: { hello: 'Hola', name: 'Español' },
-  it: { hello: 'Ciao', name: 'Italiano' },
-  pt: { hello: 'Olá', name: 'Português' },
-  sv: { hello: 'Hej', name: 'Svenska' },
-  hu: { hello: 'Szia', name: 'Magyar' },
-  bs: { hello: 'Zdravo', name: 'Bosanski' },
-};
-
 const KEYS: { value: string; letters?: string }[] = [
   { value: '1' },
   { value: '2', letters: 'ABC' },
@@ -411,7 +396,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
           )}
           <div className={classes.langs}>
             {languages.map((code) => {
-              const meta = LANGUAGE_META[code];
+              const meta = LANGUAGES.find((l) => l.code === code);
               const labelKey = `setup.language.${code}`;
               const translated = t(labelKey);
               return (

@@ -909,30 +909,394 @@
   }
 }
 
-.wpGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.wpSourceIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  border-radius: 50%;
+  color: #fff;
+  font-size: calc(20 * var(--u));
+}
+
+/* A category: one row of tiles that scrolls sideways. */
+.wpRow {
+  margin-inline: calc(-18 * var(--u));
+}
+
+.wpRowTrack {
+  display: flex;
   gap: calc(10 * var(--u));
+  width: max-content;
+  padding-inline: calc(18 * var(--u));
 }
 
 .wpTile {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  width: calc(96 * var(--u));
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+
+  & small {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--settings-dim);
+    font-size: calc(11 * var(--u));
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.wpTileArt {
+  display: flex;
   justify-content: center;
+  width: 100%;
   aspect-ratio: 9 / 19;
   padding-top: calc(14 * var(--u));
-  border: calc(2.5 * var(--u)) solid transparent;
-  border-radius: calc(18 * var(--u));
+  border-radius: calc(16 * var(--u));
   color: #fff;
   background: center / cover;
   text-shadow: 0 1px 4px rgb(0 0 0 / 35%);
 
   & b {
+    font-size: calc(22 * var(--u));
+  }
+}
+
+/* The full-screen lock-screen editor. */
+.wpEditor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(56 * var(--u)) calc(20 * var(--u)) calc(36 * var(--u));
+  color: #fff;
+  background: #000 center / cover;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  touch-action: pan-y;
+  transition: background-image 0.25s;
+}
+
+.wpEditorTop {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.wpClock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: calc(18 * var(--u));
+  padding: calc(10 * var(--u)) 0 calc(14 * var(--u));
+  border: calc(2 * var(--u)) solid rgb(255 255 255 / 45%);
+  border-radius: calc(22 * var(--u));
+  color: #fff;
+  background: rgb(255 255 255 / 6%);
+
+  & small {
     font-size: calc(18 * var(--u));
     font-weight: 600;
   }
 
+  & b {
+    font-size: calc(86 * var(--u));
+    line-height: 1;
+    letter-spacing: calc(-0.43 * var(--u));
+  }
+}
+
+.wpEditorBottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  width: 100%;
+  margin-top: auto;
+}
+
+.wpName {
+  font-size: calc(15 * var(--u));
+  font-weight: 600;
+}
+
+.wpPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.wpAdd {
+  color: #fff;
+  background: #0a84ff;
+}
+
+.wpArrow:disabled {
+  opacity: 0.4;
+}
+
+.wpDots {
+  display: flex;
+  gap: calc(7 * var(--u));
+  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  font-size: calc(12 * var(--u));
+  background: rgb(0 0 0 / 22%);
+  backdrop-filter: blur(calc(10 * var(--u)));
+
+  & i {
+    width: calc(6 * var(--u));
+    height: calc(6 * var(--u));
+    border-radius: 50%;
+    background: rgb(255 255 255 / 45%);
+  }
+
+  & i[data-on] {
+    background: #fff;
+  }
+}
+
+.wpEditorTools {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: calc(14 * var(--u));
+
+  & span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(50 * var(--u));
+    height: calc(50 * var(--u));
+    border-radius: 50%;
+    font-size: calc(22 * var(--u));
+    background: rgb(0 0 0 / 30%);
+    backdrop-filter: blur(calc(10 * var(--u)));
+  }
+}
+
+/* Font & Color sheet. */
+.wpSheet {
+  display: flex;
+  flex-direction: column;
+  gap: calc(12 * var(--u));
+}
+
+.wpSheetHead {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+
+  & b {
+    font-size: calc(16 * var(--u));
+  }
+}
+
+.wpFonts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(8 * var(--u));
+}
+
+.wpFont {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  padding: calc(10 * var(--u)) 0 calc(8 * var(--u));
+  border: calc(2 * var(--u)) solid transparent;
+  border-radius: calc(14 * var(--u));
+  color: inherit;
+  background: rgb(120 120 128 / 24%);
+
+  & b {
+    font-size: calc(20 * var(--u));
+  }
+
+  & small {
+    color: var(--settings-dim);
+    font-size: calc(10.5 * var(--u));
+  }
+
   &[data-on] {
     border-color: var(--settings-accent);
+  }
+}
+
+.wpSheetRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(12.5 * var(--u));
+
+  & small {
+    color: var(--settings-dim);
+    font-size: inherit;
+  }
+}
+
+.wpColors {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: calc(14 * var(--u));
+  padding: calc(4 * var(--u));
+
+  & .wpSwatch {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+}
+
+/* A custom colour shows inside the rainbow, which stays as a ring around it. */
+/* .wpSwatch.wpRainbow: beats the swatch border; the gradients start at the outer edge, not repeated under it. */
+.wpSwatch.wpRainbow {
+  border: 0;
+  background:
+    radial-gradient(circle, var(--wp-custom, transparent) 0 34%, transparent 35%),
+    conic-gradient(#ff375f, #ff9f0a, #ffd60a, #30d158, #64d2ff, #0a84ff, #bf5af2, #ff375f);
+  background-origin: border-box;
+}
+
+.wpHexRow {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+
+.wpHexSwatch {
+  flex: none;
+  width: calc(44 * var(--u));
+  height: calc(44 * var(--u));
+  border-radius: calc(12 * var(--u));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%);
+}
+
+.wpHexInput {
+  flex: 1;
+  min-width: 0;
+  --input-left-section-width: calc(30 * var(--u));
+
+  & input {
+    height: calc(44 * var(--u));
+    border: 0;
+    border-radius: calc(12 * var(--u));
+    background: rgb(255 255 255 / 8%);
+    font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+    font-size: calc(16 * var(--u));
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  & :global(.mantine-Input-section) {
+    color: var(--settings-dim);
+    font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+  }
+}
+
+.wpHexRow .wpAdd {
+  /* height: calc(44 * var(--u)); */
+}
+
+/* Mantine ColorPicker in the wallpaper sheets: rounded box, thick hue bar, larger thumbs. */
+.wpBuilder,
+.wpSheet {
+  & :global(.mantine-ColorPicker-saturation) {
+    height: calc(170 * var(--u));
+    border-radius: calc(16 * var(--u));
+    overflow: hidden;
+  }
+
+  & :global(.mantine-ColorPicker-slider) {
+    height: calc(22 * var(--u));
+    border-radius: 999px;
+  }
+
+  & :global(.mantine-ColorPicker-thumb) {
+    width: calc(22 * var(--u));
+    height: calc(22 * var(--u));
+    border: calc(3 * var(--u)) solid #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+  }
+
+  /* A hollow ring on the colour square; the hue thumb keeps its colour fill. */
+  & :global(.mantine-ColorPicker-saturation .mantine-ColorPicker-thumb) {
+    background: transparent;
+  }
+}
+
+/* Emoji and Color builders (Customize, in a drawer). */
+/* Drawers render outside .viewport, so the sheets bring the Settings colours with them. */
+.wpBuilder,
+.wpSheet {
+  --settings-dim: #8f8f8f;
+  --settings-accent: #0a84ff;
+}
+
+.wpBuilder {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14 * var(--u));
+}
+
+.wpPreview {
+  align-self: center;
+  width: calc(150 * var(--u));
+  aspect-ratio: 9 / 19;
+  border: calc(3 * var(--u)) solid #2c2c2e;
+  border-radius: calc(26 * var(--u));
+  background: center / cover;
+}
+
+.wpChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+}
+
+.wpChip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: calc(4 * var(--u)) calc(10 * var(--u));
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  font-size: calc(22 * var(--u));
+  background: rgb(120 120 128 / 24%);
+
+  & svg {
+    font-size: calc(14 * var(--u));
+    opacity: 0.6;
+  }
+}
+
+.wpSwatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: calc(10 * var(--u));
+}
+
+.wpSwatch {
+  aspect-ratio: 1;
+  border: calc(2.5 * var(--u)) solid rgb(255 255 255 / 12%);
+  border-radius: 50%;
+
+  &[data-on] {
+    outline: calc(2.5 * var(--u)) solid var(--settings-accent);
+    outline-offset: calc(2 * var(--u));
   }
 }
 

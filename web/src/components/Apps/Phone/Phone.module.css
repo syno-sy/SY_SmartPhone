@@ -108,13 +108,6 @@
   color: var(--text-dim);
 }
 
-@keyframes rcIn {
-  from {
-    opacity: 0;
-    transform: translateY(calc(6 * var(--u)));
-  }
-}
-
 @keyframes rcPop {
   from {
     transform: scale(0.4);
@@ -124,7 +117,6 @@
 @keyframes cardIn {
   from {
     opacity: 0;
-    transform: translateY(calc(10 * var(--u)));
   }
 }
 
@@ -184,7 +176,6 @@
 
 .line {
   position: relative;
-  animation: rcIn 0.3s backwards;
   animation-delay: calc(var(--i, 0) * 25ms);
 
   & + &::before {
@@ -411,7 +402,6 @@
   gap: calc(12 * var(--u));
   padding: calc(9 * var(--u)) calc(14 * var(--u));
   text-align: left;
-  animation: rcIn 0.3s backwards;
   animation-delay: calc(var(--i, 0) * 20ms);
 
   & + &::before {

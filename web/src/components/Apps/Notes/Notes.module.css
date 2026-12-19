@@ -96,7 +96,6 @@
   align-items: center;
   gap: calc(10 * var(--u));
   padding-right: calc(14 * var(--u));
-  animation: rowIn 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 
   & + &::before {
     content: '';
@@ -106,12 +105,6 @@
     right: 0;
     height: 1px;
     background: var(--ntx-line);
-  }
-}
-
-@keyframes rowIn {
-  from {
-    opacity: 0;
   }
 }
 

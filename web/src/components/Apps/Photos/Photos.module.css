@@ -143,11 +143,6 @@
   height: 100%;
 }
 
-/* The tab page above already leaves room for the status bar. */
-.subpage > :global(.mantine-PhoneAppPage-root) {
-  padding-top: 0;
-}
-
 /* The selected filter and grouping use the blue accent. */
 .menuItem[data-active] {
   color: var(--mantine-color-blue-4);

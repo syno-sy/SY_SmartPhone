@@ -78,7 +78,12 @@ export default function PhoneContacts({
         )}
 
         {sections.map((section) => (
-          <section key={section.letter} className={classes.section} data-letter={section.letter}>
+          <section
+            data-fade-up
+            key={section.letter}
+            className={classes.section}
+            data-letter={section.letter}
+          >
             <p className={classes.letter}>{section.letter}</p>
             <div className={classes.card}>
               {section.list.map((contact) => (

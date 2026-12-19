@@ -78,6 +78,17 @@ function phoneApps(): Plugin {
   };
 }
 
+// ../locales sits outside the Vite root, so the dev server must watch it to see new language files.
+function watchLocales(): Plugin {
+  return {
+    name: 'watch-locales',
+    apply: 'serve',
+    configureServer(server) {
+      server.watcher.add(path.resolve(server.config.root, '../locales'));
+    },
+  };
+}
+
 export default defineConfig(() => {
   // Browser previews have no Lua runtime. Read the avatar and active phone format for the simulator.
   const config = readFileSync(new URL('../config/Config.lua', import.meta.url), 'utf8');
@@ -103,7 +114,7 @@ export default defineConfig(() => {
       'import.meta.env.VITE_DEFAULT_PROFILE_PHOTO': JSON.stringify(avatar),
       'import.meta.env.VITE_PHONE_FORMAT': JSON.stringify({ pattern, digitGroups }),
     },
-    plugins: [react(), phoneApps(), copyStaticResourceFolders()],
+    plugins: [react(), phoneApps(), copyStaticResourceFolders(), watchLocales()],
     base: './',
     server: {
       port: 4444,

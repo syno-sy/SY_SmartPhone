@@ -90,7 +90,7 @@ export default function PhoneCalls({
         )}
 
         {days.map((day) => (
-          <section key={day.day} className={classes.group}>
+          <section data-fade-up key={day.day} className={classes.group}>
             <p className={classes.day}>{day.day}</p>
             <div className={classes.card}>
               {day.lines.map((line) => {

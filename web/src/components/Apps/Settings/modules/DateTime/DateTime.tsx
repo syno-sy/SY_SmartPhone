@@ -37,10 +37,15 @@ const SOURCES = [
 ] as const;
 
 /** Date & Time settings show a live clock, the clock source and the 24/12-hour format. */
+const DATE_SAMPLES = {
+  long: new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
+  short: new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
+};
+
 function DateTime({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { hour12, timeLabel, dateLabel } = usePhoneTime();
-  const { timeDisplay, timeFormat } = usePhoneUiConfigStore();
+  const { timeDisplay, timeFormat, dateFormat } = usePhoneUiConfigStore();
   const source = SOURCES.find((s) => s.id === timeDisplay) ?? SOURCES[0];
   const sample = (format: '24' | '12') =>
     new Intl.DateTimeFormat(undefined, {
@@ -93,6 +98,23 @@ function DateTime({ onBack }: { onBack: () => void }) {
             >
               <b>{sample(format)}</b>
               <small>{t(format === '24' ? 'settings.hour24' : 'settings.hour12')}</small>
+            </button>
+          ))}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection label={t('settings.dateFormat')}>
+        <div className={classes.langGrid}>
+          {(['long', 'short'] as const).map((format) => (
+            <button
+              key={format}
+              type="button"
+              className={classes.lang}
+              data-on={dateFormat === format || undefined}
+              onClick={() => updatePhoneUiConfig({ dateFormat: format })}
+            >
+              <b>{DATE_SAMPLES[format].format(new Date())}</b>
+              <small>{t(format === 'long' ? 'settings.dateLong' : 'settings.dateShort')}</small>
             </button>
           ))}
         </div>

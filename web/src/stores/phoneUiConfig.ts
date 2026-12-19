@@ -3,6 +3,7 @@ import type { HomeLayoutState } from '../components/Layout/Home/engine/homeTypes
 import { DEFAULT_WIDGETS, type WidgetPrefs } from '../components/Widgets/widgetCatalog';
 import { settings as phoneSettings } from '../publicConfig';
 import { fetchNui } from '../utils/fetchNui';
+import { DEFAULT_LOCK_CLOCK, normalizeLockClock, type LockClock } from '../utils/lockClock';
 import { isEnvBrowser } from '../utils/misc';
 import { playVibrate } from '../utils/vibrate';
 import { flashIsland } from './islandFlash';
@@ -111,6 +112,8 @@ export type PhoneUiConfig = {
   phoneLang: string;
   timeDisplay: 'local' | 'game';
   timeFormat: '24' | '12';
+  /** Lock screen and Control Center date: 'Sunday 20 December' or 'Sun 20 Dec'. */
+  dateFormat: 'long' | 'short';
   /** Light during the day, dark at night. */
   appearanceAuto: boolean;
   notificationSound: boolean;
@@ -125,6 +128,8 @@ export type PhoneUiConfig = {
   ringtone: string;
   customRingtones: CustomTone[];
   widgets: WidgetPrefs;
+  /** Lock-screen clock font, weight and colour (Wallpaper > Font & Color). */
+  lockClock: LockClock;
   islandZoo: boolean;
   islandZooAnimal: string;
   /** Case colour picked in Settings, used when no phone item gives one (see stores/phoneCase). */
@@ -161,6 +166,7 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   phoneLang: 'en',
   timeDisplay: 'local',
   timeFormat: '24',
+  dateFormat: 'long',
   appearanceAuto: false,
   notificationSound: phoneSettings.defaults.notificationSound,
   notificationsOff: phoneSettings.defaults.notificationsOff,
@@ -175,6 +181,7 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   ringtone: 'default',
   customRingtones: [],
   widgets: DEFAULT_WIDGETS,
+  lockClock: DEFAULT_LOCK_CLOCK,
   islandZoo: true,
   islandZooAnimal: 'cat',
   phoneCase: 'rose',
@@ -213,6 +220,7 @@ function cloneConfig(base: PhoneUiConfig): PhoneUiConfig {
     phoneAccount: { ...base.phoneAccount },
     quickControls: { ...base.quickControls },
     widgets: { ...base.widgets },
+    lockClock: { ...base.lockClock },
   };
 }
 
@@ -319,6 +327,10 @@ function normalizeIslandZooAnimal(value: unknown, fallback: string): string {
 }
 
 function normalizeWallpaper(value: unknown, fallback: string) {
+  // The old b1-b31 wallpapers were removed; anyone still on one gets the default.
+  if (typeof value === 'string' && /^\.\/img\/backgrounds\/b\d+\.png$/.test(value)) {
+    return DEFAULT_PHONE_UI_CONFIG.wallpaperSrc;
+  }
   return typeof value === 'string' && value.length > 0 ? value : fallback;
 }
 
@@ -428,6 +440,10 @@ function normalizePrefs(record: Record<string, unknown>, base: PhoneUiConfig) {
       record.timeFormat === '12' || record.timeFormat === '24'
         ? record.timeFormat
         : base.timeFormat,
+    dateFormat:
+      record.dateFormat === 'long' || record.dateFormat === 'short'
+        ? record.dateFormat
+        : base.dateFormat,
     appearanceAuto: normalizeBoolean(record.appearanceAuto, base.appearanceAuto),
     notificationSound: normalizeBoolean(record.notificationSound, base.notificationSound),
     notificationsOff: normalizeBoolean(record.notificationsOff, base.notificationsOff),
@@ -443,6 +459,7 @@ function normalizePrefs(record: Record<string, unknown>, base: PhoneUiConfig) {
     alarms: normalizeAlarms(record.alarms, base.alarms),
     ...normalizeRingtones(record, base),
     widgets: normalizeToggles(record.widgets, base.widgets),
+    lockClock: normalizeLockClock(record.lockClock, base.lockClock),
   };
 }
 

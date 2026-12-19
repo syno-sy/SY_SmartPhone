@@ -1,3 +1,9 @@
+.page,
+.sheet {
+  --app-accent: #f65b75;
+  --pill-accent: var(--app-accent);
+  --map-marker: var(--app-accent);
+}
 .page {
   color: white;
   overflow-wrap: anywhere;
@@ -23,7 +29,7 @@
 }
 .day[aria-pressed='true'] {
   color: #0d0e11;
-  background: #5ee7df;
+  background: var(--app-accent);
 }
 .ticket {
   --cut: calc(100 * var(--u));
@@ -67,8 +73,8 @@
   gap: calc(6 * var(--u));
   padding: calc(3 * var(--u)) calc(10 * var(--u));
   border-radius: 999px;
-  background: #5ee7df26;
-  color: #5ee7df;
+  background: color-mix(in srgb, var(--app-accent) 15%, transparent);
+  color: var(--app-accent);
   font-size: calc(13 * var(--u));
   font-weight: 600;
 }
@@ -109,7 +115,7 @@
   height: calc(46 * var(--u));
   border-radius: calc(14 * var(--u));
   background: #ffffff0d;
-  color: #5ee7df;
+  color: var(--app-accent);
   overflow: hidden;
 }
 .tile img {
@@ -145,7 +151,7 @@
   text-transform: uppercase;
 }
 .solid {
-  background: #5ee7df;
+  background: var(--app-accent);
   color: #0d0e11;
 }
 .solid::before {
@@ -164,7 +170,7 @@
   place-items: center;
   height: calc(190 * var(--u));
   background:
-    radial-gradient(ellipse at 90% 0%, #5ee7df30, transparent 65%),
+    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--app-accent) 19%, transparent), transparent 65%),
     linear-gradient(160deg, #1b1d22, #121317);
 }
 .showCover[data-image] {
@@ -227,7 +233,7 @@
     background-color 0.16s,
     transform 0.16s;
   &:hover {
-    background: #5ee7df38;
+    background: color-mix(in srgb, var(--app-accent) 22%, transparent);
   }
   &:active {
     transform: scale(0.96);
@@ -238,8 +244,8 @@
   gap: calc(6 * var(--u));
   padding: calc(7 * var(--u)) calc(12 * var(--u));
   border-radius: 999px;
-  background: #5ee7df26;
-  color: #5ee7df;
+  background: color-mix(in srgb, var(--app-accent) 15%, transparent);
+  color: var(--app-accent);
   font-size: calc(13 * var(--u));
   font-weight: 600;
 }
@@ -276,7 +282,7 @@
   --sc-text-on: white;
 }
 .page .rsvp[data-going] {
-  --sc-thumb: #5ee7df;
+  --sc-thumb: var(--app-accent);
   --sc-text-on: #0d0e11;
 }
 .page .rsvp :global(.mantine-SegmentedControl-indicator) {

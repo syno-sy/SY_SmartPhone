@@ -15,6 +15,7 @@ import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { useHomeBarStyle } from '../../../stores/statusBar';
 import { toggleTorch, useTorch } from '../../../stores/torch';
 import { fetchNui } from '../../../utils/fetchNui';
+import { lockClockStyle } from '../../../utils/lockClock';
 import { NotificationCard, notificationTime } from '../../Notifications/NotificationCard';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import classes from './LockScreen.module.css';
@@ -205,7 +206,8 @@ export default function LockScreen({
   }
 
   const flash = useIslandFlash();
-  const { facePass, homePassword } = usePhoneUiConfigStore();
+  const { facePass, homePassword, lockClock } = usePhoneUiConfigStore();
+  const clockStyle = lockClockStyle(lockClock);
   const scan = useRef<AbortController | null>(null);
   useLayoutEffect(
     () => () => scan.current?.abort(),
@@ -344,8 +346,10 @@ export default function LockScreen({
         {!showPasscodeView && (
           <>
             <div className={classes.clockBlock}>
-              <Text className={classes.date}>{dateLabel}</Text>
-              <Text className={classes.time} data-hour12={hour12 || undefined}>
+              <Text className={classes.date} style={{ ...clockStyle, fontWeight: undefined }}>
+                {dateLabel}
+              </Text>
+              <Text className={classes.time} style={clockStyle} data-hour12={hour12 || undefined}>
                 {timeLabel}
               </Text>
             </div>

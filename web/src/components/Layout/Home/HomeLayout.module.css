@@ -277,7 +277,6 @@
   border-radius: var(--phone-screen-radius);
   background: rgba(0, 0, 0, 0.08);
   overflow: hidden;
-  will-change: transform, opacity;
 }
 
 /* Blur is costly while the window shrinks. */

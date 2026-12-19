@@ -80,6 +80,7 @@ export default function ForwardSheet({
             return (
               <UnstyledButton
                 key={channel.id}
+                data-fade-up
                 className={classes.suggest}
                 aria-pressed={on}
                 onClick={() => toggle(channel.id)}

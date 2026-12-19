@@ -165,7 +165,7 @@ function TimerCard({ timer, now }: { timer: Timer; now: number }) {
     : null;
 
   return (
-    <div className={classes.timer} data-paused={paused || undefined}>
+    <div data-fade-up className={classes.timer} data-paused={paused || undefined}>
       <div className={classes.timerText}>
         <b>{timerText(left)}</b>
         <small>

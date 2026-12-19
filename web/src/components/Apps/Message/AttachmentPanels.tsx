@@ -364,6 +364,7 @@ export function ContactPanel({
           list.map((contact) => (
             <UnstyledButton
               key={contact.number}
+              data-fade-up
               className={classes.suggest}
               disabled={!!busy}
               onClick={async () => {

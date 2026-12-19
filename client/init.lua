@@ -8,10 +8,17 @@ RegisterNUICallback('loadLocale', function(data, cb)
         language = nil
     end
 
+    -- codes: the languages Settings offers; each one with a locales/<code>.json file becomes selectable.
+    local offered = type(data) == 'table' and type(data.codes) == 'table' and data.codes or {}
+    local codes = {}
+    for i = 1, math.min(#offered, 30) do codes[i] = offered[i] end
+    codes[#codes + 1] = Config.Locale or 'en'
+    codes[#codes + 1] = language or 'en'
+
     local languages = { 'en' }
     local seen = { en = true }
-    for _, code in ipairs({ 'nl', 'pl', 'tr', Config.Locale or 'en', language or 'en' }) do
-        if not seen[code] and Locale.Read(code) then
+    for _, code in ipairs(codes) do
+        if type(code) == 'string' and not seen[code] and Locale.Read(code) then
             languages[#languages + 1] = code
             seen[code] = true
         end

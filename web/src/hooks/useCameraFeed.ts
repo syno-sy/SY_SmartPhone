@@ -52,7 +52,7 @@ export function useCameraFeed(
     const preview = import.meta.env.DEV && isEnvBrowser() ? new Image() : null;
     let game: ReturnType<typeof createGameCapture> | undefined;
     try {
-      if (preview) preview.src = './img/backgrounds/b28.png';
+      if (preview) preview.src = './img/backgrounds/sy_nebula.webp';
       else game = createGameCapture(1920, 1080);
     } catch {
       return;

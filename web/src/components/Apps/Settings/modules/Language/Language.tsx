@@ -1,19 +1,7 @@
-import { useLocales } from '../../../../../providers/LocaleProvider';
+import { LANGUAGES, useLocales } from '../../../../../providers/LocaleProvider';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
 import { SettingsPage, SettingsTick } from '../../SettingsList';
 import classes from '../../Settings.module.css';
-
-// A language becomes selectable when its locales/<code>.json file is on the server.
-const LANGUAGES = [
-  { code: 'en', hello: 'Hello', name: 'English' },
-  { code: 'tr', hello: 'Merhaba', name: 'Türkçe' },
-  { code: 'fr', hello: 'Bonjour', name: 'Français' },
-  { code: 'de', hello: 'Hallo', name: 'Deutsch' },
-  { code: 'bs', hello: 'Zdravo', name: 'Bosanski' },
-  { code: 'hu', hello: 'Szia', name: 'Magyar' },
-  { code: 'pt-br', hello: 'Olá', name: 'Português (Brasil)' },
-  { code: 'sv', hello: 'Hej', name: 'Svenska' },
-];
 
 function Language({ onBack }: { onBack: () => void }) {
   const { t, languages } = useLocales();

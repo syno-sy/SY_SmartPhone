@@ -308,6 +308,7 @@ function SheetBody({
         recipients.length === 0 &&
         !groupMode && (
           <UnstyledButton
+            data-fade-up
             className={classes.groupRow}
             onClick={() => {
               setGroupMode(true);
@@ -343,6 +344,7 @@ function SheetBody({
           suggestions.map((contact, index) => (
             <UnstyledButton
               key={contact.number}
+              data-fade-up
               className={classes.suggest}
               style={{ animationDelay: `${Math.min(index, 10) * 18}ms` }}
               onClick={() => add(contact)}

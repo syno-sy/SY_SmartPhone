@@ -122,7 +122,7 @@ export function Ledger({ items }: { items: NamedTransaction[] }) {
   }
 
   return days.map(({ day, net, items: list }) => (
-    <section key={day}>
+    <section data-fade-up key={day}>
       <Group justify="space-between" px={u(10)} pt={u(12)} pb={u(4)}>
         <Label>{day}</Label>
         <Label>{signed(net)}</Label>

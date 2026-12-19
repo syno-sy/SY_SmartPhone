@@ -71,7 +71,7 @@ const demo: Row[] = isEnvBrowser()
       },
     ]
   : [];
-const aqua = '#5ee7df';
+const accent = 'var(--app-accent)';
 const now = () => Math.floor(Date.now() / 1000);
 const validStart = (starts?: number) => !!starts && starts > now() && starts <= now() + 31536000;
 function preview(input: Request) {
@@ -234,13 +234,14 @@ export default function Events() {
     const d = e.starts ? date(e as Row) : undefined;
     return (
       <UnstyledButton
+        data-fade-up
         key={e.id}
         component={onClick ? 'button' : 'div'}
         className={css.ticket}
         onClick={onClick}
       >
         <Stack className={css.stub} gap={0} align="center" justify="center">
-          <Text c={aqua} tt="uppercase" fz={u(13)} fw={600}>
+          <Text c={accent} tt="uppercase" fz={u(13)} fw={600}>
             {d ? month(d) : '---'}
           </Text>
           <Text fz={u(40)} fw={700} lh={1.1}>
@@ -269,7 +270,7 @@ export default function Events() {
               </Text>
             </Group>
             {!!e.guests && (
-              <Text c={aqua} fz={u(13)}>
+              <Text c={accent} fz={u(13)}>
                 {e.guests} {t('events.going')}
               </Text>
             )}
@@ -363,7 +364,7 @@ export default function Events() {
             className={css.fab}
             size={u(62)}
             radius="xl"
-            bg={aqua}
+            bg={accent}
             c="black"
             aria-label={t('events.create')}
             onClick={() => edit()}
@@ -380,7 +381,7 @@ export default function Events() {
             <Button
               fullWidth
               h={u(58)}
-              color={aqua}
+              color={accent}
               c="black"
               radius="xl"
               fz={u(17)}
@@ -415,7 +416,7 @@ export default function Events() {
                   <Button
                     flex={1}
                     h={u(58)}
-                    color={aqua}
+                    color={accent}
                     c="black"
                     radius="xl"
                     fz={u(17)}
@@ -464,7 +465,7 @@ export default function Events() {
       <Stack gap={u(14)} pb={u(editor || screen === 'detail' ? 110 : 76)}>
         <Group justify="space-between" wrap="nowrap">
           {home ? (
-            <Text c={aqua} fw={600} fz={u(15)}>
+            <Text c={accent} fw={600} fz={u(15)}>
               {days[0].toLocaleDateString(undefined, {
                 weekday: 'long',
                 month: 'long',
@@ -557,7 +558,7 @@ export default function Events() {
           />
         )}
         {screen === 'mine' && allowed && (
-          <Button color={aqua} c="black" radius="xl" onClick={() => edit()}>
+          <Button color={accent} c="black" radius="xl" onClick={() => edit()}>
             {t('events.create')}
           </Button>
         )}
@@ -679,7 +680,7 @@ export default function Events() {
                   </>
                 ) : (
                   <Stack gap={0} align="center">
-                    <Text c={aqua} tt="uppercase" fw={600} fz={u(15)}>
+                    <Text c={accent} tt="uppercase" fw={600} fz={u(15)}>
                       {when.toLocaleDateString(undefined, { month: 'long' })}
                     </Text>
                     <Text fz={u(76)} fw={700} lh={1}>
@@ -837,6 +838,7 @@ export default function Events() {
         />
       )}
       <PhoneDrawer
+        classNames={{ content: css.sheet }}
         title={
           sheet === 'map'
             ? t('events.setPlace')
@@ -867,7 +869,7 @@ export default function Events() {
             />
             {!validStart(draft.starts) && <Text c="dimmed">{t('events.invalidDate')}</Text>}
             <Button
-              color={aqua}
+              color={accent}
               c="black"
               radius="xl"
               disabled={!validStart(draft.starts)}
@@ -893,7 +895,7 @@ export default function Events() {
               />
             </Box>
             <Box className={css.pickName}>
-              <Icon icon="solar:map-point-bold" width="1.3em" color={aqua} />
+              <Icon icon="solar:map-point-bold" width="1.3em" color={accent} />
               <TextInput
                 variant="unstyled"
                 style={{ flex: 1 }}
@@ -907,7 +909,7 @@ export default function Events() {
             </Box>
             <Button
               h={u(54)}
-              color={aqua}
+              color={accent}
               c="black"
               radius="xl"
               disabled={!spot?.label}

@@ -71,7 +71,7 @@ export default function Comments({
             </Center>
           )}
           {comments?.map((comment) => (
-            <Group key={comment.id} wrap="nowrap" align="flex-start" gap={u(10)}>
+            <Group data-fade-up key={comment.id} wrap="nowrap" align="flex-start" gap={u(10)}>
               <MessageAvatar src={comment.avatar} name={comment.username} size={34} />
               <Box flex={1} miw={0}>
                 <Text fz={u(13)} c="dimmed">

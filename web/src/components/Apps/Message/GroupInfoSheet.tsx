@@ -226,6 +226,7 @@ export default function GroupInfoSheet({
                     <UnstyledButton
                       key={member.phone}
                       component={self ? 'div' : 'button'}
+                      data-fade-up
                       className={classes.memberRow}
                       onClick={
                         self ? undefined : () => setPicked({ phone: member.phone, name: display })
@@ -415,6 +416,7 @@ function AddMembers({
             return (
               <UnstyledButton
                 key={contact.number}
+                data-fade-up
                 className={classes.suggest}
                 onClick={() => toggle(contact.number)}
               >

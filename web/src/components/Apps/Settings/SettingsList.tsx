@@ -30,7 +30,11 @@ export function SettingsSection({
 }
 
 export function SettingsGroup({ children }: { children: ReactNode }) {
-  return <section className={classes.card}>{children}</section>;
+  return (
+    <section data-fade-up className={classes.card}>
+      {children}
+    </section>
+  );
 }
 
 /** A 32u rounded square with a vertical gradient behind the icon. */

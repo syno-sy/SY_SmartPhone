@@ -1,33 +1,82 @@
-export const WallpaperData = [
-  { id: 1, alt: 'Wallpaper 1', src: './img/backgrounds/b1.png' },
-  { id: 2, alt: 'Wallpaper 2', src: './img/backgrounds/b2.png' },
-  { id: 3, alt: 'Wallpaper 3', src: './img/backgrounds/b3.png' },
-  { id: 4, alt: 'Wallpaper 4', src: './img/backgrounds/b4.png' },
-  { id: 5, alt: 'Wallpaper 5', src: './img/backgrounds/b5.png' },
-  { id: 6, alt: 'Wallpaper 6', src: './img/backgrounds/b6.png' },
-  { id: 7, alt: 'Wallpaper 7', src: './img/backgrounds/b7.png' },
-  { id: 8, alt: 'Wallpaper 8', src: './img/backgrounds/b8.png' },
-  { id: 9, alt: 'Wallpaper 9', src: './img/backgrounds/b9.png' },
-  { id: 10, alt: 'Wallpaper 10', src: './img/backgrounds/b10.png' },
-  { id: 11, alt: 'Wallpaper 11', src: './img/backgrounds/b11.png' },
-  { id: 12, alt: 'Wallpaper 12', src: './img/backgrounds/b12.png' },
-  { id: 13, alt: 'Wallpaper 13', src: './img/backgrounds/b13.png' },
-  { id: 14, alt: 'Wallpaper 14', src: './img/backgrounds/b14.png' },
-  { id: 15, alt: 'Wallpaper 15', src: './img/backgrounds/b15.png' },
-  { id: 16, alt: 'Wallpaper 16', src: './img/backgrounds/b16.png' },
-  { id: 17, alt: 'Wallpaper 17', src: './img/backgrounds/b17.png' },
-  { id: 18, alt: 'Wallpaper 18', src: './img/backgrounds/b18.png' },
-  { id: 19, alt: 'Wallpaper 19', src: './img/backgrounds/b19.png' },
-  { id: 20, alt: 'Wallpaper 20', src: './img/backgrounds/b20.png' },
-  { id: 21, alt: 'Wallpaper 21', src: './img/backgrounds/b21.png' },
-  { id: 22, alt: 'Wallpaper 22', src: './img/backgrounds/b22.png' },
-  { id: 23, alt: 'Wallpaper 23', src: './img/backgrounds/b23.png' },
-  { id: 24, alt: 'Wallpaper 24', src: './img/backgrounds/b24.png' },
-  { id: 25, alt: 'Wallpaper 25', src: './img/backgrounds/b25.png' },
-  { id: 26, alt: 'Wallpaper 26', src: './img/backgrounds/b26.png' },
-  { id: 27, alt: 'Wallpaper 27', src: './img/backgrounds/b27.png' },
-  { id: 28, alt: 'Wallpaper 28', src: './img/backgrounds/b28.png' },
-  { id: 29, alt: 'Wallpaper 29', src: './img/backgrounds/b29.png' },
-  { id: 30, alt: 'Wallpaper 30', src: './img/backgrounds/b30.png' },
-  { id: 31, alt: 'Wallpaper 31', src: './img/backgrounds/b31.png' },
-];
+/** Collections: original SY designs. `name` is the locale key suffix (settings.wpName.<name>). */
+export const WallpaperCollections = [
+  'aurora',
+  'citrus',
+  'dune',
+  'ember',
+  'glacier',
+  'graphite',
+  'lagoon',
+  'midnight',
+  'monsoon',
+  'nebula',
+  'orchid',
+  'sakura',
+].map((name) => ({ name, src: `./img/backgrounds/sy_${name}.webp` }));
+
+/** The Gradients source: soft blurred-blob designs. */
+export const WallpaperMeshes = [
+  'bloom',
+  'tide',
+  'peach',
+  'mint',
+  'dusk',
+  'lilac',
+  'coral',
+  'ocean',
+].map((name) => ({ name, src: `./img/backgrounds/sy_${name}.svg` }));
+
+/** Colour swatches, also the emoji builder's backgrounds. */
+export const WallpaperSolids = [
+  '#000000',
+  '#1c1c1e',
+  '#3a3a3c',
+  '#8e8e93',
+  '#f2f2f7',
+  '#ff3b30',
+  '#ff9500',
+  '#ffcc00',
+  '#34c759',
+  '#00c7be',
+  '#30b0c7',
+  '#007aff',
+  '#5856d6',
+  '#af52de',
+  '#ff2d55',
+  '#a2845e',
+] as const;
+
+export const WallpaperGradients = [
+  ['#ff9a9e', '#fad0c4'],
+  ['#a18cd1', '#fbc2eb'],
+  ['#84fab0', '#8fd3f4'],
+  ['#fccb90', '#d57eeb'],
+  ['#43e97b', '#38f9d7'],
+  ['#4facfe', '#00f2fe'],
+  ['#fa709a', '#fee140'],
+  ['#30cfd0', '#330867'],
+  ['#0f2027', '#2c5364'],
+  ['#232526', '#414345'],
+  ['#ee0979', '#ff6a00'],
+  ['#141e30', '#243b55'],
+] as const;
+
+/** The Emoji source's ready-made wallpapers; Customize opens the builder. */
+export const EmojiPresets = [
+  { name: 'strawberry', emoji: ['🍓', '🌸'], fill: WallpaperGradients[0], layout: 'grid' },
+  { name: 'space', emoji: ['🚀', '🪐', '⭐'], fill: WallpaperGradients[11], layout: 'scatter' },
+  { name: 'tropical', emoji: ['🌴', '🍍'], fill: WallpaperGradients[4], layout: 'rings' },
+  { name: 'sweets', emoji: ['🍩', '🧁', '🍭'], fill: WallpaperGradients[1], layout: 'scatter' },
+  { name: 'pets', emoji: ['🐶', '🐱'], fill: WallpaperGradients[6], layout: 'grid' },
+  { name: 'party', emoji: ['🎉', '🎈', '✨'], fill: WallpaperGradients[3], layout: 'rings' },
+] as const;
+
+/** The Color source's ready-made wallpapers; Customize opens the colour picker. */
+export const ColorPresets = [
+  { name: 'sunset', fill: WallpaperGradients[6] },
+  { name: 'sky', fill: WallpaperGradients[5] },
+  { name: 'blush', fill: WallpaperGradients[0] },
+  { name: 'forest', fill: WallpaperGradients[4] },
+  { name: 'night', fill: WallpaperGradients[11] },
+  { name: 'graphite', fill: '#1c1c1e' },
+] as const;

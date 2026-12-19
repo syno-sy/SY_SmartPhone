@@ -35,6 +35,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  /* A tall sheet stops below the Dynamic Island, so its grabber stays visible. */
+  max-height: calc(100% - 64 * var(--u));
   overflow: hidden;
   border-radius: calc(34 * var(--u)) calc(34 * var(--u))
     calc(var(--pd-screen-radius) - var(--pd-bleed)) calc(var(--pd-screen-radius) - var(--pd-bleed));

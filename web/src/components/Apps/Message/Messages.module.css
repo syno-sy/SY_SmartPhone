@@ -222,7 +222,6 @@
   transition:
     background-color 0.15s,
     padding 0.22s cubic-bezier(0.32, 0.72, 0, 1);
-  animation: rowIn 0.34s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 
   &::after {
     content: '';
@@ -563,7 +562,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
-  animation: bubbleIn 0.24s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation: bubbleIn 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 
   .item[data-own] & {
     background: var(--m-out);
@@ -604,7 +603,7 @@
   overflow: hidden;
   border-radius: calc(18 * var(--u));
   background: var(--m-card);
-  animation: bubbleIn 0.24s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation: bubbleIn 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 
   & img,
   & video {
@@ -624,7 +623,7 @@
   border-radius: calc(20 * var(--u));
   background: var(--m-card);
   box-shadow: inset 0 0 0 1px var(--m-line);
-  animation: bubbleIn 0.24s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  animation: bubbleIn 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 .cardRow {
@@ -896,7 +895,6 @@
   padding: calc(8 * var(--u)) calc(20 * var(--u));
   text-align: left;
   transition: background-color 0.15s;
-  animation: rowIn 0.3s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 
   &:active {
     background: var(--m-soft);
@@ -981,17 +979,10 @@
   }
 }
 
-@keyframes rowIn {
-  from {
-    opacity: 0;
-    transform: translateY(calc(8 * var(--u)));
-  }
-}
-
 @keyframes bubbleIn {
   from {
     opacity: 0;
-    transform: translateY(calc(6 * var(--u))) scale(0.98);
+    transform: translateY(calc(8 * var(--u)));
   }
 }
 
@@ -1816,6 +1807,18 @@
   & .panelSearch {
     margin-top: calc(8 * var(--u));
   }
+
+  &[data-embedded] {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
+  }
+
+  &[data-embedded] .panelSearch {
+    margin-top: 0;
+  }
 }
 
 .panelGrip {
@@ -1920,7 +1923,6 @@
   border-radius: calc(16 * var(--u));
   background: var(--m-field);
   text-align: left;
-  animation: rowIn 0.28s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 }
 
 .groupIcon {
@@ -2069,10 +2071,6 @@
     right: 0;
     height: 1px;
     background: var(--m-line);
-  }
-
-  .groupList > & {
-    animation: rowIn 0.28s cubic-bezier(0.32, 0.72, 0, 1) backwards;
   }
 }
 

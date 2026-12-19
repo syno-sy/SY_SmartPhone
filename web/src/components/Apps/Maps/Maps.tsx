@@ -208,7 +208,7 @@ function MapScreen({ number }: { number: string }) {
               </Text>
             )}
             {pins.map((pin) => (
-              <Group key={pin.id} wrap="nowrap">
+              <Group data-fade-up key={pin.id} wrap="nowrap">
                 <UnstyledButton flex={1} miw={0} onClick={() => select(pin)}>
                   <Group wrap="nowrap">
                     <Icon icon="solar:map-point-bold" color="#ef5046" />

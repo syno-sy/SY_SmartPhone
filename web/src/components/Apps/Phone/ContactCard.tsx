@@ -83,7 +83,7 @@ export default function ContactCard({
       {history.length > 0 && (
         <>
           <p className={classes.label}>{t('phone.recentCalls')}</p>
-          <div className={classes.groupCard}>
+          <div data-fade-up className={classes.groupCard}>
             {history.map((call, index) => (
               <div
                 key={call.id ?? index}

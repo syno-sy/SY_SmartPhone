@@ -206,6 +206,7 @@ export default function AppStore() {
   function row(app: StoreApp, rank?: number) {
     return (
       <Group
+        data-fade-up
         key={app.id}
         wrap="nowrap"
         gap={u(14)}

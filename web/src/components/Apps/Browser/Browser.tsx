@@ -172,7 +172,7 @@ function Session({ owner, offline }: { owner: string; offline: boolean }) {
   }
   function row(link: string, removable = false) {
     return (
-      <Group key={link} wrap="nowrap" gap={u(8)} className={classes.row}>
+      <Group data-fade-up key={link} wrap="nowrap" gap={u(8)} className={classes.row}>
         <UnstyledButton flex={1} miw={0} onClick={() => open(link)}>
           <Group wrap="nowrap" gap={u(12)}>
             {tile(link)}

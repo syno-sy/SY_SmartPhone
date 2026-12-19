@@ -12,11 +12,10 @@ const timeFormats = {
   '12': new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: true }),
   '24': new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }),
 };
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-});
+const dateFormats = {
+  long: new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
+  short: new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
+};
 
 /** Minute-precision key: the phone shows no seconds, so a new second must not re-render it. */
 const minuteOf = (date: Date) => Math.floor(date.getTime() / 60000);
@@ -30,13 +29,14 @@ function formatGameTimeLabel(hours: number, minutes: number, hour12: boolean): s
   return `${String(h).padStart(2, '0')}:${m}`;
 }
 
-function formatGameDateLabel(dayOfWeek: number): string {
+function formatGameDateLabel(dayOfWeek: number, short: boolean): string {
   const dayIndex = Math.max(0, Math.min(6, Math.floor(dayOfWeek)));
-  return WEEKDAYS[dayIndex] ?? 'Unknown';
+  const day = WEEKDAYS[dayIndex] ?? 'Unknown';
+  return short ? day.slice(0, 3) : day;
 }
 
 export function usePhoneTime() {
-  const { timeDisplay, timeFormat } = usePhoneUiConfigStore();
+  const { timeDisplay, timeFormat, dateFormat } = usePhoneUiConfigStore();
   const hour12 = timeFormat === '12';
   const [gameTime, setGameTime] = useState<GameTimePayload>({ hours: 0, minutes: 0, dayOfWeek: 0 });
   const [localDate, setLocalDate] = useState(() => new Date());
@@ -72,7 +72,7 @@ export function usePhoneTime() {
       return {
         hour12,
         timeLabel: formatGameTimeLabel(gameTime.hours ?? 0, gameTime.minutes ?? 0, hour12),
-        dateLabel: formatGameDateLabel(gameTime.dayOfWeek ?? 0),
+        dateLabel: formatGameDateLabel(gameTime.dayOfWeek ?? 0, dateFormat === 'short'),
         hours: gameTime.hours ?? 0,
         minutes: gameTime.minutes ?? 0,
       };
@@ -80,9 +80,17 @@ export function usePhoneTime() {
     return {
       hour12,
       timeLabel: timeFormats[hour12 ? '12' : '24'].format(localDate),
-      dateLabel: dateFormat.format(localDate),
+      dateLabel: dateFormats[dateFormat].format(localDate),
       hours: localDate.getHours(),
       minutes: localDate.getMinutes(),
     };
-  }, [timeDisplay, hour12, gameTime.hours, gameTime.minutes, gameTime.dayOfWeek, localDate]);
+  }, [
+    timeDisplay,
+    hour12,
+    dateFormat,
+    gameTime.hours,
+    gameTime.minutes,
+    gameTime.dayOfWeek,
+    localDate,
+  ]);
 }

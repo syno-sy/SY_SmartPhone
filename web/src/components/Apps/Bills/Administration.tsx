@@ -5,8 +5,8 @@ import { useStackNav } from '../../../hooks/useStackNav';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
-import { fetchNui } from '../../../utils/fetchNui';
 import { lpx } from '../../../theme/theme';
+import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PaymentDrawer } from '../../PaymentDrawer/PaymentDrawer';
@@ -715,7 +715,7 @@ export default function Administration({
               <strong className={classes.receiptAmount}>{money(total + vat)}</strong>
             </div>
             <SettingsSection label={label('charges')}>
-              <div className={classes.list}>
+              <div data-fade-up className={classes.list}>
                 {lines.map((l, i) => (
                   <div key={i} className={classes.line}>
                     <span>{l.reason}</span>
@@ -765,7 +765,7 @@ export default function Administration({
           <>
             {input}
             <SettingsSection label={label(page)} aside={money(totalDue(visible))}>
-              <div className={classes.list}>
+              <div data-fade-up className={classes.list}>
                 {!visible.length && empty}
                 {visible.map((b) => {
                   const who = b.customer ?? b.issuer;
@@ -852,7 +852,7 @@ export default function Administration({
               </span>
             </section>
             <SettingsSection label={label('leaders')}>
-              <div className={classes.list}>
+              <div data-fade-up className={classes.list}>
                 {!ranked.length && empty}
                 {ranked.map(([name, value], i) => (
                   <div key={name} className={classes.row}>
@@ -928,7 +928,7 @@ export default function Administration({
             </div>
             <SettingsSection label={label('activity')}>
               {input}
-              <div className={classes.list}>
+              <div data-fade-up className={classes.list}>
                 {(() => {
                   const moves = [
                     ...(data.activity ?? []),

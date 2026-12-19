@@ -80,7 +80,7 @@ export default function PhoneVoicemail({
 
       <PhoneScrollArea className={classes.scroll} classNames={{ viewport: classes.scrollViewport }}>
         {voicemails.length > 0 && (
-          <div className={classes.card}>
+          <div data-fade-up className={classes.card}>
             {voicemails.map((voicemail, index) => {
               const known = voicemail.phone ? findContact(contacts, voicemail.phone) : undefined;
               const name = voicemail.hidden

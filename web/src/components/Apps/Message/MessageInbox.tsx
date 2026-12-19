@@ -229,6 +229,7 @@ export default function MessageInbox({
                 const isSelected = selected.has(channel.id);
                 return (
                   <UnstyledButton
+                    data-fade-up
                     key={channel.id}
                     className={classes.row}
                     data-edit={editing || undefined}

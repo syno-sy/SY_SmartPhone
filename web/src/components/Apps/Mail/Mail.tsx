@@ -390,6 +390,7 @@ export default function Mail() {
       )}
       {shown.map((row) => (
         <UnstyledButton
+          data-fade-up
           key={row.id}
           className={classes.row}
           onClick={() => open(row)}

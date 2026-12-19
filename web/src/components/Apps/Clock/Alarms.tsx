@@ -95,6 +95,7 @@ export default function Alarms() {
               now.hours * 60 + now.minutes + Math.ceil((snooze.until - Date.now()) / 60000);
             return (
               <div
+                data-fade-up
                 key={alarm.id}
                 className={classes.alarm}
                 data-off={!alarm.enabled || undefined}

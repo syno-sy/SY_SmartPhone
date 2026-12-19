@@ -435,7 +435,12 @@ function List({
             const time = playback.timeOf(memo);
             const checked = selected?.has(memo.id);
             return (
-              <div key={memo.id} className={classes.card} data-checked={checked || undefined}>
+              <div
+                data-fade-up
+                key={memo.id}
+                className={classes.card}
+                data-checked={checked || undefined}
+              >
                 <UnstyledButton
                   className={classes.cardMain}
                   onPointerDown={() => holdStart(memo)}

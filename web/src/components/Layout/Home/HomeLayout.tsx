@@ -71,8 +71,8 @@ const APP_WINDOW_EASE = 'ease-in-out';
 
 type AppScreen = {
   id: string;
-  /** from = mounted at scale 0, open = growing or shown, closing = shrinking into the icon. */
-  phase: 'from' | 'open' | 'closing';
+  /** from = mounted at scale 0, open = growing, shown = fully open with no transform, closing = shrinking into the icon. */
+  phase: 'from' | 'open' | 'shown' | 'closing';
   opened: boolean;
   /** transform-origin: the icon's centre, as a percentage of the app window. */
   origin: string;
@@ -376,15 +376,18 @@ export default function HomeLayout({
     );
   }, [appScreen?.phase]);
 
-  // Unmount once the window has shrunk away (the timer covers a missed transitionend).
-  const closingDone = useCallback(() => {
-    setAppScreen((current) => (current?.phase === 'closing' ? null : current));
+  // After the grow, drop the transform; after the shrink, unmount (the timer covers a missed transitionend).
+  const transitionDone = useCallback(() => {
+    setAppScreen((current) => {
+      if (current?.phase === 'open') return { ...current, phase: 'shown' };
+      return current?.phase === 'closing' ? null : current;
+    });
   }, []);
   useEffect(() => {
-    if (appScreen?.phase !== 'closing') return;
-    const id = window.setTimeout(closingDone, reduceMotion ? 0 : APP_WINDOW_MS + 500);
+    if (appScreen?.phase !== 'open' && appScreen?.phase !== 'closing') return;
+    const id = window.setTimeout(transitionDone, reduceMotion ? 0 : APP_WINDOW_MS + 500);
     return () => window.clearTimeout(id);
-  }, [appScreen?.phase, closingDone, reduceMotion]);
+  }, [appScreen?.phase, transitionDone, reduceMotion]);
 
   function onPointerDown(ev: React.PointerEvent) {
     if (dragging || hasAppOverlay) return;
@@ -576,7 +579,14 @@ export default function HomeLayout({
               padding: appInset,
               pointerEvents: appScreen.opened ? undefined : 'none',
               transformOrigin: appScreen.origin,
-              transform: appScreen.phase === 'open' ? 'scale(1)' : 'scale(0)',
+              // A layer kept for the animation is drawn at the small size and blurs text, so only keep it while moving.
+              transform:
+                appScreen.phase === 'shown'
+                  ? 'none'
+                  : appScreen.phase === 'open'
+                    ? 'scale(1)'
+                    : 'scale(0)',
+              willChange: appScreen.phase === 'shown' ? 'auto' : 'transform, opacity',
               opacity: appScreen.phase === 'from' ? 0 : 1,
               transition:
                 reduceMotion || appScreen.phase === 'from'
@@ -585,7 +595,7 @@ export default function HomeLayout({
             }}
             onTransitionEnd={(event) => {
               if (event.target === event.currentTarget && event.propertyName === 'transform') {
-                closingDone();
+                transitionDone();
               }
             }}
           >

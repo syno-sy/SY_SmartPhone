@@ -248,6 +248,7 @@ function Agenda({ storage }: { storage: string }) {
               )}
               {rows.map((e) => (
                 <UnstyledButton
+                  data-fade-up
                   key={e.id}
                   disabled={shared.includes(e)}
                   onClick={() => edit(e)}

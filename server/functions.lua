@@ -167,6 +167,11 @@ local DEFAULT_NOTIFICATION_TABLE_NAME = 'sy_smartphone_notifications'
 local NOTIFICATION_TABLE_NAME = DEFAULT_NOTIFICATION_TABLE_NAME
 local PIN_LENGTH = 4
 
+---@class SYLockClock The lock-screen clock look (web/src/utils/lockClock.ts)
+---@field font string classic, rounded, serif or stencil
+---@field weight integer 300 to 700
+---@field color string #rrggbb
+
 ---@class SYPhoneSettings
 ---@field storeApps string[]
 ---@field customRingtones? {id:string,name:string,url:string}[]
@@ -178,6 +183,7 @@ local PIN_LENGTH = 4
 ---@field phoneLang string
 ---@field timeDisplay string
 ---@field timeFormat string
+---@field dateFormat string long or short
 ---@field appearanceAuto boolean
 ---@field notificationSound boolean
 ---@field notificationsOff boolean
@@ -187,6 +193,7 @@ local PIN_LENGTH = 4
 ---@field customIcons table<string,string>
 ---@field alarms table[]
 ---@field widgets table<string, boolean>
+---@field lockClock SYLockClock
 ---@field phonePosition { x: number, y: number }
 ---@field facePass boolean
 ---@field islandZoo boolean
@@ -201,13 +208,14 @@ local PIN_LENGTH = 4
 ---@field quickControls table<string, boolean>
 ---@field phoneAccount SYPhoneAccount
 local BASE_DEFAULT_CONFIG = {
-    wallpaperSrc = './img/backgrounds/b7.png',
+    wallpaperSrc = './img/backgrounds/sy_aurora.webp',
     brightness = 100,
     volume = 100,
     phoneScale = 0.9,
     phoneLang = Config.Locale or 'en',
     timeDisplay = 'local',
     timeFormat = '24',
+    dateFormat = 'long',
     appearanceAuto = false,
     notificationSound = true,
     notificationsOff = false,
@@ -217,6 +225,7 @@ local BASE_DEFAULT_CONFIG = {
     customIcons = {},
     alarms = {},
     widgets = { weather = true, clock = false, calendar = false, music = false, wallet = false, battery = false },
+    lockClock = { font = 'classic', weight = 500, color = '#ffffff' },
     phonePosition = { x = 1, y = 1 },
     facePass = false,
     islandZoo = true,
@@ -527,11 +536,31 @@ local function normalizeRingtone(value, fallback, custom)
     return 'default'
 end
 
+local LOCK_CLOCK_FONTS = { classic = true, rounded = true, serif = true, stencil = true }
+
+--- The lock-screen clock font, weight and colour; anything invalid keeps the fallback.
+---@param value any
+---@param fallback? SYLockClock
+---@return SYLockClock
+local function normalizeLockClock(value, fallback)
+    fallback = type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG.lockClock
+    if type(value) ~= 'table' then value = {} end
+    local weight = type(value.weight) == 'number' and math.tointeger(value.weight)
+    local color = type(value.color) == 'string' and value.color:match('^#%x%x%x%x%x%x$')
+    return {
+        font = LOCK_CLOCK_FONTS[value.font] and value.font or fallback.font,
+        weight = weight and weight >= 300 and weight <= 700 and weight % 100 == 0 and weight or fallback.weight,
+        color = color and color:lower() or fallback.color,
+    }
+end
+
 ---@param base table
 ---@param value any
 local function normalizePrefs(base, value)
     base.timeFormat = (value.timeFormat == '12' or value.timeFormat == '24') and value.timeFormat or base.timeFormat or
         '24'
+    base.dateFormat = (value.dateFormat == 'long' or value.dateFormat == 'short') and value.dateFormat
+        or base.dateFormat or 'long'
     base.appearanceAuto = toBoolean(value.appearanceAuto, base.appearanceAuto == true)
     base.notificationSound = toBoolean(value.notificationSound, base.notificationSound ~= false)
     base.notificationsOff = toBoolean(value.notificationsOff, base.notificationsOff == true)
@@ -542,6 +571,7 @@ local function normalizePrefs(base, value)
     base.alarms = normalizeAlarms(value.alarms, base.alarms)
     base.customRingtones = normalizeCustomRingtones(value.customRingtones, base.customRingtones)
     base.ringtone = normalizeRingtone(value.ringtone, base.ringtone, base.customRingtones)
+    base.lockClock = normalizeLockClock(value.lockClock, base.lockClock)
 end
 
 --- Validate saved settings and fill missing values from the fallback.
@@ -579,7 +609,9 @@ local function normalizeConfig(value, fallback)
         return base
     end
 
-    if type(value.wallpaperSrc) == 'string' and value.wallpaperSrc ~= '' then
+    -- The old b1-b31 wallpapers were removed; anyone still on one gets the default.
+    if type(value.wallpaperSrc) == 'string' and value.wallpaperSrc ~= ''
+        and not value.wallpaperSrc:find('^%./img/backgrounds/b%d+%.png$') then
         base.wallpaperSrc = value.wallpaperSrc
     end
 

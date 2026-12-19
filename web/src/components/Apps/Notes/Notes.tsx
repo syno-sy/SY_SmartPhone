@@ -234,7 +234,7 @@ export default function Notes() {
         )}
 
         {groups.map(([key, group]) => (
-          <section key={key} className={classes.section} aria-label={t(key)}>
+          <section data-fade-up key={key} className={classes.section} aria-label={t(key)}>
             <p className={classes.sectionTitle}>{t(key)}</p>
             <Paper className={classes.group}>
               {group.map((note, index) => (

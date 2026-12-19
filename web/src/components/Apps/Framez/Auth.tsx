@@ -51,7 +51,7 @@ export async function auth(action: 'login' | 'signup' | 'logout' | 'check', fiel
             id: 6,
             username: fields.username,
             displayName: fields.displayName,
-            avatar: './img/backgrounds/b15.png',
+            avatar: './img/backgrounds/sy_orchid.webp',
           });
         }
         selectPreview(account?.id ?? 6);

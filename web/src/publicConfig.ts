@@ -5,7 +5,7 @@ import { isEnvBrowser } from './utils/misc';
 export const settings = {
   phoneFormat: import.meta.env.VITE_PHONE_FORMAT as { pattern: string; digitGroups: number[] },
   defaultProfilePhoto: import.meta.env.VITE_DEFAULT_PROFILE_PHOTO as string,
-  defaultBannerPhoto: './img/backgrounds/b7.png',
+  defaultBannerPhoto: './img/backgrounds/sy_aurora.webp',
   currency: '$',
   domain: '@sy.com',
   securityQuestion: 'What is the name of your first pet?',

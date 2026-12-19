@@ -117,10 +117,10 @@
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
-  background: #5ee7df;
+  background: var(--map-marker, #5ee7df);
   border: calc(3 * var(--u)) solid #0d0e11;
   box-shadow:
-    0 0 0 calc(2 * var(--u)) #5ee7df,
+    0 0 0 calc(2 * var(--u)) var(--map-marker, #5ee7df),
     0 2px 8px #0008;
   pointer-events: none;
 }

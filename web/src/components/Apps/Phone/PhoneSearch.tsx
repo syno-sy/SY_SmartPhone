@@ -44,6 +44,7 @@ export default function PhoneSearch({
           </div>
           {people.map((contact) => (
             <button
+              data-fade-up
               key={contact.number}
               type="button"
               className={classes.searchRow}
@@ -82,6 +83,7 @@ export default function PhoneSearch({
             const name = findContact(contacts, call.number)?.name ?? call.number;
             return (
               <button
+                data-fade-up
                 key={call.number}
                 type="button"
                 className={classes.searchRow}

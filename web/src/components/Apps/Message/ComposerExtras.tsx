@@ -49,7 +49,14 @@ export function PendingMediaRail({
 }
 
 /** Emoji grid with search and a category bar, shown under the composer. */
-export function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }) {
+/** `embedded`: inside another sheet, so no grip, rounded top or sheet background of its own. */
+export function EmojiPanel({
+  onPick,
+  embedded,
+}: {
+  onPick: (emoji: string) => void;
+  embedded?: boolean;
+}) {
   const { t } = useLocales();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(EMOJI_CATEGORIES[0].key);
@@ -59,8 +66,12 @@ export function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }) {
   const list = query.trim() ? results : current.items.map((item) => item.emoji);
 
   return (
-    <section className={`${classes.panel} ${classes.emojiPanel}`} aria-label={t('message.emoji')}>
-      <span className={classes.panelGrip} aria-hidden />
+    <section
+      className={`${classes.panel} ${classes.emojiPanel}`}
+      data-embedded={embedded || undefined}
+      aria-label={t('message.emoji')}
+    >
+      {!embedded && <span className={classes.panelGrip} aria-hidden />}
       <label className={classes.panelSearch}>
         <Icon icon="mingcute:search-line" />
         <input

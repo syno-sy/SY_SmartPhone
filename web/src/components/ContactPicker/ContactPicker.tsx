@@ -151,7 +151,7 @@ export function ContactPicker({
       )}
 
       {sections.map(([letter, list]) => (
-        <section key={letter} className={classes.section}>
+        <section data-fade-up key={letter} className={classes.section}>
           <p className={`${classes.label} ${classes.letter}`}>{letter}</p>
           <div className={classes.group}>
             {list.map((contact) => (

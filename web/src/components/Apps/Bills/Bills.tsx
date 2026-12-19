@@ -335,7 +335,7 @@ export default function Bills() {
                     </section>
                   )}
                   {groups.map(([label, list]) => (
-                    <section key={label} className={classes.group}>
+                    <section data-fade-up key={label} className={classes.group}>
                       <h2 data-stage={key === 'paid' ? 'paid' : stageOf(list[0])}>{label}</h2>
                       <div className={classes.list}>
                         {list.map((b) => (

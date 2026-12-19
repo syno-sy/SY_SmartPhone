@@ -35,7 +35,7 @@ export function Row({
   children?: ReactNode;
 }) {
   return (
-    <Group wrap="nowrap" gap={u(10)}>
+    <Group data-fade-up wrap="nowrap" gap={u(10)}>
       <UnstyledButton flex={1} miw={0} onClick={onClick}>
         <Group gap={u(13)} wrap="nowrap">
           <MessageAvatar name={person.username} src={person.avatar} size={54} />

@@ -458,7 +458,7 @@ export default function Services() {
         <SettingsSection label={tr('reviews')} aside={reviews.length || undefined}>
           <Stack gap={u(10)}>
             {reviews.map((r) => (
-              <div key={r.id} className={css.panel}>
+              <div data-fade-up key={r.id} className={css.panel}>
                 <Group wrap="nowrap" gap={u(10)}>
                   <Avatar name={r.author} radius="xl" size={u(38)} />
                   <Box flex={1} miw={0}>
@@ -593,6 +593,7 @@ export default function Services() {
           </Group>
           {tickets.map((v) => (
             <UnstyledButton
+              data-fade-up
               key={v.id}
               className={css.ticket}
               data-status={v.status}

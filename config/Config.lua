@@ -79,7 +79,7 @@ Config                    = {}
 
 Config.Framework          = 'esx' -- esx, qbcore, qbox
 
-Config.Locale             = 'en'
+Config.Locale             = 'en' -- en, es, fr, de, bs, hu, pt-br, sv (locales/<code>.json); players can change it in Settings > Language
 
 Config.Currency           = '$' -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
 
@@ -223,7 +223,7 @@ for _, format in ipairs(Config.PhoneNumberFormats) do
 end
 
 Config.DefaultProfilePhoto = './img/app_details/default.png'
-Config.DefaultBannerPhoto  = './img/backgrounds/b7.png' -- Behind the header of Framez profiles
+Config.DefaultBannerPhoto  = './img/backgrounds/sy_aurora.webp' -- Behind the header of Framez profiles
 
 -- Allow players with a PIN to enable Face Pass in Settings.
 Config.FacePass            = true
