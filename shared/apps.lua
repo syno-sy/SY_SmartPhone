@@ -1,6 +1,9 @@
 -- The app list and App Store catalogue (config/*.json, which the web UI is built from too),
 -- and lookups over them. Settings are in config/Config.lua.
 
+--- Decode a catalogue from the resource configuration directory.
+---@param name string
+---@return table
 local function readConfig(name)
     local raw = LoadResourceFile(GetCurrentResourceName(), 'config/' .. name .. '.json')
     local data = raw and json.decode(raw)
@@ -22,6 +25,8 @@ for _, app in ipairs(Config.DefaultPhoneData.myapps) do
 end
 
 --- The app id for an id or a route such as '/messages'; nil when it is neither.
+---@param value any
+---@return string?
 function ResolvePhoneApp(value)
     local key = ToStrictString(value, 64)
     if not key then return nil end
@@ -30,6 +35,9 @@ function ResolvePhoneApp(value)
     return key
 end
 
+--- Check whether the app permits notifications in the default catalogue.
+---@param id? string
+---@return boolean
 function PhoneNotificationsAllowed(id)
     return notifications[id] ~= false
 end

@@ -25,6 +25,8 @@ MySQL.ready(function()
 end)
 
 -- Photos must be camera uploads, so a post never shows another site's picture.
+---@param list table
+---@return table[]?
 local function readPhotos(list)
     if type(list) ~= 'table' or #list > options.MaxPhotos then return nil end
     local photos = {}
@@ -35,6 +37,9 @@ local function readPhotos(list)
     return photos
 end
 
+---@param src integer
+---@param data table
+---@return table
 lib.callback.register('SY_SmartPhone:fetch', function(src, data)
     local errorResult = { error = true }
     if not ready or type(data) ~= 'table' then return errorResult end

@@ -8,16 +8,22 @@ local LOOP_REACH = 3.0
 
 local listeners = {} -- [source] = { [id] = { target, ... } }
 
+---@return number
 local function maxDistance()
     return math.max(1.0, tonumber(Config.Notifications.MaxDistance) or 8.0)
 end
 
 local clampVolume = ClampVolume
 
+---@param id string
+---@return boolean
 local function validId(id)
     return type(id) == 'string' and #id > 0 and #id <= 32
 end
 
+---@param source integer Server player ID.
+---@param range number
+---@return integer[]
 local function playersNear(source, range)
     local ped = GetPlayerPed(source)
     if not ped or ped == 0 then return {} end
@@ -35,6 +41,8 @@ local function playersNear(source, range)
     return result
 end
 
+---@param source integer Server player ID.
+---@param id string
 local function stopFor(source, id)
     local bySource = listeners[source]
     local targets = bySource and bySource[id]
@@ -46,6 +54,12 @@ local function stopFor(source, id)
 end
 
 --- Plays a whitelisted sound for the players near `source` (not for `source` itself).
+---@param source integer Server player ID.
+---@param id string
+---@param name string
+---@param volume number
+---@param loop boolean
+---@return boolean
 local function playNearby(source, id, name, volume, loop)
     if not validId(id) or not PhoneSounds[name] then return false end
 
@@ -68,12 +82,17 @@ local function playNearby(source, id, name, volume, loop)
     return true
 end
 
+---@param id string
+---@param name string
+---@param volume number
+---@param loop boolean
 RegisterNetEvent('SY_SmartPhone:server:sound:nearby', function(id, name, volume, loop)
     local src = source
     if TooSoon(src, 'soundNearby', 300) then return end
     playNearby(src, id, name, volume, loop == true)
 end)
 
+---@param id string
 RegisterNetEvent('SY_SmartPhone:server:sound:stopNearby', function(id)
     if validId(id) then stopFor(source, id) end
 end)
@@ -89,6 +108,10 @@ end)
 
 -- For other resources: exports.SY_SmartPhone:PlaySoundNearby(source, 'phone_notification', 0.5)
 -- The sound is played for the players near `source`, and for `source` too.
+---@param source integer
+---@param name string
+---@param volume number
+---@return boolean
 exports('PlaySoundNearby', function(source, name, volume)
     local target = tonumber(source)
     if not target or not PhoneSounds[name] then return false end

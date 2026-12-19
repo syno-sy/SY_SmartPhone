@@ -25,16 +25,18 @@ local normalizeTimestamp = NormalizeTimestamp
 
 
 
+---@param src integer Server player ID.
+---@return string?
 local function getPlayerIdentifier(src)
     return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
 end
 
-local function getPhoneBySource(src)
-    return SySmartPhone and SySmartPhone.GetPhoneBySource(src) or tostring(src)
-end
+local getPhoneBySource = SySmartPhone.GetPhoneBySource
 
 local getSourceByPhoneNumber = GetSourceByPhoneNumber
 
+---@param channels table
+---@return number
 local function countUnread(channels)
     if type(channels) ~= 'table' then
         return 0
@@ -53,6 +55,7 @@ end
 -- cleared_message_id: messages up to this id are deleted for this member.
 -- hidden: the conversation is deleted from this member's inbox until a new message.
 -- reactions (messages): JSON object of phone -> emoji, one reaction per person.
+--- Initialize message and channel storage.
 local function ensureTables()
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -123,6 +126,8 @@ end
 local REACTIONS = { ['❤️'] = true, ['👍'] = true, ['👎'] = true, ['😂'] = true, ['😮'] = true, ['😢'] = true }
 
 -- Stored as { [phone] = emoji }; sent to the UI as a list.
+---@param value any
+---@return table
 local function decodeReactions(value)
     if type(value) ~= 'string' or value == '' then return {} end
     local ok, decoded = pcall(json.decode, value)
@@ -138,6 +143,11 @@ local MESSAGE_COLUMNS = '`id`, `channel_id`, `sender_phone`, `content`, `type`, 
 
 -- One shape for every message. Sent to clients, a deleted message keeps only its place;
 -- `stored` keeps its content and reactions for server checks.
+--- Convert a database row into a message with deletion rules applied.
+---@param row table
+---@param fallbackChannelId? integer
+---@param stored? boolean
+---@return table
 local function toMessage(row, fallbackChannelId, stored)
     local messageType = normalizeMessageType(row.type)
     local deleted = tonumber(row.is_deleted) == 1
@@ -156,6 +166,9 @@ local function toMessage(row, fallbackChannelId, stored)
     }
 end
 
+---@param channelId integer Conversation ID.
+---@param phoneNumber SYPhoneNumber
+---@return table?
 local function fetchChannelForPhone(channelId, phoneNumber)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     if safeChannelId < 1 then
@@ -201,6 +214,9 @@ local function fetchChannelForPhone(channelId, phoneNumber)
     }
 end
 
+---@param phoneNumber SYPhoneNumber
+---@param limit integer
+---@return table[]
 local function fetchChannelsByPhone(phoneNumber, limit)
     local phone = toCleanString(phoneNumber)
     if not phone then
@@ -293,6 +309,10 @@ local function fetchChannelsByPhone(phoneNumber, limit)
 end
 
 -- phoneNumber (optional) hides the messages that member deleted.
+---@param channelId integer Conversation ID.
+---@param limit integer
+---@param phoneNumber SYPhoneNumber
+---@return table[]
 local function fetchMessagesByChannel(channelId, limit, phoneNumber)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     if safeChannelId < 1 then
@@ -320,6 +340,9 @@ local function fetchMessagesByChannel(channelId, limit, phoneNumber)
     return messages
 end
 
+---@param channelId integer Conversation ID.
+---@param phoneNumber SYPhoneNumber
+---@return boolean
 local function isChannelMember(channelId, phoneNumber)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     if safeChannelId < 1 then
@@ -339,6 +362,9 @@ local function isChannelMember(channelId, phoneNumber)
     return type(row) == 'table'
 end
 
+---@param channelId integer Conversation ID.
+---@param phoneNumber SYPhoneNumber
+---@return boolean updated, integer latestId
 local function markChannelAsRead(channelId, phoneNumber)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     if safeChannelId < 1 then
@@ -375,6 +401,9 @@ local function markChannelAsRead(channelId, phoneNumber)
     return true, latestId
 end
 
+---@param phoneA SYPhoneNumber
+---@param phoneB SYPhoneNumber
+---@return number?
 local function findPrivateChannel(phoneA, phoneB)
     local a = toCleanString(phoneA)
     local b = toCleanString(phoneB)
@@ -410,6 +439,8 @@ local function findPrivateChannel(phoneA, phoneB)
     return nil
 end
 
+---@param channelId integer Conversation ID.
+---@param phoneNumber SYPhoneNumber
 local function addChannelMember(channelId, phoneNumber)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     local phone = toCleanString(phoneNumber)
@@ -424,6 +455,9 @@ local function addChannelMember(channelId, phoneNumber)
     ]]):format(MEMBERS_TABLE), { safeChannelId, phone })
 end
 
+---@param phoneA SYPhoneNumber
+---@param phoneB SYPhoneNumber
+---@return number?
 local function createPrivateChannel(phoneA, phoneB)
     local a = toCleanString(phoneA)
     local b = toCleanString(phoneB)
@@ -447,6 +481,9 @@ local function createPrivateChannel(phoneA, phoneB)
     return channelId
 end
 
+---@param sourcePhone SYPhoneNumber
+---@param payload table
+---@return integer? channelId, string? error
 local function resolveChannelForSend(sourcePhone, payload)
     local senderPhone = toCleanString(sourcePhone)
     if not senderPhone then
@@ -488,6 +525,8 @@ local function resolveChannelForSend(sourcePhone, payload)
     return channelId, nil
 end
 
+---@param messageId integer
+---@return table?
 local function fetchMessageById(messageId)
     local safeMessageId = math.floor(tonumber(messageId) or 0)
     if safeMessageId < 1 then
@@ -503,6 +542,8 @@ local function fetchMessageById(messageId)
     return type(row) == 'table' and toMessage(row, nil, true) or nil
 end
 
+---@param value any
+---@return table?
 local function decodeObject(value)
     if type(value) == 'table' then return value end
     if type(value) ~= 'string' or value:sub(1, 1) ~= '{' then return nil end
@@ -510,16 +551,23 @@ local function decodeObject(value)
     return ok and type(decoded) == 'table' and decoded or nil
 end
 
+---@param value any
+---@return boolean
 local function isHttpUrl(value)
     return type(value) == 'string' and value:match('^https?://[^%s"\'<>]+$') ~= nil
 end
 
+---@param value any
+---@return number
 local function roundCoord(value)
     return math.floor(value * 100 + 0.5) / 100
 end
 
 -- Checks the content a client sent for a message type and rewrites it into the
 -- stored shape. Returns nil when the content is not valid for that type.
+---@param messageType string
+---@param rawContent string|table
+---@return string?
 local function sanitizeContent(messageType, rawContent)
     if messageType == 'text' or messageType == 'notes' or messageType == 'file' or messageType == 'audiofile' then
         return toOptionalString(rawContent, contentLimit('text'))
@@ -533,7 +581,7 @@ local function sanitizeContent(messageType, rawContent)
     if messageType == 'location' then
         local data = decodeObject(rawContent)
         local x, y, z = tonumber(data and data.x), tonumber(data and data.y), tonumber(data and data.z)
-        if not x or not y or math.abs(x) > 20000 or math.abs(y) > 20000 then return nil end
+        if not data or not x or not y or math.abs(x) > 20000 or math.abs(y) > 20000 then return nil end
         return json.encode({
             x = roundCoord(x),
             y = roundCoord(y),
@@ -553,7 +601,7 @@ local function sanitizeContent(messageType, rawContent)
     if messageType == 'audio' then
         local data = decodeObject(rawContent)
         local src = data and toOptionalString(data.src, contentLimit('audio') - 200)
-        if not src then return nil end
+        if not data or not src then return nil end
         local isData = src:match('^data:audio/[%w%-%.%+]+[%w;=%-%.]*;base64,[%w%+/=]+$') ~= nil
         if not isData and not isHttpUrl(src) then return nil end
         local duration = math.max(0, math.min(600, math.floor(tonumber(data.duration) or 0)))
@@ -566,6 +614,11 @@ end
 
 local getPrivatePeer
 
+---@param channelId integer Conversation ID.
+---@param senderPhone SYPhoneNumber
+---@param payload table
+---@param trusted? boolean
+---@return table?, string?
 local function writeMessage(channelId, senderPhone, payload, trusted)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     local sender = toCleanString(senderPhone)
@@ -641,6 +694,11 @@ local function writeMessage(channelId, senderPhone, payload, trusted)
 end
 
 -- silent = refresh members without a notification (e.g. after a delete).
+---@param channelId integer Conversation ID.
+---@param senderSource integer
+---@param senderPhone SYPhoneNumber
+---@param preview? string
+---@param silent? boolean
 local function notifyChannelMembers(channelId, senderSource, senderPhone, preview, silent)
     local safeChannelId = math.floor(tonumber(channelId) or 0)
     if safeChannelId < 1 then
@@ -702,6 +760,8 @@ local PREVIEW_LABELS = {
     notes = 'Note'
 }
 
+---@param messageRow table
+---@return string
 local function previewFor(messageRow)
     if messageRow.type == 'text' then
         return toOptionalString(messageRow.content, 500) or ''
@@ -717,11 +777,17 @@ local function previewFor(messageRow)
 end
 
 -- trusted = the content was built on the server and skips sanitizeContent.
+---@param source integer Server player ID.
+---@param payload table
+---@param senderPhone? SYPhoneNumber
+---@param trusted? boolean
+---@return table
 local function sendMessageForSource(source, payload, senderPhone, trusted)
     if PhoneQuick(source, 'airplaneMode') then
         return { ok = false, error = 'Turn off Airplane Mode to send messages.' }
     end
     senderPhone = senderPhone or getPhoneBySource(source)
+    if not senderPhone then return { ok = false, error = 'Phone unavailable.' } end
     local channelId, channelError = resolveChannelForSend(senderPhone, payload)
     if not channelId then
         return {
@@ -757,9 +823,26 @@ local function sendMessageForSource(source, payload, senderPhone, trusted)
     }
 end
 
-lib.callback.register('SY_SmartPhone:server:message:GetChannels', function(source, payload)
+--- Require a routable phone before dispatching a Messages request.
+---@param action string
+---@param handler fun(source: integer, payload: table, phone: SYPhoneNumber): table
+local function registerPhoneCallback(action, handler)
+    ---@param source integer
+    ---@param payload table
+    ---@return table
+    lib.callback.register('SY_SmartPhone:server:message:' .. action, function(source, payload)
+        local phone = getPhoneBySource(source)
+        if not phone then return { ok = false, error = 'Phone unavailable.' } end
+        return handler(source, payload, phone)
+    end)
+end
+
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('GetChannels', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
-    local phone = getPhoneBySource(source) or tostring(source)
 
     local channels = fetchChannelsByPhone(phone, data.limit)
 
@@ -771,7 +854,11 @@ lib.callback.register('SY_SmartPhone:server:message:GetChannels', function(sourc
     }
 end)
 
-lib.callback.register('SY_SmartPhone:server:message:GetMessages', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('GetMessages', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId or data.channel_id) or 0)
     if channelId < 1 then
@@ -781,7 +868,6 @@ lib.callback.register('SY_SmartPhone:server:message:GetMessages', function(sourc
         }
     end
 
-    local phone = getPhoneBySource(source) or tostring(source)
     if not isChannelMember(channelId, phone) then
         return {
             ok = false,
@@ -808,7 +894,11 @@ lib.callback.register('SY_SmartPhone:server:message:GetMessages', function(sourc
     }
 end)
 
-lib.callback.register('SY_SmartPhone:server:message:MarkRead', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('MarkRead', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId or data.channel_id) or 0)
     if channelId < 1 then
@@ -818,7 +908,6 @@ lib.callback.register('SY_SmartPhone:server:message:MarkRead', function(source, 
         }
     end
 
-    local phone = getPhoneBySource(source) or tostring(source)
     local ok = markChannelAsRead(channelId, phone)
     if not ok then
         return {
@@ -836,16 +925,23 @@ lib.callback.register('SY_SmartPhone:server:message:MarkRead', function(source, 
     }
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('SY_SmartPhone:server:message:Send', function(source, payload)
     return sendMessageForSource(source, payload)
 end)
 
+---@param source integer
+---@param target integer
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:message:ShareContact', function(source, target)
     if not CanShareWith(source, target) then return false end
     if not getPlayerIdentifier(source) or not getPlayerIdentifier(target) then return false end
 
     local senderPhone = getPhoneBySource(source)
     local targetPhone = getPhoneBySource(target)
+    if not senderPhone or not targetPhone then return false end
 
     return OfferSDrop(source, target, 'contact', {}, function()
         sendMessageForSource(source, {
@@ -858,11 +954,15 @@ end)
 
 -- Money ----------------------------------------------------------------------
 
+---@return boolean
 local function bankAvailable()
     return Framework ~= nil and Framework.GetBankBalance ~= nil
         and Framework.RemoveBankMoney ~= nil and Framework.AddBankMoney ~= nil
 end
 
+--- Read the bank balance and handle provider failures.
+---@param src integer Server player ID.
+---@return number?
 local function getBankBalance(src)
     if not bankAvailable() then return nil end
     local ok, balance = pcall(Framework.GetBankBalance, src)
@@ -873,8 +973,19 @@ end
 -- framework, offline straight into their saved bank (Framework.AddOfflineBankMoney). Refunds on failure.
 -- shortcut: an owner who logs in mid-transfer can have the offline credit overwritten by their
 -- first save; rare, upgrade by queueing credits for login if it ever matters.
-local function performTransfer(fromSrc, toPhone, amount, reason)
-    local toSrc = getSourceByPhoneNumber(toPhone)
+--- Debit the sender, credit the destination and reverse failed credits.
+---@param fromSrc integer
+---@param toPhone SYPhoneNumber
+---@param amount number
+---@param reason string Transaction description.
+---@param sender string
+---@param phone SYPhoneNumber
+---@return boolean, string?
+local function performTransfer(fromSrc, toPhone, amount, reason, sender, phone)
+    local toSrc, ambiguous = getSourceByPhoneNumber(toPhone)
+    if ambiguous or toSrc == fromSrc or Framework.GetCharacterId(fromSrc) ~= sender or GetOwnPhoneKey(fromSrc) ~= phone then
+        return false, 'The recipient is not available.'
+    end
     if not toSrc and not Framework.AddOfflineBankMoney then return false, 'The recipient is not available.' end
 
     local balance = getBankBalance(fromSrc)
@@ -891,27 +1002,31 @@ local function performTransfer(fromSrc, toPhone, amount, reason)
         okAdd, added = pcall(Framework.AddOfflineBankMoney, toPhone, amount)
     end
     if not okAdd or not added then
-        pcall(Framework.AddBankMoney, fromSrc, amount, reason)
+        local ok, refunded = pcall(Framework.RefundBank, fromSrc, sender, amount, reason)
+        if not ok or not refunded then print('[SY_SmartPhone] Failed transfer needs refund reconciliation') end
         return false, 'Payment failed.'
     end
 
     PhoneLog('bank', fromSrc, 'Transfer completed: ' .. amount)
     -- The Bank app's history. A failed log must not undo money that already moved.
-    local fromPhone = GetOwnPhoneKey(fromSrc)
-    if fromPhone then
-        local logged, logError = pcall(MySQL.insert.await,
-            ('INSERT INTO `%s` (`from_phone`, `to_phone`, `amount`) VALUES (?, ?, ?)'):format(TRANSFERS_TABLE),
-            { fromPhone, toPhoneKey(toPhone), amount })
-        if not logged then print(('[SY_SmartPhone] Bank history not saved: %s'):format(logError)) end
-    end
+    local logged, logError = pcall(MySQL.insert.await,
+        ('INSERT INTO `%s` (`from_phone`, `to_phone`, `amount`) VALUES (?, ?, ?)'):format(TRANSFERS_TABLE),
+        { phone, toPhoneKey(toPhone), amount })
+    if not logged then print(('[SY_SmartPhone] Bank history not saved: %s'):format(logError)) end
 
     return true, nil
 end
 
 local transferring = {}
+---@param fromSrc integer
+---@param toPhone SYPhoneNumber
+---@param amount integer
+---@param reason string Transaction description.
+---@return boolean, string?
 local function transferBank(fromSrc, toPhone, amount, reason)
     local phone = GetOwnPhoneKey(fromSrc)
-    if not phone or transferring[phone] then return false, 'Bank is unavailable.' end
+    local sender = Framework.GetCharacterId(fromSrc)
+    if not sender or not phone or transferring[phone] then return false, 'Bank is unavailable.' end
     transferring[phone] = true
     local ok, paid, err = pcall(function()
         local limits = Config.Bank.TransferLimits
@@ -928,13 +1043,16 @@ local function transferBank(fromSrc, toPhone, amount, reason)
             end
         end
         if GetOwnPhoneKey(fromSrc) ~= phone then return false, 'Bank is unavailable.' end
-        return performTransfer(fromSrc, toPhone, amount, reason)
+        return performTransfer(fromSrc, toPhone, amount, reason, sender, phone)
     end)
     transferring[phone] = nil
     if not ok then return false, 'Bank is unavailable.' end
     return paid, err
 end
 
+--- Reject amounts outside the supported transfer range.
+---@param value any
+---@return number?
 local function normalizeAmount(value)
     local amount = math.floor(tonumber(value) or 0)
     if amount < 1 or amount > MAX_MONEY_AMOUNT then return nil end
@@ -942,6 +1060,10 @@ local function normalizeAmount(value)
 end
 
 -- Returns the other member of a private channel, or nil for groups.
+--- Resolve the other member of a private conversation.
+---@param channelId integer Conversation ID.
+---@param phone SYPhoneNumber
+---@return string?
 function getPrivatePeer(channelId, phone)
     local channel = MySQL.single.await(
         ('SELECT `type` FROM `%s` WHERE `id` = ? LIMIT 1'):format(CHANNELS_TABLE),
@@ -963,6 +1085,8 @@ function getPrivatePeer(channelId, phone)
     return nil
 end
 
+---@param source integer
+---@return table
 lib.callback.register('SY_SmartPhone:server:message:GetBalance', function(source)
     local balance = getBankBalance(source)
     return { ok = balance ~= nil, balance = balance }
@@ -970,11 +1094,13 @@ end)
 
 -- Bank app. shortcut: history holds phone transfers only (not ATM, salary or other resources),
 -- newest 100; add paging or a framework hook if players need more.
+---@param source integer
+---@return table
 lib.callback.register('SY_SmartPhone:server:bank:GetData', function(source)
     local balance = getBankBalance(source)
     if not balance then return { ok = false } end
     local phone = GetOwnPhoneKey(source)
-    -- A player without a number can still see the balance and send.
+    -- Balance is available before phone setup. Transfers require a real number.
     if not phone then return { ok = true, balance = balance, history = {} } end
 
     local rows = MySQL.query.await(([[
@@ -997,6 +1123,9 @@ lib.callback.register('SY_SmartPhone:server:bank:GetData', function(source)
     return { ok = true, balance = balance, history = history }
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('SY_SmartPhone:server:bank:Transfer', function(source, payload)
     if TooSoon(source, 'bankTransfer', 1000) then return { ok = false, error = 'Payment failed.' } end
 
@@ -1017,6 +1146,9 @@ lib.callback.register('SY_SmartPhone:server:bank:Transfer', function(source, pay
     return { ok = true, balance = getBankBalance(source) }
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('SY_SmartPhone:server:message:SendMoney', function(source, payload)
     local data = type(payload) == 'table' and payload or {}
     local kind = data.kind == 'request' and 'request' or 'send'
@@ -1029,6 +1161,7 @@ lib.callback.register('SY_SmartPhone:server:message:SendMoney', function(source,
     end
 
     local senderPhone = getPhoneBySource(source)
+    if not senderPhone then return { ok = false, error = 'Phone unavailable.' } end
     local channelId, channelError = resolveChannelForSend(senderPhone, data)
     if not channelId then
         return { ok = false, error = channelError or 'Invalid channel.' }
@@ -1056,6 +1189,9 @@ lib.callback.register('SY_SmartPhone:server:message:SendMoney', function(source,
     return response
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('SY_SmartPhone:server:message:PayRequest', function(source, payload)
     local data = type(payload) == 'table' and payload or {}
     local row = fetchMessageById(data.messageId)
@@ -1065,7 +1201,7 @@ lib.callback.register('SY_SmartPhone:server:message:PayRequest', function(source
 
     local request = decodeObject(row.content)
     local amount = request and normalizeAmount(request.amount)
-    if not amount or request.kind ~= 'request' then
+    if not request or not amount or request.kind ~= 'request' then
         return { ok = false, error = 'Request not found.' }
     end
     if request.status ~= 'pending' then
@@ -1073,6 +1209,7 @@ lib.callback.register('SY_SmartPhone:server:message:PayRequest', function(source
     end
 
     local payerPhone = getPhoneBySource(source)
+    if not payerPhone then return { ok = false, error = 'Phone unavailable.' } end
     if not isChannelMember(row.channel_id, payerPhone) or toPhoneKey(payerPhone) == toPhoneKey(row.sender_phone) then
         return { ok = false, error = 'You cannot pay this request.' }
     end
@@ -1120,6 +1257,10 @@ end)
 
 -- Removes one of your own messages for everyone in the chat.
 -- After a message is edited: refresh the other members quietly and answer with the thread and inbox.
+---@param source integer Server player ID.
+---@param phone SYPhoneNumber
+---@param channelId integer Conversation ID.
+---@return table
 local function refreshThread(source, phone, channelId)
     notifyChannelMembers(channelId, source, phone, nil, true)
 
@@ -1134,10 +1275,13 @@ local function refreshThread(source, phone, channelId)
     }
 end
 
-lib.callback.register('SY_SmartPhone:server:message:DeleteMessage', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('DeleteMessage', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local row = fetchMessageById(data.messageId)
-    local phone = getPhoneBySource(source)
     if not row or row.is_deleted == 1 or toPhoneKey(row.sender_phone) ~= toPhoneKey(phone) then
         return { ok = false, error = 'You can only delete your own messages.' }
     end
@@ -1161,12 +1305,15 @@ end)
 -- Reactions -------------------------------------------------------------------
 
 -- One reaction per person: the same emoji again removes it, another replaces it.
-lib.callback.register('SY_SmartPhone:server:message:React', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('React', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
-    local phone = getPhoneBySource(source)
     local emoji = data.emoji
     local row = fetchMessageById(data.messageId)
-    if not phone or not REACTIONS[emoji] or not row or row.is_deleted == 1 then
+    if not REACTIONS[emoji] or not row or row.is_deleted == 1 then
         return { ok = false, error = 'Cannot react to this message.' }
     end
     if not isChannelMember(row.channel_id, phone) then
@@ -1198,11 +1345,14 @@ end)
 local MAX_FORWARD_TARGETS = 10
 
 -- Copies a message into other conversations of yours, marked as forwarded.
-lib.callback.register('SY_SmartPhone:server:message:Forward', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('Forward', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
-    local phone = getPhoneBySource(source)
     local row = fetchMessageById(data.messageId)
-    if not phone or not row or row.is_deleted == 1 or row.type == 'money' or not row.content then
+    if not row or row.is_deleted == 1 or row.type == 'money' or not row.content then
         return { ok = false, error = 'This message cannot be forwarded.' }
     end
     if not isChannelMember(row.channel_id, phone) then
@@ -1240,10 +1390,13 @@ end)
 
 -- Deletes conversations from your inbox, with their history, for you only.
 -- The other members keep theirs; a new message brings the conversation back empty.
-lib.callback.register('SY_SmartPhone:server:message:DeleteChannels', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('DeleteChannels', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local ids = type(data.channelIds) == 'table' and data.channelIds or {}
-    local phone = getPhoneBySource(source)
 
     for i = 1, math.min(#ids, 100) do
         local channelId = math.floor(tonumber(ids[i]) or 0)
@@ -1273,6 +1426,8 @@ end)
 
 local MAX_GROUP_MEMBERS = 32
 
+---@param channelId integer Conversation ID.
+---@return table[]
 local function getMemberRows(channelId)
     return MySQL.query.await(([[
         SELECT `phone_number`, `role`, `joined_at`
@@ -1282,6 +1437,9 @@ local function getMemberRows(channelId)
     ]]):format(MEMBERS_TABLE), { channelId }) or {}
 end
 
+---@param channelId integer Conversation ID.
+---@param phone SYPhoneNumber
+---@return string?
 local function getMemberRole(channelId, phone)
     local role = MySQL.scalar.await(
         ('SELECT `role` FROM `%s` WHERE `channel_id` = ? AND `phone_number` = ? LIMIT 1'):format(MEMBERS_TABLE),
@@ -1290,6 +1448,8 @@ local function getMemberRole(channelId, phone)
     return role
 end
 
+---@param channelId integer Conversation ID.
+---@return boolean
 local function isGroup(channelId)
     local channelType = MySQL.scalar.await(
         ('SELECT `type` FROM `%s` WHERE `id` = ? LIMIT 1'):format(CHANNELS_TABLE),
@@ -1299,6 +1459,9 @@ local function isGroup(channelId)
 end
 
 -- Cleans a list of phone numbers: no blanks, no duplicates, not the sender.
+---@param list table
+---@param selfPhone? SYPhoneNumber
+---@return string[]
 local function cleanPhoneList(list, selfPhone)
     local result, seen = {}, { [toPhoneKey(selfPhone) or ''] = true }
     if type(list) ~= 'table' then return result end
@@ -1313,6 +1476,9 @@ local function cleanPhoneList(list, selfPhone)
     return result
 end
 
+---@param channelId integer Conversation ID.
+---@param phone SYPhoneNumber
+---@return table?
 local function groupInfo(channelId, phone)
     local channel = fetchChannelForPhone(channelId, phone)
     if not channel then return nil end
@@ -1336,6 +1502,9 @@ local function groupInfo(channelId, phone)
     }
 end
 
+---@param phones SYPhoneNumber[]
+---@param exceptSource? integer
+---@param channelId integer Conversation ID.
 local function refreshPhones(phones, exceptSource, channelId)
     for _, memberPhone in ipairs(phones) do
         local target = getSourceByPhoneNumber(memberPhone)
@@ -1349,9 +1518,12 @@ local function refreshPhones(phones, exceptSource, channelId)
 end
 
 -- Returns a private chat with a number, creating it when needed (no message sent).
-lib.callback.register('SY_SmartPhone:server:message:OpenPrivate', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('OpenPrivate', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
-    local phone = getPhoneBySource(source)
     local channelId, channelError = resolveChannelForSend(phone, { targetPhone = data.targetPhone })
     if not channelId then
         return { ok = false, error = channelError }
@@ -1372,9 +1544,12 @@ lib.callback.register('SY_SmartPhone:server:message:OpenPrivate', function(sourc
     }
 end)
 
-lib.callback.register('SY_SmartPhone:server:message:CreateGroup', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('CreateGroup', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
-    local phone = getPhoneBySource(source)
     local members = cleanPhoneList(data.members, phone)
     if #members < 2 then
         return { ok = false, error = 'Add at least two people to make a group.' }
@@ -1414,10 +1589,13 @@ lib.callback.register('SY_SmartPhone:server:message:CreateGroup', function(sourc
     }
 end)
 
-lib.callback.register('SY_SmartPhone:server:message:GetGroupInfo', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('GetGroupInfo', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId) or 0)
-    local phone = getPhoneBySource(source)
     if channelId < 1 or not isGroup(channelId) then
         return { ok = false, error = 'Group not found.' }
     end
@@ -1426,17 +1604,26 @@ end)
 
 -- Admin only: rename the group or change its photo.
 -- After a group is edited: refresh the members quietly and answer with the group and inbox.
+--- Reload group details after a membership change.
+---@param source integer Server player ID.
+---@param phone SYPhoneNumber
+---@param channelId integer Conversation ID.
+---@return table
 local function refreshGroup(source, phone, channelId)
     notifyChannelMembers(channelId, source, phone, nil, true)
     local info = groupInfo(channelId, phone)
+    if not info then return { ok = false } end
     info.channels = fetchChannelsByPhone(phone, 80)
     return info
 end
 
-lib.callback.register('SY_SmartPhone:server:message:UpdateGroup', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('UpdateGroup', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId) or 0)
-    local phone = getPhoneBySource(source)
     if channelId < 1 or not isGroup(channelId) or getMemberRole(channelId, phone) ~= 'admin' then
         return { ok = false, error = 'Only the group admin can change the group.' }
     end
@@ -1457,10 +1644,13 @@ lib.callback.register('SY_SmartPhone:server:message:UpdateGroup', function(sourc
 end)
 
 -- Admin only: add people to the group.
-lib.callback.register('SY_SmartPhone:server:message:AddGroupMembers', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('AddGroupMembers', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId) or 0)
-    local phone = getPhoneBySource(source)
     if channelId < 1 or not isGroup(channelId) or getMemberRole(channelId, phone) ~= 'admin' then
         return { ok = false, error = 'Only the group admin can add people.' }
     end
@@ -1478,10 +1668,13 @@ lib.callback.register('SY_SmartPhone:server:message:AddGroupMembers', function(s
 end)
 
 -- Admin only: remove another member from the group.
-lib.callback.register('SY_SmartPhone:server:message:RemoveGroupMember', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('RemoveGroupMember', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId) or 0)
-    local phone = getPhoneBySource(source)
     if channelId < 1 or not isGroup(channelId) or getMemberRole(channelId, phone) ~= 'admin' then
         return { ok = false, error = 'Only the group admin can remove people.' }
     end
@@ -1500,6 +1693,7 @@ lib.callback.register('SY_SmartPhone:server:message:RemoveGroupMember', function
     return refreshGroup(source, phone, channelId)
 end)
 
+---@param channelId integer Conversation ID.
 local function deleteChannelCompletely(channelId)
     MySQL.query.await(('DELETE FROM `%s` WHERE `channel_id` = ?'):format(MESSAGES_TABLE), { channelId })
     MySQL.query.await(('DELETE FROM `%s` WHERE `channel_id` = ?'):format(MEMBERS_TABLE), { channelId })
@@ -1507,10 +1701,13 @@ local function deleteChannelCompletely(channelId)
 end
 
 -- Leave a group. The next member becomes admin; an empty group is deleted.
-lib.callback.register('SY_SmartPhone:server:message:LeaveGroup', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('LeaveGroup', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId) or 0)
-    local phone = getPhoneBySource(source)
     if channelId < 1 or not isGroup(channelId) or not isChannelMember(channelId, phone) then
         return { ok = false, error = 'Group not found.' }
     end
@@ -1539,10 +1736,13 @@ lib.callback.register('SY_SmartPhone:server:message:LeaveGroup', function(source
 end)
 
 -- Admin only: delete the group and its messages for everyone.
-lib.callback.register('SY_SmartPhone:server:message:DeleteGroup', function(source, payload)
+---@param source integer
+---@param payload table
+---@param phone SYPhoneNumber
+---@return table
+registerPhoneCallback('DeleteGroup', function(source, payload, phone)
     local data = type(payload) == 'table' and payload or {}
     local channelId = math.floor(tonumber(data.channelId) or 0)
-    local phone = getPhoneBySource(source)
     if channelId < 1 or not isGroup(channelId) or getMemberRole(channelId, phone) ~= 'admin' then
         return { ok = false, error = 'Only the group admin can delete the group.' }
     end
@@ -1558,6 +1758,7 @@ lib.callback.register('SY_SmartPhone:server:message:DeleteGroup', function(sourc
     return { ok = true, channels = channels, totalUnread = countUnread(channels), selfPhone = phone }
 end)
 
+---@param payload table
 RegisterNetEvent('SY_SmartPhone:server:message:Send', function(payload)
     sendMessageForSource(source, payload)
 end)

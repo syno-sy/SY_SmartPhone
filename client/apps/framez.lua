@@ -8,6 +8,8 @@ local ENDPOINTS = {
 
 for i = 1, #ENDPOINTS do
     local name = ENDPOINTS[i]
+    ---@param data table
+    ---@param cb SYNuiReply
     RegisterNUICallback('framez:' .. name, function(data, cb)
         if name == 'createPost' and type(data) == 'table' and data.shareLocation == true then
             data.street = GetPhoneStreet(GetEntityCoords(cache.ped))
@@ -17,6 +19,7 @@ for i = 1, #ENDPOINTS do
     end)
 end
 
+---@param payload table
 RegisterNetEvent('SY_SmartPhone:client:framez:live', function(payload)
     SendNUIMessage({action='framez:live', data=payload})
 end)

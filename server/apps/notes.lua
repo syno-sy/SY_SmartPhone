@@ -3,16 +3,26 @@ local MAX_TITLE = 120
 local MAX_BODY = 4000
 local ready = false
 
+---@param player integer
+---@param data table
+---@return string?
 local function writableOwner(player, data)
     if not ready or type(data) ~= 'table' or TooSoon(player, 'notesWrite', 200) then return end
     return SySmartPhone.GetPlayerIdentifier(player)
 end
 
+---@param value any
+---@return number?
 local function noteId(value)
     if type(value) == 'number' and value >= 1 then return math.tointeger(value) end
 end
 
 --- Adds a note unless the owner already has MAX_NOTES. Returns the new id, or nil/0.
+---@param identifier string Persistent owner key.
+---@param title string
+---@param body string
+---@param updatedAt integer
+---@return number?
 local function insertNote(identifier, title, body, updatedAt)
     return MySQL.insert.await([[
         INSERT INTO `sy_smartphone_notes` (`identifier`, `title`, `body`, `updatedAt`)
@@ -37,6 +47,8 @@ MySQL.ready(function()
     ready = true
 end)
 
+---@param player integer
+---@return table
 lib.callback.register('sy_smartphone:notes:list', function(player)
     local identifier = ready and SySmartPhone.GetPlayerIdentifier(player)
     if not identifier then return { ok = false } end
@@ -53,6 +65,9 @@ lib.callback.register('sy_smartphone:notes:list', function(player)
     return { ok = true, notes = notes }
 end)
 
+---@param player integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:notes:save', function(player, data)
     local identifier = writableOwner(player, data)
     if not identifier then return { ok = false } end
@@ -82,6 +97,9 @@ lib.callback.register('sy_smartphone:notes:save', function(player, data)
     return { ok = true, note = { id = id, title = title, body = body, updatedAt = updatedAt } }
 end)
 
+---@param player integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:notes:delete', function(player, data)
     local identifier = writableOwner(player, data)
     if not identifier then return { ok = false } end
@@ -95,12 +113,15 @@ lib.callback.register('sy_smartphone:notes:delete', function(player, data)
 end)
 
 -- SDrop a copy of a note to a nearby player; it lands in their notes when they accept.
+---@param player integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:notes:share', function(player, data)
     local identifier = writableOwner(player, data)
     if not identifier then return { ok = false } end
     local id = noteId(data.id)
     local target = tonumber(data.targetServerId)
-    if not id or not CanShareWith(player, target) then return { ok = false } end
+    if not id or not target or not CanShareWith(player, target) then return { ok = false } end
 
     local note = MySQL.single.await('SELECT `title`, `body` FROM `sy_smartphone_notes` WHERE `identifier` = ? AND `id` = ?', {
         identifier, id,

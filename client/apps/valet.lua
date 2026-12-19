@@ -1,23 +1,33 @@
 local spawnedVehicle
 local DRIVER_MODEL = `s_m_y_xmech_01`
 
+---@param message string
+---@param isError boolean
 local function notify(message, isError)
   lib.notify({ type = isError and 'error' or 'success', description = message })
 end
 
+---@param plate string
+---@return string
 local function plateKey(plate)
   return tostring(plate or ''):gsub('%s+', ''):upper()
 end
 
+---@param name string
+---@return string?
 local function label(name)
   local text = GetLabelText(name)
   return text ~= 'NULL' and text or name
 end
 
+---@param value any
+---@param fallback any
+---@return number?
 local function percentOr(value, fallback)
   return type(value) == 'number' and value or fallback
 end
 
+---@param cb SYNuiReply
 RegisterNUICallback('getVehicles', function(_, cb)
   local ok, cars = pcall(lib.callback.await, 'valet:getVehicles', false)
   local uiVehicles = {}
@@ -40,12 +50,14 @@ RegisterNUICallback('getVehicles', function(_, cb)
   cb({ ok = ok })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('getPlayerName', function(_, cb)
   local ok, name = pcall(lib.callback.await, 'valet:playerName', false)
   cb({ name = ok and type(name) == 'string' and name or Locale.t('valet.bankAccountFallback') })
 end)
 
 -- Where the car appears: a road node out of sight when a valet drives it over, else next to the player.
+---@return table
 local function spawnPoint()
   local ped = cache.ped
   local coords = GetEntityCoords(ped)
@@ -63,12 +75,17 @@ local function spawnPoint()
   return { x = coords.x, y = coords.y, z = coords.z, h = GetEntityHeading(ped) }
 end
 
+--- Request a valid vehicle model before spawning it.
+---@param model integer|string
+---@return integer|string|nil
 local function loadModel(model)
   model = type(model) == 'string' and joaat(model) or model
   if not IsModelInCdimage(model) then return nil end
   return lib.requestModel(model, 10000) and model or nil
 end
 
+---@param entity integer
+---@return boolean
 local function takeControl(entity)
   local deadline = GetGameTimer() + 5000
   while not NetworkHasControlOfEntity(entity) and GetGameTimer() < deadline do
@@ -78,12 +95,16 @@ local function takeControl(entity)
   return NetworkHasControlOfEntity(entity)
 end
 
+---@param netId integer
+---@return number?
 local function fromNetId(netId)
   local deadline = GetGameTimer() + 10000
   while not NetworkDoesNetworkIdExist(netId) and GetGameTimer() < deadline do Wait(100) end
   return NetworkDoesNetworkIdExist(netId) and NetworkGetEntityFromNetworkId(netId) or nil
 end
 
+---@param vehicle integer
+---@param props table
 local function setProperties(vehicle, props)
   if Config.Framework == 'esx' and GetResourceState('es_extended') == 'started' then
     exports['es_extended']:getSharedObject().Game.SetVehicleProperties(vehicle, props)
@@ -94,6 +115,8 @@ local function setProperties(vehicle, props)
   end
 end
 
+---@param vehicle integer
+---@param fuel number|string|nil
 local function setFuel(vehicle, fuel)
   fuel = tonumber(fuel)
   if not fuel then return end
@@ -107,6 +130,8 @@ local function setFuel(vehicle, fuel)
   SetVehicleFuelLevel(vehicle, fuel + 0.0)
 end
 
+---@param vehicle integer
+---@param plate string
 local function giveKeys(vehicle, plate)
   if GetResourceState('qb-vehiclekeys') == 'started' then
     TriggerEvent('vehiclekeys:client:SetOwner', plate)
@@ -118,6 +143,8 @@ local function giveKeys(vehicle, plate)
   SetVehicleNeedsToBeHotwired(vehicle, false)
 end
 
+---@param data table
+---@return number?
 local function getVehicle(data)
   if data.netId then
     local vehicle = fromNetId(data.netId)
@@ -130,6 +157,9 @@ local function getVehicle(data)
   return DoesEntityExist(vehicle) and vehicle or nil
 end
 
+---@param vehicle integer
+---@param data table
+---@return number?
 local function getDriver(vehicle, data)
   if not Config.Valet.ValetDrive then return nil end
   local driver = data.driverNetId and fromNetId(data.driverNetId)
@@ -149,6 +179,9 @@ local ARRIVED = 15.0
 local REPATH_MS = 8000
 local GIVE_UP_MS = 180000
 
+---@param driver integer
+---@param vehicle integer
+---@param blip integer
 local function driveToPlayer(driver, vehicle, blip)
   SetBlockingOfNonTemporaryEvents(driver, true)
   SetPedKeepTask(driver, true)
@@ -182,6 +215,7 @@ local function driveToPlayer(driver, vehicle, blip)
   end
 end
 
+---@param data table
 local function deliver(data)
   local vehicle = getVehicle(data)
   if not vehicle then
@@ -219,6 +253,8 @@ local function deliver(data)
   phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'valet')
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('requestVehicle', function(data, cb)
   if spawnedVehicle and DoesEntityExist(spawnedVehicle) then
     cb({ ok = false, error = 'valet.alreadyHaveVehicle' })
@@ -239,6 +275,8 @@ RegisterNUICallback('requestVehicle', function(data, cb)
   cb({ ok = result.ok == true, error = result.error })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('trackVehicle', function(data, cb)
   local plate = type(data) == 'table' and data.plate or nil
   if type(plate) ~= 'string' or not plate:find('%S') then
@@ -261,6 +299,7 @@ RegisterNUICallback('trackVehicle', function(data, cb)
   cb({ ok = true, found = false })
 end)
 
+---@param msg string
 RegisterNetEvent('valet:notify', function(msg)
   if type(msg) ~= 'string' then return end
   notify(msg, false)

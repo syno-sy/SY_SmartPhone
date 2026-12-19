@@ -3,20 +3,28 @@
 
 local TIMEOUT_MS = 8000
 
+---@return string?
 local function provider()
     local name = Config.Gif and Config.Gif.provider
     return (name == 'giphy' or name == 'tenor') and name or nil
 end
 
+---@param name string
+---@return string?
 local function apiKey(name)
     local key = name == 'giphy' and Secrets.giphyKey or Secrets.tenorKey
     return type(key) == 'string' and key ~= '' and key or nil
 end
 
+---@return number
 local function limit()
     return math.max(4, math.min(50, math.floor(tonumber(Config.Gif and Config.Gif.limit) or 24)))
 end
 
+---@param name string
+---@param key string
+---@param query? string
+---@return string
 local function buildUrl(name, key, query)
     if name == 'giphy' then
         local base = query and 'https://api.giphy.com/v1/gifs/search' or 'https://api.giphy.com/v1/gifs/trending'
@@ -27,11 +35,16 @@ local function buildUrl(name, key, query)
         :format(base, key, limit(), query and '&q=' .. UrlEncode(query) or '')
 end
 
+---@param value any
+---@return boolean
 local function isHttps(value)
     return type(value) == 'string' and value:match('^https://[^%s"\'<>]+$') ~= nil
 end
 
 -- Both providers become { url = full gif, preview = small gif }.
+---@param name string
+---@param body? string
+---@return table[]?
 local function parse(name, body)
     local ok, decoded = pcall(json.decode, body or '')
     if not ok or type(decoded) ~= 'table' then return nil end
@@ -56,10 +69,13 @@ local function parse(name, body)
     return gifs
 end
 
+---@param source integer
+---@param query string
+---@return table
 lib.callback.register('SY_SmartPhone:server:gif:search', function(source, query)
     local name = provider()
     local key = name and apiKey(name)
-    if not key then
+    if not name or not key then
         return { ok = false, error = 'GIFs are not set up on this server.' }
     end
 

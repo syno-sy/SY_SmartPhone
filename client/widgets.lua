@@ -2,11 +2,15 @@
 local gta = GetGameName() ~= 'redm'
 local lastStation
 
+---@param value any
+---@return string?
 local function stationName(value)
     local name = ToStrictString(value)
     if name and name ~= 'OFF' and name ~= 'RADIO_OFF' then return name end
 end
 
+---@param vehicle integer
+---@return table
 local function radioState(vehicle)
     local station = vehicle and stationName(GetPlayerRadioStationName())
     local label = station and GetLabelText(station)
@@ -17,6 +21,8 @@ local function radioState(vehicle)
     }
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('widgets:read', function(data, cb)
     local result = {}
     if gta and type(data) == 'table' then
@@ -28,6 +34,8 @@ RegisterNUICallback('widgets:read', function(data, cb)
     cb(result)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('widgets:radio', function(data, cb)
     local vehicle = gta and cache.vehicle
     if not vehicle or GetPedInVehicleSeat(vehicle, -1) ~= cache.ped or type(data) ~= 'table' then

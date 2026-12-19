@@ -6,23 +6,30 @@ local SAVE_EVERY_SECONDS = 60
 
 local batteries = {} -- [source] = state
 
+---@return table
 local function cfg()
     return Config.BatterySystem or {}
 end
 
+---@return boolean
 local function enabled()
     return cfg().enable == true
 end
 
+---@param value any
+---@return number
 local function clampLevel(value)
     return math.max(0, math.min(100, math.floor(tonumber(value) or 0)))
 end
 
+---@param source integer Server player ID.
+---@return string?
 local function storageKey(source)
     local identifier = SySmartPhone and SySmartPhone.GetPlayerIdentifier(source)
     return identifier and ('battery:%s'):format(identifier) or nil
 end
 
+---@param state SYBatteryState
 local function save(state)
     if state.key and state.dirty then
         -- Stored +1 so a missing key (0) can be told apart from an empty battery.
@@ -31,15 +38,19 @@ local function save(state)
     end
 end
 
+---@param source integer Server player ID.
+---@param state SYBatteryState
 local function push(source, state)
     TriggerClientEvent('SY_SmartPhone:client:battery', source, state.level, state.charging)
 end
 
+---@param source integer Server player ID.
+---@return SYBatteryState
 local function load(source)
     local state = batteries[source]
-    if state then return state end
-
     local key = storageKey(source)
+    if state and state.key == key then return state end
+    if state then save(state) end
     local stored = key and GetResourceKvpInt(key) or 0
     state = {
         key = key,
@@ -55,6 +66,9 @@ local function load(source)
     return state
 end
 
+---@param state SYBatteryState
+---@param level number
+---@return boolean
 local function setLevel(state, level)
     level = clampLevel(level)
     if level == state.level then return false end
@@ -63,11 +77,15 @@ local function setLevel(state, level)
     return true
 end
 
+---@param source integer Server player ID.
+---@return boolean
 local function inVehicle(source)
     local ped = GetPlayerPed(source)
     return ped and ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0
 end
 
+---@param source integer Server player ID.
+---@param state SYBatteryState
 local function tick(source, state)
     local c = cfg()
     local changed = false
@@ -129,12 +147,16 @@ CreateThread(function()
 end)
 
 --- true when the battery system is on and this player's phone is at 0%.
+---@param source integer Server player ID.
+---@return boolean
 function PhoneBatteryIsDead(source)
     if not enabled() then return false end
     local state = batteries[tonumber(source)]
     return state ~= nil and state.level <= 0
 end
 
+---@param source integer
+---@return table
 lib.callback.register('SY_SmartPhone:server:battery:get', function(source)
     if not enabled() then
         return { enabled = false, level = 100, charging = false }
@@ -143,6 +165,8 @@ lib.callback.register('SY_SmartPhone:server:battery:get', function(source)
     return { enabled = true, level = state.level, charging = state.charging }
 end)
 
+---@param source integer Server player ID.
+---@return boolean
 local function usePowerBank(source)
     if not enabled() then return false end
     local c = cfg()
@@ -186,14 +210,21 @@ CreateThread(function()
 end)
 
 -- For other resources: exports.SY_SmartPhone:GetBattery(source), SetBattery(source, level)
+---@param source integer
+---@return number
 exports('GetBattery', function(source)
     if not enabled() then return 100 end
-    return load(tonumber(source)).level
+    local target = tonumber(source)
+    return target and load(target).level or 100
 end)
 
+---@param source integer
+---@param level number
+---@return boolean
 exports('SetBattery', function(source, level)
     if not enabled() then return false end
     local target = tonumber(source)
+    if not target then return false end
     local state = load(target)
     if setLevel(state, level) then push(target, state) end
     return true
@@ -205,6 +236,7 @@ AddEventHandler('playerDropped', function()
     batteries[source] = nil
 end)
 
+---@param resource string
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     for _, state in pairs(batteries) do save(state) end

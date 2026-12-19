@@ -1,19 +1,26 @@
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('events:list', function(data, cb)
     local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:events', false, data)
     cb(ok and result or { error = true })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('fetch:list', function(data, cb)
     local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:fetch', false, data)
     cb(ok and result or { error = true })
 end)
 
 local installed = {}
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('community:apps', function(data, cb)
     installed = data
     cb({})
 end)
 
+---@param title string
 RegisterNetEvent('SY_SmartPhone:eventReminder', function(title)
     if installed.events then phoneNotification(Locale.t('apps.events'), title, 'events') end
 end)
@@ -21,10 +28,13 @@ end)
 local options = Config.Health
 local profile, storage, day
 local stats = {}
+--- Persist the activity profile when a storage key is available.
 local function save()
     if storage then SetResourceKvp(storage, json.encode(profile)) end
 end
 
+--- Restore saved activity for the current profile.
+---@return boolean
 local function loadActivity()
     local number = EnsurePhoneData().PlayerData.charinfo.phone
     if not number or number == '' then return false end
@@ -47,10 +57,13 @@ local function loadActivity()
     return true
 end
 
+---@param name string
 AddEventHandler('onResourceStop', function(name)
     if name == GetCurrentResourceName() then save() end
 end)
 local lastAlert = {}
+---@param key string
+---@param value any
 local function measure(key, value)
     if type(value) ~= 'number' then return end
     stats[key] = math.max(0, math.min(100, math.floor(value)))
@@ -63,6 +76,8 @@ local function measure(key, value)
     end
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('health:stats', function(data, cb)
     if not loadActivity() then return cb({}) end
     if data.goal or data.alerts ~= nil then

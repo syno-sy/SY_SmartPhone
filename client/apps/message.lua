@@ -5,6 +5,9 @@ local normalizeChannelType = NormalizeChannelType
 local normalizeMessageType = NormalizeMessageType
 local normalizeBoolean = NormalizeMessageFlag
 
+--- Normalize one message for the browser inbox.
+---@param raw any
+---@return table?
 local function normalizeMessageRow(raw)
     if type(raw) ~= 'table' then
         return nil
@@ -33,6 +36,8 @@ local function normalizeMessageRow(raw)
     }
 end
 
+---@param rawMessages table
+---@return table[]
 local function normalizeMessages(rawMessages)
     if type(rawMessages) ~= 'table' then
         return {}
@@ -46,6 +51,9 @@ local function normalizeMessages(rawMessages)
         end
     end
 
+    ---@param a table
+    ---@param b table
+    ---@return boolean
     table.sort(messages, function(a, b)
         if a.id == b.id then
             return a.created_at < b.created_at
@@ -57,6 +65,8 @@ local function normalizeMessages(rawMessages)
     return messages
 end
 
+---@param raw any
+---@return table?
 local function normalizeChannelRow(raw)
     if type(raw) ~= 'table' then
         return nil
@@ -84,6 +94,8 @@ local function normalizeChannelRow(raw)
     }
 end
 
+---@param rawChannels table
+---@return table[]
 local function normalizeChannels(rawChannels)
     if type(rawChannels) ~= 'table' then
         return {}
@@ -97,6 +109,9 @@ local function normalizeChannels(rawChannels)
         end
     end
 
+    ---@param a table
+    ---@param b table
+    ---@return boolean
     table.sort(channels, function(a, b)
         local aTime = tostring(a.last_message_at or a.created_at or '')
         local bTime = tostring(b.last_message_at or b.created_at or '')
@@ -110,6 +125,8 @@ local function normalizeChannels(rawChannels)
     return channels
 end
 
+---@param channels table
+---@return number
 local function countUnread(channels)
     if type(channels) ~= 'table' then
         return 0
@@ -123,6 +140,7 @@ local function countUnread(channels)
     return total
 end
 
+---@return table, SYPhoneState
 local function ensureMessageState()
     local phoneData = EnsurePhoneData()
     local state = type(phoneData.Messages) == 'table' and phoneData.Messages or {}
@@ -141,12 +159,20 @@ local function ensureMessageState()
 end
 
 -- The inbox fields every server reply carries: channels, unread total and own number.
+--- Normalize the channel list, unread count and local phone number.
+---@param response table
+---@param fallbackSelf? SYPhoneNumber
+---@return table[] channels, integer totalUnread, SYPhoneNumber? selfPhone
 local function readInbox(response, fallbackSelf)
     local channels = normalizeChannels(response.channels)
     local totalUnread = math.max(0, math.floor(tonumber(response.totalUnread) or countUnread(channels)))
     return channels, totalUnread, toOptionalString(response.selfPhone, 50) or fallbackSelf
 end
 
+---@param channels table
+---@param totalUnread integer
+---@param selfPhone? SYPhoneNumber
+---@return table
 local function setChannelState(channels, totalUnread, selfPhone)
     local state = ensureMessageState()
 
@@ -161,6 +187,7 @@ local function setChannelState(channels, totalUnread, selfPhone)
     return state
 end
 
+---@param state table
 local function pushUnreadToNui(state)
     local messageState = type(state) == 'table' and state or ensureMessageState()
     SendNUIMessage({
@@ -172,6 +199,7 @@ local function pushUnreadToNui(state)
     })
 end
 
+---@param state table
 local function pushChannelsToNui(state)
     local messageState = type(state) == 'table' and state or ensureMessageState()
     SendNUIMessage({
@@ -186,6 +214,8 @@ local function pushChannelsToNui(state)
     pushUnreadToNui(messageState)
 end
 
+---@param limit? integer
+---@return table
 local function fetchChannelsFromServer(limit)
     local state = ensureMessageState()
 
@@ -227,6 +257,9 @@ local function fetchChannelsFromServer(limit)
     }
 end
 
+---@param limit? integer
+---@param shouldPush? boolean
+---@return table
 local function refreshChannels(limit, shouldPush)
     local response = fetchChannelsFromServer(limit)
     local state = ensureMessageState()
@@ -244,6 +277,10 @@ local function refreshChannels(limit, shouldPush)
     }
 end
 
+---@param channelId integer Conversation ID.
+---@param limit integer
+---@param markRead boolean
+---@return table
 local function fetchMessagesFromServer(channelId, limit, markRead)
     local state = ensureMessageState()
 
@@ -302,6 +339,7 @@ local function fetchMessagesFromServer(channelId, limit, markRead)
     }
 end
 
+---@param payload table
 local function sendMessageNotification(payload)
     local data = type(payload) == 'table' and payload or {}
     if data.notify ~= true then
@@ -328,6 +366,7 @@ local function sendMessageNotification(payload)
     phoneNotification(title, message, 'message', nil, 'message', data.notificationId)
 end
 
+---@param payload table
 local function refreshAfterServerEvent(payload)
     local updated = refreshChannels(120, true)
 
@@ -342,6 +381,8 @@ local function refreshAfterServerEvent(payload)
     sendMessageNotification(payload)
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:getChannels', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local response = refreshChannels(payload.limit, false)
@@ -355,6 +396,8 @@ RegisterNUICallback('message:getChannels', function(data, cb)
     })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:getMessages', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local channelId = math.floor(tonumber(payload.channelId or payload.channel_id) or 0)
@@ -385,6 +428,8 @@ RegisterNUICallback('message:getMessages', function(data, cb)
     })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:markRead', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local channelId = math.floor(tonumber(payload.channelId or payload.channel_id) or 0)
@@ -418,6 +463,9 @@ end)
 
 -- Calls a server callback that writes a message and answers the NUI with the
 -- updated channel and thread.
+---@param callbackName string
+---@param payload table
+---@param cb SYNuiReply
 local function sendThroughServer(callbackName, payload, cb)
     if not (lib and lib.callback and lib.callback.await) then
         cb({
@@ -455,12 +503,16 @@ local function sendThroughServer(callbackName, payload, cb)
     })
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:send', function(data, cb)
     sendThroughServer('SY_SmartPhone:server:message:Send', type(data) == 'table' and data or {}, cb)
 end)
 
 -- Sends the player's current position; the street name is read here because
 -- only the client can resolve it.
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:sendLocation', function(data, cb)
     if not Config.Maps.FriendLocationSharing then
         cb({ ok = false })
@@ -484,6 +536,8 @@ RegisterNUICallback('message:sendLocation', function(data, cb)
     }, cb)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:markLocation', function(data, cb)
     local x = tonumber(type(data) == 'table' and data.x)
     local y = tonumber(type(data) == 'table' and data.y)
@@ -496,16 +550,20 @@ RegisterNUICallback('message:markLocation', function(data, cb)
     cb({ ok = true })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('message:getBalance', function(_, cb)
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:message:GetBalance', false)
     cb(ok and type(response) == 'table' and response or { ok = false })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('bank:getData', function(_, cb)
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:bank:GetData', false)
     cb(ok and type(response) == 'table' and response or { ok = false })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('bank:transfer', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:bank:Transfer', false, {
@@ -515,6 +573,8 @@ RegisterNUICallback('bank:transfer', function(data, cb)
     cb(ok and type(response) == 'table' and response or { ok = false })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:sendMoney', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     sendThroughServer('SY_SmartPhone:server:message:SendMoney', {
@@ -525,27 +585,36 @@ RegisterNUICallback('message:sendMoney', function(data, cb)
     }, cb)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:deleteMessage', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     sendThroughServer('SY_SmartPhone:server:message:DeleteMessage', { messageId = payload.messageId }, cb)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:react', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     sendThroughServer('SY_SmartPhone:server:message:React', { messageId = payload.messageId, emoji = payload.emoji }, cb)
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('message:gifConfig', function(_, cb)
     local gif = Config.Gif or {}
     cb({ enable = gif.enable ~= false and GlobalState.phoneGifReady == true, provider = gif.provider })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:searchGifs', function(data, cb)
     local query = type(data) == 'table' and data.query or ''
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:gif:search', false, query)
     cb(ok and type(response) == 'table' and response or { ok = false, error = 'Could not load GIFs.' })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:deleteChannels', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local ids = {}
@@ -576,7 +645,11 @@ end)
 
 -- Group calls pass their payload to the server and refresh the inbox when the
 -- answer carries the channel list.
+---@param nuiName string
+---@param callbackName string
 local function forwardToServer(nuiName, callbackName)
+    ---@param data table
+    ---@param cb SYNuiReply
     RegisterNUICallback(nuiName, function(data, cb)
         local ok, response = pcall(lib.callback.await, callbackName, false, type(data) == 'table' and data or {})
         if not ok or type(response) ~= 'table' then
@@ -606,15 +679,20 @@ forwardToServer('message:leaveGroup', 'SY_SmartPhone:server:message:LeaveGroup')
 forwardToServer('message:deleteGroup', 'SY_SmartPhone:server:message:DeleteGroup')
 forwardToServer('message:forward', 'SY_SmartPhone:server:message:Forward')
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:payRequest', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     sendThroughServer('SY_SmartPhone:server:message:PayRequest', { messageId = payload.messageId }, cb)
 end)
 
+---@param payload table
 RegisterNetEvent('SY_SmartPhone:client:message:refresh', function(payload)
     refreshAfterServerEvent(payload)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('message:shareContact', function(data, cb)
     local target = type(data) == 'table' and data.targetServerId
     local ok, success = pcall(lib.callback.await, 'SY_SmartPhone:server:message:ShareContact', false, target)
@@ -626,7 +704,7 @@ CreateThread(function()
     refreshChannels(80, true)
 end)
 
-RegisterNetEvent('esx:playerLoaded', function()
+RegisterNetEvent(Config.Framework == 'esx' and 'esx:playerLoaded' or 'QBCore:Client:OnPlayerLoaded', function()
     CreateThread(function()
         Wait(500)
         refreshChannels(80, true)

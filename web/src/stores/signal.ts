@@ -31,6 +31,7 @@ export const useSignalLevel = () => useSyncExternalStore(subscribe, () => level)
 /** Maps NUI requests to the apps that own them. */
 function appOf(eventName: string): string | null {
   if (/^(bank:|message:(sendMoney|payRequest|getBalance)$)/.test(eventName)) return 'banking';
+  if (eventName === 'services:request') return 'services';
   if (eventName.startsWith('mail:')) return 'mail';
   if (eventName.startsWith('message:')) return 'message';
   if (eventName.startsWith('framez:')) return 'framez';

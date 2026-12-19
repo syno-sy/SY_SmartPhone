@@ -1,3 +1,6 @@
+---@param action string
+---@param ... any
+---@return table|boolean|string|nil
 local function callPhotos(action, ...)
     local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:server:photos:' .. action, false, ...)
     if ok then
@@ -5,6 +8,8 @@ local function callPhotos(action, ...)
     end
 end
 
+---@param action string
+---@return table[]?
 local function getEntries(action)
     local entries = callPhotos(action)
     if type(entries) == 'table' then
@@ -12,12 +17,16 @@ local function getEntries(action)
     end
 end
 
+---@param data table
 local function pushPhotosToNui(data)
     if not data.media and not data.albums then return end
 
     SendNUIMessage({ action = 'photos:libraryUpdate', data = data })
 end
 
+---@param action string
+---@param cb SYNuiReply
+---@param ... any
 local function updateAlbums(action, cb, ...)
     local success = callPhotos(action, ...) == true
     if success then
@@ -26,10 +35,13 @@ local function updateAlbums(action, cb, ...)
     cb({ ok = success })
 end
 
+---@param cb SYNuiReply
 RegisterNUICallback('photos:getLibrary', function(_, cb)
     cb({ media = getEntries('GetMedia'), albums = getEntries('GetAlbums') })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:createAlbum', function(data, cb)
     local name = type(data) == 'table' and type(data.name) == 'string' and ToCleanString(data.name)
     if not name then
@@ -47,6 +59,8 @@ RegisterNUICallback('photos:createAlbum', function(data, cb)
     cb({ ok = true, albumId = albumId })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:addPhotosToAlbum', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local photoIds = payload.photoIds
@@ -58,6 +72,8 @@ RegisterNUICallback('photos:addPhotosToAlbum', function(data, cb)
     updateAlbums('AddPhotosToAlbum', cb, payload.albumId, photoIds)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:removePhotoFromAlbum', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     if not payload.albumId or not payload.photoId then
@@ -68,6 +84,8 @@ RegisterNUICallback('photos:removePhotoFromAlbum', function(data, cb)
     updateAlbums('RemovePhotoFromAlbum', cb, payload.albumId, payload.photoId)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:deleteAlbum', function(data, cb)
     local albumId = type(data) == 'table' and data.albumId
     if not albumId then
@@ -78,6 +96,8 @@ RegisterNUICallback('photos:deleteAlbum', function(data, cb)
     updateAlbums('DeleteAlbum', cb, albumId)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:addMediaByUrl', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local url = type(payload.url) == 'string' and ToCleanString(payload.url)
@@ -94,6 +114,7 @@ RegisterNetEvent('SY_SmartPhone:client:photos:MediaAdded', function()
     pushPhotosToNui({ media = getEntries('GetMedia') })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('photos:getNearbyPlayers', function(_, cb)
     local result = {}
     local ped = PlayerPedId()
@@ -114,6 +135,8 @@ RegisterNUICallback('photos:getNearbyPlayers', function(_, cb)
     cb(result)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:shareToNearby', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     local targetServerId = tonumber(payload.targetServerId) or 0
@@ -127,6 +150,8 @@ RegisterNUICallback('photos:shareToNearby', function(data, cb)
     cb({ ok = callPhotos('ShareMediaToPlayer', targetServerId, mediaUrl, mediaType) == true })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:deleteMedia', function(data, cb)
     local mediaId = type(data) == 'table' and data.mediaId
     if not mediaId then
@@ -141,6 +166,8 @@ RegisterNUICallback('photos:deleteMedia', function(data, cb)
     cb({ ok = success })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('photos:setFavourite', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     if type(payload.mediaIds) ~= 'table' or #payload.mediaIds == 0 then

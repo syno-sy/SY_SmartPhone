@@ -21,11 +21,16 @@ MySQL.ready(function()
     ready = true
 end)
 
+---@param player integer
+---@param key string
+---@return string?
 local function owner(player, key)
     if not ready or TooSoon(player, key, 200) then return end
     return SySmartPhone.GetPlayerIdentifier(player)
 end
 
+---@param value any
+---@return string?
 local function memoName(value)
     local name = ToStrictString(value)
     local length = name and utf8.len(name)
@@ -33,10 +38,14 @@ local function memoName(value)
     return name
 end
 
+---@param value any
+---@return number?
 local function memoId(value)
     if type(value) == 'number' and value >= 1 then return math.tointeger(value) end
 end
 
+---@param player integer
+---@return table
 lib.callback.register('sy_smartphone:voicememo:list', function(player)
     local identifier = ready and SySmartPhone.GetPlayerIdentifier(player)
     if not identifier then return { ok = false } end
@@ -49,6 +58,9 @@ lib.callback.register('sy_smartphone:voicememo:list', function(player)
     return { ok = true, memos = memos }
 end)
 
+---@param player integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:voicememo:save', function(player, data)
     local identifier = owner(player, 'voicememoWrite')
     if not identifier or type(data) ~= 'table' then return { ok = false } end
@@ -69,6 +81,9 @@ lib.callback.register('sy_smartphone:voicememo:save', function(player, data)
     return { ok = true, memo = { id = id, name = name, url = data.url, duration = duration, location = location, createdAt = createdAt } }
 end)
 
+---@param player integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:voicememo:rename', function(player, data)
     local identifier = owner(player, 'voicememoWrite')
     local id = type(data) == 'table' and memoId(data.id)
@@ -78,6 +93,9 @@ lib.callback.register('sy_smartphone:voicememo:rename', function(player, data)
     return { ok = changed == 1, name = name }
 end)
 
+---@param player integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:voicememo:delete', function(player, data)
     local identifier = owner(player, 'voicememoWrite')
     local id = type(data) == 'table' and memoId(data.id)

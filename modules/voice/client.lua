@@ -10,6 +10,7 @@ local SCRIPTS = {
 }
 local DETECT_ORDER = { 'pma', 'salty', 'toko', 'mumble' }
 
+---@return string?
 local function voiceScript()
     local wanted = tostring(Config.VoiceSettings.VoiceScript or 'auto'):lower()
     if wanted ~= 'auto' then
@@ -21,12 +22,17 @@ local function voiceScript()
     return nil
 end
 
+---@param name string
+---@return table
 local function voiceExport(name)
     return exports[SCRIPTS[name]]
 end
 
+---@class SYPhoneVoice
 PhoneVoice = {}
 
+--- Connect the local player to the active phone voice channel.
+---@param callId integer
 function PhoneVoice.join(callId)
     local script = callId and voiceScript()
     if not script then return end
@@ -41,6 +47,8 @@ function PhoneVoice.join(callId)
     end)
 end
 
+--- Disconnect the player from the phone voice channel.
+---@param callId? integer
 function PhoneVoice.leave(callId)
     local script = callId and voiceScript()
     if not script then return end
@@ -57,6 +65,8 @@ function PhoneVoice.leave(callId)
     end)
 end
 
+--- Read the local talking state from the selected voice provider.
+---@return boolean
 function PhoneVoice.isTalking()
     local script = voiceScript()
     if script == 'pma' or script == 'mumble' then
@@ -66,6 +76,7 @@ function PhoneVoice.isTalking()
 end
 
 --- True when the voice script can mute a single caller and change call volume.
+---@return boolean
 function PhoneVoice.isMumble()
     local script = voiceScript()
     return script == 'pma' or script == 'mumble'
@@ -73,6 +84,9 @@ end
 
 --- Mutes or unmutes one caller for this player only (Mumble scripts). With setVolume the
 --- caller's volume is set too: silent when muted, the call volume when not.
+---@param id integer
+---@param muted boolean
+---@param setVolume? boolean
 function PhoneVoice.setPeerMuted(id, muted, setVolume)
     if not PhoneVoice.isMumble() then return end
     pcall(function()
@@ -87,12 +101,15 @@ function PhoneVoice.setPeerMuted(id, muted, setVolume)
 end
 
 --- The call volume in percent, or nil when the voice script has none.
+---@return number?
 function PhoneVoice.getCallVolume()
     if voiceScript() ~= 'pma' then return nil end
     local ok, volume = pcall(function() return voiceExport('pma'):getCallVolume() end)
     return ok and volume or nil
 end
 
+---@param percent number
+---@return boolean, string?
 function PhoneVoice.setCallVolume(percent)
     if voiceScript() ~= 'pma' then return false end
     return pcall(function() voiceExport('pma'):setCallVolume(percent) end)

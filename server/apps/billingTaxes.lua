@@ -4,11 +4,14 @@ local excluded, exempt = {}, {}
 for _, model in ipairs(defaults.DisableVehicleModal) do excluded[model & 0xffffffff] = true end
 for _, job in ipairs(cfg.DisableTaxesJobs) do exempt[job] = true end
 
+--- Count taxable records by character or business for one schedule.
+---@param kind string
+---@return table<string,integer>
 local function recipients(kind)
     local owners = {}
     if kind == 'business' then
-        for _, job in ipairs(MySQL.query.await('SELECT name FROM jobs')) do
-            if job.name ~= 'unemployed' and not exempt[job.name] then owners['job:' .. job.name] = 1 end
+        for name in pairs(Framework.GetJobs()) do
+            if name ~= 'unemployed' and not exempt[name] then owners['job:' .. name] = 1 end
         end
     elseif kind == 'Vehicle' then
         local esx = Config.Framework == 'esx'
@@ -25,7 +28,8 @@ local function recipients(kind)
             end
         end
     else
-        local users = MySQL.query.await('SELECT identifier FROM users')
+        local users = MySQL.query.await(Config.Framework == 'esx' and 'SELECT identifier FROM users'
+            or 'SELECT citizenid AS identifier FROM players')
         for _, user in ipairs(users) do
             local id = user.identifier
             if kind == 'Property' then
@@ -39,11 +43,14 @@ local function recipients(kind)
     return owners
 end
 
+---@param kind string
+---@return boolean|function|nil
 local function enabled(kind)
     return defaults[kind .. 'Tax'] and (kind ~= 'Property' or
         Config.Home.enable and HousingService and HousingService.getHomes)
 end
 
+---@param kind string
 local function sync(kind)
     local prefix = kind .. 'Tax'
     local minutes = defaults[prefix .. 'Hours'] * 60 + defaults[prefix .. 'Minutes']
@@ -58,10 +65,12 @@ local function sync(kind)
         {kind,kind,kind .. ' tax',amount,minutes,os.time()+minutes*60})
 end
 
+---@param rule table
 local function generate(rule)
     local now = os.time()
     local cycle = rule.id .. ':' .. rule.next_run .. ':'
     local batch = {}
+    --- Commit pending tax statements and clear the batch.
     local function flush()
         if #batch > 0 and not MySQL.transaction.await(batch) then error('Tax batch failed') end
         batch = {}

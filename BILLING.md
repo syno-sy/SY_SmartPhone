@@ -1,6 +1,6 @@
 # Bills app guide
 
-Bills handles personal invoices, business collections, employee commissions and recurring taxes in SY_SmartPhone. This guide describes the ESX implementation and the defaults in [Config.lua](config/Config.lua).
+Bills handles personal invoices, business collections, employee commissions and recurring taxes in SY_SmartPhone. This guide describes the [ESX, QBCore and Qbox integrations](FRAMEWORKS.md) and the defaults in [Config.lua](config/Config.lua).
 
 **To pay a bill**, open **Bills → Unpaid**, select the invoice, review the total, tap **Pay**, then **Confirm & Pay**. For a personal tax, start in **Taxes**. For a business tax, use **Business → Taxes**.
 
@@ -22,11 +22,11 @@ Bills handles personal invoices, business collections, employee commissions and 
 
 ## Find your workspace
 
-Open **Bills** from the phone home screen. The buttons at the top depend on your current character, ESX job, saved permissions and outstanding earnings.
+Open **Bills** from the phone home screen. The buttons at the top depend on your current character, active job, saved permissions and outstanding earnings.
 
 | Entry | Who sees it | What it does |
 | --- | --- | --- |
-| Unpaid, Paid, Taxes | Everyone with a working ESX character | Pay personal charges and review receipts |
+| Unpaid, Paid, Taxes | Everyone with a loaded character | Pay personal charges and review receipts |
 | Person icon · Individual billing | Authorized individual issuers and anyone with earnings to claim | Issue personal invoices when authorized, or collect earnings |
 | Briefcase icon · Business | Job bosses and employees authorized for their current job | Issue invoices for the job and review its collections |
 | Shield icon · Administration | Players with the `sy_phone.billing.admin` ACE | Review state revenue, grant individual billing rights and manage tax templates |
@@ -138,16 +138,16 @@ Open **Business → Vault**, enter a positive whole-dollar amount, then choose a
 | --- | --- | --- |
 | Deposit | Boss's personal bank | Job vault |
 | To bank | Job vault | Boss's personal bank |
-| To company | Job vault | ESX shared account named `society_<job>` |
+| To company | Job vault | ESX `society_<job>` or QB job account |
 | Business → Taxes → Pay | Job vault | State tax ledger |
 
-**To company** requires a running `esx_addonaccount` resource and a registered shared account for the job. A job's Bills vault and ESX society balance are separate. Vault activity combines invoice credits after commission with the latest 100 movement records. Search the activity by actor or action.
+**To company** uses `esx_addonaccount` on ESX or `qb-banking` on QBCore and Qbox. The provider must be running with a registered job account. The Bills vault has its own balance. Vault activity combines invoice credits after commission with the latest 100 movement records. Search the activity by actor or action.
 
 ## Manage permissions
 
 ### Give an employee business access
 
-1. Sign in as a character whose ESX job is not `unemployed` and whose exact grade name is `boss`.
+1. Sign in as a character with an active job other than `unemployed` and ESX grade name `boss` or QB job flag `isboss`.
 2. Open **Business → Permissions**.
 3. Under **Grant access**, find an online employee of the same job. Verify the name and server ID, then select **Add**.
 4. Use **Authorized users → Remove** to revoke the saved grant.
@@ -171,9 +171,9 @@ Open **Administration → Permissions**, find the online character and select **
 
 | Tax | Recipient and source | Exemptions |
 | --- | --- | --- |
-| Citizen template | Every character identifier in ESX `users`, including offline characters | No job exemptions |
-| Business template | Each job in `jobs`, billed once per job rather than per employee | Skips `unemployed` and `DisableTaxesJobs` |
-| Vehicle | One combined bill per owner for eligible vehicles in ESX `owned_vehicles` | Configured model hashes |
+| Citizen template | Every ESX `users.identifier` or QB `players.citizenid`, including offline characters | No job exemptions |
+| Business template | Each registered framework job, billed once per job | Skips `unemployed` and `DisableTaxesJobs` |
+| Vehicle | One combined bill per owner for eligible vehicles in `owned_vehicles` or `player_vehicles` | Configured model hashes |
 | Property | One combined bill per owner for homes returned by the housing adapter | Only exact owner matches count. Keyholders are excluded. |
 
 Vehicle and property charges are configured in Lua and do not appear as editable admin templates. Separate schedules can bill the same recipient. Check for overlapping templates before enabling additional taxes.
@@ -185,8 +185,8 @@ The administration dashboard reports **State revenue · VAT and taxes**. This is
 ## Install and configure
 
 1. Back up the database before the first start or upgrade. Review recurring charges before enabling the resource on a live server. Vehicle tax is enabled by default.
-2. Start `oxmysql`, `ox_lib` and `es_extended` before `SY_SmartPhone`. Start `esx_addonaccount` if using society transfers.
-3. Review [Config.lua](config/Config.lua) and confirm the ESX job names, data sources and tax settings below.
+2. Start `oxmysql`, `ox_lib` and the selected core before `SY_SmartPhone`. For society transfers, also start the matching banking provider.
+3. Review [Config.lua](config/Config.lua) and confirm the framework job names, data sources and tax settings below.
 4. Grant the administration ACE to your intended administrator group in `server.cfg`. For example, if your admins belong to `group.admin`, use the following line.
 
 ```cfg
@@ -198,7 +198,7 @@ add_ace group.admin sy_phone.billing.admin allow
 
 ### Config.Billing reference
 
-All paths below are relative to `Config.Billing`. Use ESX job keys such as `mechanic`, not display labels.
+All paths below are relative to `Config.Billing`. Use framework job keys such as `mechanic`, not display labels.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -221,13 +221,13 @@ All paths below are relative to `Config.Billing`. Use ESX job keys such as `mech
 
 **Rate units matter.** Use `TaxRate = 0.15` for 15% VAT and `mechanic = 25` for 25% commission. Each recurring interval equals hours × 60 plus minutes. A disabled system tax, an interval below one minute or an amount below one dollar removes its schedule. Re-enabling it starts a fresh interval.
 
-**Vehicles.** The default excluded model names are `police`, `police1`, `police2`, `police3`, `police4`, `policeb`, `policet` and `ambulance`. Add model hashes using the existing `joaat('modelname')` format. The ESX reader expects the vehicle JSON to contain a model. It skips records without a usable model. The alternate vehicle reader uses `player_vehicles.citizenid` and `hash`. Other billing features rely on ESX conventions.
+**Vehicles.** The default excluded model names are `police`, `police1`, `police2`, `police3`, `police4`, `policeb`, `policet` and `ambulance`. Add model hashes using the existing `joaat('modelname')` format. The ESX reader expects the vehicle JSON to contain a model. It skips records without a usable model. The alternate vehicle reader uses `player_vehicles.citizenid` and `hash`.
 
-**Housing.** The supplied fallback is `Config.Home.enable = false`. Property billing requires both that flag and `DefaultTaxes.PropertyTax` to be true. Load a server-side `HousingService:getHomes(identifier)` adapter into this resource before the scheduler runs. It must support offline lookups and return a list of homes with an `owner` field matching the ESX character identifier. Enabling the flag alone does not supply a housing adapter.
+**Housing.** The supplied fallback is `Config.Home.enable = false`. Property billing requires both that flag and `DefaultTaxes.PropertyTax` to be true. Load a server-side `HousingService:getHomes(identifier)` adapter into this resource before the scheduler runs. It must support offline lookups and return a list of homes with an `owner` field matching the ESX character identifier or QB citizenid. Enabling the flag alone does not supply a housing adapter.
 
 ## Issue a bill from another resource
 
-Call the server-only export after the phone database is ready. The example uses an existing ESX player object and applies the configured deadline.
+Call the server-only export after the phone database is ready. Pass the character identifier on ESX or citizenid on QBCore and Qbox. The example uses an existing ESX player object and applies the configured deadline.
 
 ```lua
 local billId = exports['SY_SmartPhone']:IssueBill(
@@ -270,7 +270,7 @@ On startup the resource creates or extends the following tables. The database us
 
 **Keep paid records.** The server derives vault balances and personal earnings from paid bills plus movements. Deleting paid history can change available balances. Back up and restore all four tables together. Existing paid records retain their stored values. Existing unpaid bills retain their deadlines and use current payment rules.
 
-If the server stops during a transfer, record the invoice ID, timestamp, job, character and amount. Compare the bank or society transaction with the paid bill and movement records before retrying or correcting a balance. ESX account changes and SQL writes do not share a single atomic transaction.
+If the server stops during a transfer, record the invoice ID, timestamp, job, character and amount. Compare the bank or society transaction with the paid bill and movement records before retrying or correcting a balance. Framework account changes and SQL writes do not share a single atomic transaction.
 
 ### Source map
 
@@ -293,7 +293,7 @@ If the server stops during a transfer, record the invoice ID, timestamp, job, ch
 | Invoice missing from Unpaid | Check Taxes, Paid, the search filter, the recipient's character and the installment release time. |
 | Payment rejected | Check the correct balance, ownership and current total. Refresh after a deadline change or a payment from another session. |
 | Vault differs from collections | Compare staff shares, deposits, withdrawals and business tax payments. VAT is excluded from collections. |
-| To company missing or failing | Verify `esx_addonaccount` is running and the matching `society_<job>` exists. |
+| To company missing or failing | Check ESX `esx_addonaccount` and `society_<job>` or QB `qb-banking` and the job account. |
 | Property tax missing | Verify both flags, the housing adapter, ownership identifiers and next scheduled run. |
 | Exempt employee received tax | Job exemptions apply only to business templates. Personal taxes remain payable. |
 | Unexpected recurring charges | Check overlapping templates, intervals in minutes, active system taxes and the next run times. Removing a schedule leaves issued charges intact. |

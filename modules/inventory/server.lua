@@ -14,6 +14,8 @@ local IMAGE_PATHS = {
     ['qb-inventory'] = 'nui://qb-inventory/html/images/%s.png',
 }
 
+---@param src integer Server player ID.
+---@return table
 local function playerItems(src)
     local player = Framework and Framework.GetPlayerObject and Framework.GetPlayerObject(src)
     if not player then return {} end
@@ -23,45 +25,106 @@ end
 
 local adapters = {
     ['ox_inventory'] = {
+        ---@param src integer Server player ID.
+        ---@return table
         items = function(src) return exports.ox_inventory:GetInventoryItems(src) end,
+        ---@param src integer Server player ID.
+        ---@param item table
+        ---@param metadata table
         setMetadata = function(src, item, metadata) exports.ox_inventory:SetMetadata(src, item.slot, metadata) end,
+        ---@param src integer Server player ID.
+        ---@param name string
+        ---@param count integer
+        ---@param slot integer
+        ---@return boolean?
         remove = function(src, name, count, slot) return exports.ox_inventory:RemoveItem(src, name, count, nil, slot) end,
     },
     ['qs-inventory'] = {
         items = playerItems,
+        ---@param src integer Server player ID.
+        ---@param item table
+        ---@param metadata table
         setMetadata = function(src, item, metadata) exports['qs-inventory']:SetItemMetadata(src, item.slot, metadata) end,
+        ---@param src integer Server player ID.
+        ---@param name string
+        ---@param count integer
+        ---@param slot integer
+        ---@return boolean?
         remove = function(src, name, count, slot) return exports['qs-inventory']:RemoveItem(src, name, count, slot) end,
     },
     ['codem-inventory'] = {
+        ---@param src integer Server player ID.
+        ---@return table
         items = function(src)
             return exports['codem-inventory']:GetInventory(Framework.GetPlayerIdentifier(src), src)
         end,
+        ---@param src integer Server player ID.
+        ---@param item table
+        ---@param metadata table
         setMetadata = function(src, item, metadata) exports['codem-inventory']:SetItemMetadata(src, item.slot, metadata) end,
+        ---@param src integer Server player ID.
+        ---@param name string
+        ---@param count integer
+        ---@param slot integer
+        ---@return boolean?
         remove = function(src, name, count, slot) return exports['codem-inventory']:RemoveItem(src, name, count, slot) end,
     },
     ['tgiann-inventory'] = {
+        ---@param src integer Server player ID.
+        ---@return table
         items = function(src) return exports['tgiann-inventory']:GetPlayerItems(src) end,
+        ---@param src integer Server player ID.
+        ---@param item table
+        ---@param metadata table
         setMetadata = function(src, item, metadata) exports['tgiann-inventory']:SetItemData(src, item.name, item.slot, metadata) end,
+        ---@param src integer Server player ID.
+        ---@param name string
+        ---@param count integer
+        ---@param slot integer
+        ---@return boolean?
         remove = function(src, name, count, slot) return exports['tgiann-inventory']:RemoveItem(src, name, count, slot) end,
     },
     ['qb-inventory'] = {
         items = playerItems,
+        ---@param src integer Server player ID.
+        ---@param item table
+        ---@param metadata table
         setMetadata = function(src, item, metadata) exports['qb-inventory']:SetItemData(src, item.name, 'info', metadata, item.slot) end,
+        ---@param src integer Server player ID.
+        ---@param name string
+        ---@param count integer
+        ---@param slot integer
+        ---@return boolean?
         remove = function(src, name, count, slot) return exports['qb-inventory']:RemoveItem(src, name, count, slot, GetCurrentResourceName()) end,
     },
     -- The framework's own inventory (ESX). Items there have no slots or metadata.
     framework = {
         items = playerItems,
+        ---@param src integer Server player ID.
+        ---@param name string
+        ---@param count integer
+        ---@return boolean?
         remove = function(src, name, count) return Framework and Framework.RemoveItem and Framework.RemoveItem(src, name, count) end,
     },
 }
 -- codem-inventoryv2 answers to the ox_inventory export names.
 adapters['codem-inventoryv2'] = setmetatable({
+    ---@param src integer Server player ID.
+    ---@return table
     items = function(src) return exports['codem-inventoryv2']:GetInventoryItems(src) end,
+    ---@param src integer Server player ID.
+    ---@param item table
+    ---@param metadata table
     setMetadata = function(src, item, metadata) exports['codem-inventoryv2']:SetMetadata(src, item.slot, metadata) end,
+    ---@param src integer Server player ID.
+    ---@param name string
+    ---@param count integer
+    ---@param slot integer
+    ---@return boolean?
     remove = function(src, name, count, slot) return exports['codem-inventoryv2']:RemoveItem(src, name, count, nil, slot) end,
 }, { __index = adapters['ox_inventory'] })
 
+---@return string
 local function detect()
     local wanted = ToCleanString(Config.Inventory) or 'auto'
     if wanted ~= 'auto' then
@@ -79,15 +142,19 @@ end
 
 local active
 
+---@class SYPhoneInventory
 PhoneInventory = {}
 
 --- The inventory in use: a resource name, or 'framework'.
+---@return string
 function PhoneInventory.name()
     active = active or detect()
     return active
 end
 
 --- The player's items as { name, count, slot, metadata }.
+---@param src integer Server player ID.
+---@return SYInventoryItem[]
 function PhoneInventory.items(src)
     local ok, raw = pcall(adapters[PhoneInventory.name()].items, src)
     local list = {}
@@ -107,18 +174,29 @@ function PhoneInventory.items(src)
 end
 
 --- Saves an item's metadata. False when the inventory keeps none.
+---@param src integer Server player ID.
+---@param item SYInventoryItem
+---@param metadata table
+---@return boolean
 function PhoneInventory.setMetadata(src, item, metadata)
     local set = adapters[PhoneInventory.name()].setMetadata
     if not set then return false end
     return (pcall(set, src, item, metadata))
 end
 
+---@param src integer Server player ID.
+---@param name string
+---@param count? integer
+---@param slot? integer
+---@return boolean
 function PhoneInventory.remove(src, name, count, slot)
     local ok, removed = pcall(adapters[PhoneInventory.name()].remove, src, name, count or 1, slot)
     return ok and removed ~= false and removed ~= nil
 end
 
 --- The URL of an item's picture, or nil when the inventory has none.
+---@param name string
+---@return string?
 function PhoneInventory.image(name)
     local path = ToCleanString(Config.InventoryImages) or IMAGE_PATHS[PhoneInventory.name()]
     if not path or type(name) ~= 'string' then return nil end

@@ -6,21 +6,24 @@ import { join } from 'node:path';
 
 const root = new URL('../src/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const names = new Map();
+const collect = (path) => {
+  for (const [, prefix, name] of readFileSync(path, 'utf8').matchAll(
+    /['"`]([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([a-z0-9]+(?:-[a-z0-9]+)*)['"`]/g
+  )) {
+    if (!names.has(prefix)) names.set(prefix, new Set());
+    names.get(prefix).add(name);
+  }
+};
 const walk = (dir) => {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) walk(path);
-    else if (/\.tsx?$/.test(entry)) {
-      for (const [, prefix, name] of readFileSync(path, 'utf8').matchAll(
-        /['"`]([a-z][a-z0-9]*(?:-[a-z0-9]+)*):([a-z0-9]+(?:-[a-z0-9]+)*)['"`]/g
-      )) {
-        if (!names.has(prefix)) names.set(prefix, new Set());
-        names.get(prefix).add(name);
-      }
-    }
+    else if (/\.tsx?$/.test(entry)) collect(path);
   }
 };
 walk(root);
+// Icons the server config sends the UI, such as the Services business logos.
+collect(join(root, '../../config/Config.lua'));
 
 const sets = [];
 for (const [prefix, icons] of [...names].sort()) {

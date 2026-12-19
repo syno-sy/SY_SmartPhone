@@ -6,6 +6,7 @@ CreateThread(function()
 end)
 
 local lockScreenTorchEnabled = false
+---@return vector3
 local function getCameraForwardVector()
     local rotation = GetGameplayCamRot(2)
     local pitch = math.rad(rotation.x)
@@ -19,6 +20,7 @@ local function getCameraForwardVector()
     )
 end
 
+---@return vector3
 local function getPedHandPosition()
     local ped = PlayerPedId()
     local handBone = GetPedBoneIndex(ped, 28422)
@@ -29,6 +31,7 @@ local function getPedHandPosition()
     return GetEntityCoords(ped)
 end
 
+---@return vector3 origin, vector3 forward
 local function getTorchTransform()
     local origin, forward = GetPhoneTorchTransform()
     if origin and forward then
@@ -38,6 +41,10 @@ local function getTorchTransform()
     return getPedHandPosition(), getCameraForwardVector()
 end
 
+---@param value any
+---@param minValue integer
+---@param maxValue integer
+---@return number
 local function clamp(value, minValue, maxValue)
     if value < minValue then
         return minValue
@@ -50,6 +57,9 @@ local function clamp(value, minValue, maxValue)
     return value
 end
 
+---@param origin vector3
+---@param forward vector3
+---@return vector3?
 local function getTorchGroundTarget(origin, forward)
     local castDir = vector3(forward.x * 0.45, forward.y * 0.45, -0.9)
     local dirLength = math.sqrt(castDir.x * castDir.x + castDir.y * castDir.y + castDir.z * castDir.z)
@@ -151,6 +161,12 @@ CreateThread(function()
 end)
 
 --- iconUrl and idPrefix are optional: the app's icon in the player's icon set, and 'notif'.
+---@param title? string
+---@param message? string
+---@param app? string
+---@param iconUrl? string
+---@param idPrefix? string
+---@param notificationId? string
 function phoneNotification(title, message, app, iconUrl, idPrefix, notificationId)
     -- A phone with a dead battery shows nothing.
     if PhoneBattery and PhoneBattery.IsDead() then return end
@@ -178,10 +194,14 @@ end
 -- For other resources:
 --   exports.SY_SmartPhone:SendNotification('Bank', 'You received $500', 'banking')
 --   exports.SY_SmartPhone:PeekPhone(4000) -- slide the phone up for 4 s
+---@param title string
+---@param message string
+---@param app string
 exports('SendNotification', function(title, message, app)
     phoneNotification(title, message, app)
 end)
 
+---@param durationMs integer
 exports('PeekPhone', function(durationMs)
     SendNUIMessage({
         action = 'peekPhone',
@@ -190,24 +210,31 @@ exports('PeekPhone', function(durationMs)
 end)
 
 -- Browser: Google results and the site check are answered by the server (server/browser.lua).
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('calendar:checkText', function(data, cb)
     local text = type(data) == 'table' and data.text or nil
     local ok, blocked = pcall(lib.callback.await, 'SY_SmartPhone:server:calendarTextBlocked', false, text)
     cb({ blocked = ok and blocked == true })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('browser:search', function(data, cb)
     local query = type(data) == 'table' and data.query or nil
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:browser:search', false, query)
     cb(ok and type(response) == 'table' and response or { ok = false })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('browser:probe', function(data, cb)
     local url = type(data) == 'table' and data.url or nil
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:browser:probe', false, url)
     cb({ embeddable = not ok or type(response) ~= 'table' or response.embeddable ~= false })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
     cb({
         phoneFormat = Config.ActivePhoneFormat,
@@ -238,6 +265,7 @@ RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
     })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('lockScreen:facePass', function(_, cb)
     if not Config.FacePass then return cb(false) end
     local ped = PlayerPedId()
@@ -257,6 +285,7 @@ RegisterNUICallback('lockScreen:facePass', function(_, cb)
     cb(false)
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('phoneUi:getConfig', function(_, cb)
     local config = lib.callback.await('sy_smartphone:getPhoneUiConfig', false)
     if type(config) ~= 'table' then
@@ -267,12 +296,19 @@ RegisterNUICallback('phoneUi:getConfig', function(_, cb)
     cb(config)
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('phoneUi:updateConfig', function(data, cb)
     local ok = lib.callback.await('sy_smartphone:updatePhoneUiConfig', false, data)
     cb({ ok = ok == true })
 end)
 
+--- Forward an NUI request to an ox_lib server callback.
+---@param nuiName string
+---@param callbackName string
 local function forwardUiCallback(nuiName, callbackName)
+    ---@param data table
+    ---@param cb SYNuiReply
     RegisterNUICallback(nuiName, function(data, cb)
         local ok, response = pcall(lib.callback.await, callbackName, false, data)
         if not ok or type(response) ~= 'table' then
@@ -283,6 +319,8 @@ local function forwardUiCallback(nuiName, callbackName)
         cb(response)
     end)
 end
+
+forwardUiCallback('services:request', 'sy_smartphone:services')
 
 for _, action in ipairs({ 'setupCreateAccount', 'setupLogin', 'setupResetPassword', 'setupComplete' }) do
     forwardUiCallback('phoneUi:' .. action, 'sy_smartphone:' .. action)
@@ -303,6 +341,8 @@ for _, action in ipairs({ 'list', 'rename', 'delete' }) do
 end
 
 -- A new recording is tagged with the area the player stood in.
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('voicememo:save', function(data, cb)
     local payload = type(data) == 'table' and data or {}
     payload.location = GetPhoneZone(GetEntityCoords(PlayerPedId()))
@@ -310,6 +350,7 @@ RegisterNUICallback('voicememo:save', function(data, cb)
     cb(ok and type(response) == 'table' and response or { ok = false })
 end)
 
+---@param payload table
 RegisterNetEvent('SY_SmartPhone:client:notification', function(payload)
     phoneNotification(payload.title, payload.message, payload.appId, payload.iconUrl, nil, payload.id)
 end)
@@ -318,11 +359,15 @@ for _, action in ipairs({ 'list', 'dismiss' }) do
     forwardUiCallback('phoneNotification:' .. action, 'sy_smartphone:notifications:' .. action)
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('phoneNotification:save', function(data, cb)
     local ok = lib.callback.await('sy_smartphone:saveNotification', false, data)
     cb({ ok = ok == true })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('lockScreen:toggleTorch', function(data, cb)
     if type(data) == 'table' and type(data.enabled) == 'boolean' then
         lockScreenTorchEnabled = data.enabled
@@ -336,6 +381,7 @@ end)
 -- How long the island shows an SDrop request (web Island SDROP_OFFER_MS).
 local SDROP_PEEK_MS = 10000
 
+---@param offer table
 RegisterNetEvent('SY_SmartPhone:client:SDropOffer', function(offer)
     if type(offer) ~= 'table' or type(offer.items) ~= 'table' then return end
 
@@ -351,6 +397,8 @@ RegisterNetEvent('SY_SmartPhone:client:SDropOffer', function(offer)
     })
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('sdrop:respond', function(data, cb)
     local accept = type(data) == 'table' and data.accept == true
     SetPeekFocus(0)

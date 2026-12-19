@@ -6,10 +6,12 @@
 --   * nearby volume follows the distance to the phone while it plays;
 --   * only names listed in shared/sounds.lua can be played.
 
+---@class SYPhoneSound
 PhoneSound = {}
 
 local clampVolume = ClampVolume
 
+---@return number
 local function maxLoopMs()
     local seconds = tonumber(Config.Notifications.RingtoneTtl) or 60
     return math.max(5, seconds) * 1000
@@ -17,6 +19,8 @@ end
 
 -- Silent mode (Quick Controls) turns rings and alerts into the vibration.
 local SILENCED = { phone_ringtone = true, phone_notification = true }
+---@param name string
+---@return string
 local function audible(name)
     local quick = LocalPlayer.state.phoneQuick
     if SILENCED[name] and type(quick) == 'table' and quick.silentMode then return 'phone_vibration' end
@@ -24,6 +28,13 @@ local function audible(name)
 end
 
 -- url: another player's custom ringtone (Config.CustomMp3). remote: how a nearby phone sounds.
+---@param id string
+---@param name string
+---@param volume? number
+---@param loop? boolean
+---@param url? string
+---@param remote? table
+---@return boolean
 local function play(id, name, volume, loop, url, remote)
     if type(id) ~= 'string' or not PhoneSounds[name] then return false end
     SendNUIMessage({
@@ -38,20 +49,34 @@ local function play(id, name, volume, loop, url, remote)
 end
 
 --- Plays a sound for this player only. A new sound with the same id replaces the old one.
+---@param id string
+---@param name string
+---@param volume? number
+---@param loop? boolean
+---@return boolean
 function PhoneSound.Play(id, name, volume, loop)
     return play(id, audible(name), volume, loop)
 end
 
+---@param id string
 function PhoneSound.Stop(id)
     if type(id) ~= 'string' then return end
     SendNUIMessage({ action = 'sound:stop', data = { id = id } })
 end
 
+---@param id string
+---@param volume number
+---@param remote? table
 local function setVolume(id, volume, remote)
     SendNUIMessage({ action = 'sound:volume', data = { id = id, volume = clampVolume(volume), remote = remote } })
 end
 
 --- Plays a sound here and for players near this one.
+---@param id string
+---@param name string
+---@param volume? number
+---@param loop? boolean
+---@return boolean
 function PhoneSound.PlayNearby(id, name, volume, loop)
     name = audible(name)
     if not PhoneSound.Play(id, name, volume, loop) then return false end
@@ -59,6 +84,8 @@ function PhoneSound.PlayNearby(id, name, volume, loop)
     return true
 end
 
+--- Stop the sound on this phone and on nearby clients.
+---@param id string
 function PhoneSound.StopNearby(id)
     PhoneSound.Stop(id)
     TriggerServerEvent('SY_SmartPhone:server:sound:stopNearby', id)
@@ -68,6 +95,7 @@ end
 local remote = {}
 local tracking = false
 
+---@return boolean
 local function inCall()
     return PhoneData and PhoneData.CallData and PhoneData.CallData.InCall == true
 end
@@ -75,6 +103,8 @@ end
 -- How another player's phone sounds here (Config.Notifications): the volume by distance,
 -- lowered while you are on a call (DuckLowerLevel), panned to its side (SpatialEnabled) and
 -- muffled through a car's body (MuffleInVehicle, LowpassEnabled, LowpassCutoff).
+---@param entry table
+---@return number volume, integer? ped, integer? listener
 local function nearbyVolume(entry)
     local player = GetPlayerFromServerId(entry.source)
     if player == -1 then return 0 end
@@ -90,6 +120,9 @@ local function nearbyVolume(entry)
     return volume, ped, me
 end
 
+---@param ped? integer
+---@param me? integer
+---@return table
 local function remoteEffects(ped, me)
     local options = Config.Notifications
     local effects = {}
@@ -107,11 +140,13 @@ local function remoteEffects(ped, me)
     return effects
 end
 
+---@return number
 local function checkInterval()
     return math.max(100, tonumber(Config.Notifications.DistanceCheckInterval) or 250)
 end
 
 -- One thread for every remote looping sound, only while there are any.
+--- Track remote sounds until none remain.
 local function startTracking()
     if tracking then return end
     tracking = true
@@ -138,10 +173,20 @@ local function startTracking()
     end)
 end
 
+---@param source integer Server player ID.
+---@param id string
+---@return string
 local function remoteKey(source, id)
     return ('remote:%s:%s'):format(source, id)
 end
 
+---@param source integer
+---@param id string
+---@param name string
+---@param volume number
+---@param loop boolean
+---@param maxDistance number
+---@param url string
 RegisterNetEvent('SY_SmartPhone:client:sound:nearby', function(source, id, name, volume, loop, maxDistance, url)
     if type(id) ~= 'string' or not PhoneSounds[name] then return end
     local key = remoteKey(source, id)
@@ -163,6 +208,8 @@ RegisterNetEvent('SY_SmartPhone:client:sound:nearby', function(source, id, name,
     end
 end)
 
+---@param source integer
+---@param id string
 RegisterNetEvent('SY_SmartPhone:client:sound:stopNearby', function(source, id)
     local key = remoteKey(source, id)
     remote[key] = nil
@@ -172,10 +219,16 @@ end)
 -- For other resources:
 --   exports.SY_SmartPhone:PlaySound('phone_notification', 0.5)
 --   exports.SY_SmartPhone:PlaySoundNearby('phone_ringtone', 0.5)
+---@param name string
+---@param volume number
+---@return boolean
 exports('PlaySound', function(name, volume)
     return PhoneSound.Play(('export:%s'):format(name), name, volume, false)
 end)
 
+---@param name string
+---@param volume number
+---@return boolean
 exports('PlaySoundNearby', function(name, volume)
     return PhoneSound.PlayNearby(('export:%s'):format(name), name, volume, false)
 end)

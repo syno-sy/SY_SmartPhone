@@ -17,6 +17,10 @@ Fall back to grep or file reads only for what the graph does not model: literal 
 # SY_SmartPhone: agent notes
 The web UI has its own rules in `web/AGENTS.md`.
 
+## Framework integration
+
+Before changing a framework-dependent feature, consult [FRAMEWORKS.md](FRAMEWORKS.md). Follow the resource row to its adapter and check the linked ESX, Qbox or QBCore documentation against the installed version. Reuse existing helpers. Verify identity scope, permissions and persistence for each affected framework. Report untested paths explicitly and update the index when integration contracts change.
+
 ## Configuration
 
 Every setting lives in `config/Config.lua`, the only Lua config file. It is a shared script, so every player downloads it: never put a key, token, password or webhook there. Those go in `Secrets` (`server/functions.lua`), read from a server convar or the git-ignored `server/config_local.json`. Read a setting by its name in `Config.lua`; don't add aliases for it. The app list and App Store catalogue stay in `config/DefaultPhoneData.json` and `config/AppStore.json`, which the web build also reads.

@@ -2,6 +2,8 @@
 
 # WIP
 
+[Framework integration and development guide](FRAMEWORKS.md) covers ESX, Qbox, QBCore and per-resource verification.
+
 ## Configuration
 
 All settings are in [config/Config.lua](config/Config.lua). Players download that file, so

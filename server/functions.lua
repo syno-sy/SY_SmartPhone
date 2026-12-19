@@ -9,12 +9,25 @@ do
     if ok and type(decoded) == 'table' then localSecrets = decoded end
 end
 
+---@param convar string
+---@param key string
+---@return string
 local function secret(convar, key)
     return GetConvar(convar, ToStrictString(localSecrets[key]) or '')
 end
 
 local localWebhooks = type(localSecrets.webhooks) == 'table' and localSecrets.webhooks or {}
 
+---@class SYServerSecrets
+---@field uploadToken string
+---@field tenorKey string
+---@field giphyKey string
+---@field cloudflareKeyId string
+---@field cloudflareApiToken string
+---@field coturnUsername string
+---@field coturnCredential string
+---@field googleSearchKey string
+---@field webhooks table<string,string>
 Secrets = {
     uploadToken = secret('sy_phone_fivemanage_token', 'uploadToken'),
     tenorKey = secret('sy_phone_tenor_key', 'tenorKey'),
@@ -31,6 +44,8 @@ for category in pairs(Config.DiscordLogs.categories) do
 end
 
 --- Percent-encodes text for a URL query.
+---@param text string
+---@return string
 function UrlEncode(text)
     return (tostring(text):gsub('[^%w%-_%.~]', function(char)
         return ('%%%02X'):format(char:byte())
@@ -39,8 +54,15 @@ end
 
 --- An HTTP request that waits for the answer: status, body, headers (names in lower case).
 --- The status is 0 when there is no answer within timeoutMs.
+---@param url string
+---@param method? string
+---@param timeoutMs? integer Request timeout in milliseconds.
+---@return integer status, string? body, table? headers
 function HttpRequestAwait(url, method, timeoutMs)
     local pending = promise.new()
+    ---@param status integer
+    ---@param body string
+    ---@param headers table
     PerformHttpRequest(url, function(status, body, headers)
         if pending.state ~= 0 then return end
         local lower = {}
@@ -57,10 +79,14 @@ function HttpRequestAwait(url, method, timeoutMs)
 end
 
 --- Posts one line to the category's Discord webhook (Config.DiscordLogs).
+---@param category string
+---@param player integer|string
+---@param action string
 function PhoneLog(category, player, action)
     local logs = Config.DiscordLogs
     local webhook = Secrets.webhooks[category]
     if not logs.enabled or not logs.categories[category] or not webhook or webhook == '' then return end
+    ---@param status integer
     PerformHttpRequest(webhook, function(status)
         if status < 200 or status >= 300 then
             print(('[SY_SmartPhone] %s log failed (%s)'):format(category, status))
@@ -73,6 +99,8 @@ function PhoneLog(category, player, action)
 end
 
 -- Word filter (Config.BlackWords). Text is folded first, so look-alike characters still match.
+---@param text string
+---@return string
 local function foldText(text)
     for char, replacement in pairs(Config.TurkishCharMap) do
         text = text:gsub(char, replacement)
@@ -84,6 +112,9 @@ local blockedWords = {}
 for _, word in ipairs(Config.BlackWords) do blockedWords[foldText(word)] = true end
 
 --- True when the app filters text (Config.FilterText) and the text has a blocked word.
+---@param app string
+---@param text? string
+---@return boolean
 function PhoneTextBlocked(app, text)
     if not Config.FilterText[app] or type(text) ~= 'string' then return false end
     for word in foldText(text):gmatch('[%w_]+') do
@@ -93,6 +124,9 @@ function PhoneTextBlocked(app, text)
 end
 
 -- Calendar entries stay on the phone, so the phone asks before saving one.
+---@param source integer
+---@param text string
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:calendarTextBlocked', function(source, text)
     if TooSoon(source, 'calendarText', 250) then return true end
     return PhoneTextBlocked('calendar', type(text) == 'string' and text:sub(1, 2000) or nil)
@@ -100,6 +134,8 @@ end)
 local MIN_SCALE = 0.8
 local MAX_SCALE = 1.1
 
+---@param src integer Server player ID.
+---@return string?
 local function getPlayerIdentifier(src)
     if Framework and Framework.GetPlayerIdentifier then
         return Framework.GetPlayerIdentifier(src)
@@ -107,6 +143,9 @@ local function getPlayerIdentifier(src)
     return GetLicenseIdentifier(src)
 end
 
+---@param src integer Server player ID.
+---@param fallback? string
+---@return string
 local function getPlayerName(src, fallback)
     if Framework and Framework.GetPlayerName then
         return Framework.GetPlayerName(src, fallback)
@@ -114,17 +153,52 @@ local function getPlayerName(src, fallback)
     return fallback or ('Player %s'):format(src)
 end
 
+--- Look up a routable number for the connected player.
+---@param src integer Server player ID.
+---@return string?
 local function getPhoneBySource(src)
     if Framework and Framework.GetPhoneBySource then
         return Framework.GetPhoneBySource(src)
     end
-    return tostring(src)
+    return nil
 end
 local TABLE_NAME = 'sy_smartphone_data'
 local DEFAULT_NOTIFICATION_TABLE_NAME = 'sy_smartphone_notifications'
 local NOTIFICATION_TABLE_NAME = DEFAULT_NOTIFICATION_TABLE_NAME
 local PIN_LENGTH = 4
 
+---@class SYPhoneSettings
+---@field storeApps string[]
+---@field customRingtones? {id:string,name:string,url:string}[]
+---@field ringtone? string
+---@field wallpaperSrc string
+---@field brightness number
+---@field volume number
+---@field phoneScale number
+---@field phoneLang string
+---@field timeDisplay string
+---@field timeFormat string
+---@field appearanceAuto boolean
+---@field notificationSound boolean
+---@field notificationsOff boolean
+---@field appNotifications table<string,string>
+---@field iconSet string
+---@field actionButton string
+---@field customIcons table<string,string>
+---@field alarms table[]
+---@field widgets table<string, boolean>
+---@field phonePosition { x: number, y: number }
+---@field facePass boolean
+---@field islandZoo boolean
+---@field islandZooAnimal string
+---@field darkMode boolean
+---@field homePassword string
+---@field homeLayout? table|string
+---@field setupFinished boolean
+---@field setupHasCredentials boolean
+---@field setupEmail string
+---@field quickControls table<string, boolean>
+---@field phoneAccount SYPhoneAccount
 local BASE_DEFAULT_CONFIG = {
     wallpaperSrc = './img/backgrounds/b7.png',
     brightness = 100,
@@ -175,12 +249,18 @@ for key, value in pairs(Config.DefaultPhoneData) do
     end
 end
 
+---@param v any
+---@param min number
+---@param max number
+---@return number
 local function clamp(v, min, max)
     if v < min then return min end
     if v > max then return max end
     return v
 end
 
+---@param tbl table
+---@return table
 local function shallowCopy(tbl)
     local out = {}
     for k, v in pairs(tbl) do
@@ -189,6 +269,10 @@ local function shallowCopy(tbl)
     return out
 end
 
+--- Recursively copy nested tables and pass scalar values through unchanged.
+---@generic T
+---@param value T
+---@return T
 local function deepCopy(value)
     if type(value) ~= 'table' then
         return value
@@ -205,6 +289,10 @@ end
 local sanitizeTableName = SanitizeTableName
 local toOptionalString = ToStrictString
 
+---@param value any
+---@param fallback any
+---@param maxLen? integer Maximum byte length.
+---@return string
 local function toRequiredString(value, fallback, maxLen)
     local result = toOptionalString(value, maxLen)
     if result then
@@ -222,6 +310,9 @@ end
 local toBoolean = ToBoolean
 
 
+---@param value any
+---@param fallback any
+---@return number
 local function normalizePhoneScale(value, fallback)
     local num = tonumber(value)
     if not num or num ~= num then
@@ -230,6 +321,9 @@ local function normalizePhoneScale(value, fallback)
     return clamp(math.floor(num * 100) / 100, MIN_SCALE, MAX_SCALE)
 end
 
+---@param value any
+---@param fallback any
+---@return 'game'|'local'
 local function normalizeTimeDisplay(value, fallback)
     if value == 'local' or value == 'game' then
         return value
@@ -237,6 +331,9 @@ local function normalizeTimeDisplay(value, fallback)
     return fallback == 'game' and 'game' or 'local'
 end
 
+---@param value any
+---@param fallback any
+---@return string
 local function normalizePhoneLang(value, fallback)
     local str = toOptionalString(value, 20)
     if str then
@@ -245,6 +342,9 @@ local function normalizePhoneLang(value, fallback)
     return type(fallback) == 'string' and fallback ~= '' and fallback or BASE_DEFAULT_CONFIG.phoneLang
 end
 
+---@param value any
+---@param fallback any
+---@return { x: number, y: number }
 local function normalizePhonePosition(value, fallback)
     local fallbackPos = type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG.phonePosition
 
@@ -264,6 +364,9 @@ local function normalizePhonePosition(value, fallback)
     return { x = clamp(xVal, 0, 1), y = clamp(yVal, 0, 1) }
 end
 
+---@param value any
+---@param fallback any
+---@return string
 local function normalizeHomePassword(value, fallback)
     local base = type(fallback) == 'string' and fallback or ''
 
@@ -275,6 +378,9 @@ local function normalizeHomePassword(value, fallback)
     return digits:sub(1, PIN_LENGTH)
 end
 
+---@param value any
+---@param fallback any
+---@return table
 local function normalizePhoneAccount(value, fallback)
     local base = type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG.phoneAccount
     local account = {
@@ -295,6 +401,10 @@ local function normalizePhoneAccount(value, fallback)
 
     return account
 end
+---@param value any
+---@param fallback any
+---@param defaults table
+---@return table
 local function normalizeToggles(value, fallback, defaults)
     local base = type(fallback) == 'table' and fallback or defaults
     local source = type(value) == 'table' and value or {}
@@ -310,6 +420,10 @@ local APP_NOTIFICATION_MODES = { silent = true, off = true }
 local ACTION_MODES = { silent = true, screenshot = true, fastshare = true, flashlight = true, flightmode = true, camera = true }
 
 --- A map of app id -> choice, keeping only allowed choices (Settings: icons, notifications).
+---@param value any
+---@param fallback? table
+---@param allowed table
+---@return table
 local function normalizeChoiceMap(value, fallback, allowed)
     if type(value) ~= 'table' then return fallback or {} end
 
@@ -324,12 +438,19 @@ end
 
 local MAX_ALARMS = Config.Clock.MaxAlarms
 
+---@param value any
+---@param min number
+---@param max number
+---@return number?
 local function toIntIn(value, min, max)
     local number = math.tointeger(tonumber(value))
     if number and number >= min and number <= max then return number end
 end
 
 --- Clock alarms: { id, hour, minute, label, days (0 = Sunday), enabled }; bad entries are dropped.
+---@param value any
+---@param fallback any
+---@return table[]
 local function normalizeAlarms(value, fallback)
     if type(value) ~= 'table' then return fallback or {} end
 
@@ -370,6 +491,9 @@ end
 -- Config.CustomMp3: up to 10 ringtones from https links, and the one in use.
 local MAX_CUSTOM_RINGTONES = 10
 
+---@param value any
+---@param fallback any
+---@return table[]
 local function normalizeCustomRingtones(value, fallback)
     if not Config.CustomMp3 then return {} end
     if type(value) ~= 'table' then return type(fallback) == 'table' and fallback or {} end
@@ -378,7 +502,7 @@ local function normalizeCustomRingtones(value, fallback)
         local id = type(tone) == 'table' and toOptionalString(tone.id, 32)
         local name = id and toOptionalString(tone.name, 40)
         local url = name and toOptionalString(tone.url, 500)
-        if url and url:find('^https://') and not seen[id] then
+        if id and url and url:find('^https://') and not seen[id] then
             seen[id] = true
             list[#list + 1] = { id = id, name = name, url = url }
             if #list >= MAX_CUSTOM_RINGTONES then break end
@@ -387,6 +511,10 @@ local function normalizeCustomRingtones(value, fallback)
     return list
 end
 
+---@param value any
+---@param fallback any
+---@param custom table
+---@return string
 local function normalizeRingtone(value, fallback, custom)
     local id = type(value) == 'string' and value or fallback
     if id ~= 'default' then
@@ -397,8 +525,11 @@ local function normalizeRingtone(value, fallback, custom)
     return 'default'
 end
 
+---@param base table
+---@param value any
 local function normalizePrefs(base, value)
-    base.timeFormat = (value.timeFormat == '12' or value.timeFormat == '24') and value.timeFormat or base.timeFormat or '24'
+    base.timeFormat = (value.timeFormat == '12' or value.timeFormat == '24') and value.timeFormat or base.timeFormat or
+        '24'
     base.appearanceAuto = toBoolean(value.appearanceAuto, base.appearanceAuto == true)
     base.notificationSound = toBoolean(value.notificationSound, base.notificationSound ~= false)
     base.notificationsOff = toBoolean(value.notificationsOff, base.notificationsOff == true)
@@ -411,6 +542,10 @@ local function normalizePrefs(base, value)
     base.ringtone = normalizeRingtone(value.ringtone, base.ringtone, base.customRingtones)
 end
 
+--- Validate saved settings and fill missing values from the fallback.
+---@param value any
+---@param fallback? SYPhoneSettings
+---@return SYPhoneSettings
 local function normalizeConfig(value, fallback)
     local base = deepCopy(type(fallback) == 'table' and fallback or BASE_DEFAULT_CONFIG)
     local patch = type(value) == 'table' and value or {}
@@ -482,6 +617,10 @@ local function normalizeConfig(value, fallback)
     return base
 end
 
+--- Merge changed preferences into the current normalized phone settings.
+---@param base table
+---@param patch table
+---@return SYPhoneSettings
 local function mergePatch(base, patch)
     local merged = shallowCopy(base)
     if type(patch) ~= 'table' then
@@ -495,6 +634,9 @@ local function mergePatch(base, patch)
     return normalizeConfig(merged, base)
 end
 
+--- Validate incoming notification data before storing it.
+---@param payload table
+---@return table?
 local function normalizeNotificationPayload(payload)
     if type(payload) ~= 'table' then
         return nil
@@ -522,6 +664,8 @@ local function normalizeNotificationPayload(payload)
     }
 end
 
+---@param raw any
+---@return table?
 local function decodeJsonTable(raw)
     if type(raw) ~= 'string' or raw == '' then
         return nil
@@ -535,10 +679,14 @@ local function decodeJsonTable(raw)
     return decoded
 end
 
+---@param config table
+---@return string
 local function encodeConfig(config)
     return json.encode(normalizeConfig(config, BASE_DEFAULT_CONFIG))
 end
 
+---@param value any
+---@return string?
 local function normalizeLongText(value)
     if value == nil then
         return nil
@@ -555,6 +703,9 @@ local function normalizeLongText(value)
     return tostring(value)
 end
 
+---@param source integer Server player ID.
+---@param phoneNumber? SYPhoneNumber
+---@return SYPhoneSettings
 local function buildDefaultConfig(source, phoneNumber)
     local cfg = deepCopy(BASE_DEFAULT_CONFIG)
     cfg.phoneAccount.name = getPlayerName(source, cfg.phoneAccount.name)
@@ -566,6 +717,7 @@ local function buildDefaultConfig(source, phoneNumber)
     return normalizeConfig(cfg, BASE_DEFAULT_CONFIG)
 end
 
+--- Initialize phone storage.
 local function ensureTable()
     MySQL.query.await(([=[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -591,6 +743,8 @@ local function ensureTable()
 
     -- Older tables: nothing searches `settings`, but its index was rewritten on every save,
     -- and every load looks the row up by `owner`.
+    ---@param name string
+    ---@return boolean
     local function hasIndex(name)
         return (tonumber(MySQL.scalar.await([[
             SELECT COUNT(1) FROM information_schema.STATISTICS
@@ -605,6 +759,7 @@ local function ensureTable()
     end
 end
 
+--- Initialize persistent notification storage.
 local function ensureNotificationTable()
     MySQL.query.await(([=[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -625,6 +780,8 @@ local function ensureNotificationTable()
     ]=]):format(NOTIFICATION_TABLE_NAME))
 end
 
+---@param id string|integer
+---@return SYPhoneRow?
 local function selectRowById(id)
     local numericId = tonumber(id)
     if not numericId or numericId <= 0 then
@@ -637,6 +794,8 @@ local function selectRowById(id)
     )
 end
 
+---@param owner string
+---@return SYPhoneRow?
 local function selectRowByOwner(owner)
     local normalizedOwner = toOptionalString(owner, 100)
     if not normalizedOwner then
@@ -649,6 +808,8 @@ local function selectRowByOwner(owner)
     )
 end
 
+---@param phoneNumber SYPhoneNumber
+---@return SYPhoneRow?
 local function selectRowByPhoneNumber(phoneNumber)
     local normalizedPhoneNumber = toOptionalString(phoneNumber, 20)
     if not normalizedPhoneNumber then
@@ -661,6 +822,8 @@ local function selectRowByPhoneNumber(phoneNumber)
     )
 end
 
+---@param email string
+---@return SYPhoneRow?
 local function selectRowByEmail(email)
     local normalizedEmail = toOptionalString(email, 50)
     if not normalizedEmail then
@@ -673,6 +836,9 @@ local function selectRowByEmail(email)
     )
 end
 
+---@param row? SYPhoneRow
+---@param fallbackConfig SYPhoneSettings
+---@return SYPhoneSettings
 local function buildConfigFromRow(row, fallbackConfig)
     local decoded = decodeJsonTable(row and row.settings or nil)
     local config = normalizeConfig(decoded, fallbackConfig)
@@ -697,6 +863,10 @@ local function buildConfigFromRow(row, fallbackConfig)
     return normalizeConfig(config, fallbackConfig)
 end
 
+---@param row? SYPhoneRow
+---@param owner? string
+---@param phoneNumber? SYPhoneNumber
+---@return SYPhoneRow?
 local function syncIdentityFields(row, owner, phoneNumber)
     if not row then
         return nil
@@ -734,6 +904,8 @@ local function syncIdentityFields(row, owner, phoneNumber)
     return selectRowById(row.id) or row
 end
 
+---@param payload table
+---@return SYPhoneRow?
 local function insertRow(payload)
     local settings = encodeConfig(payload.config)
 
@@ -799,6 +971,9 @@ local function insertRow(payload)
     return nil
 end
 
+---@param row SYPhoneRow
+---@param payload table
+---@return SYPhoneRow?
 local function saveRow(row, payload)
     if not row or not row.id then
         return nil
@@ -894,6 +1069,9 @@ local function saveRow(row, payload)
 
     return selectRowById(row.id)
 end
+--- Load or initialize settings for the active phone owner.
+---@param source integer Server player ID.
+---@return SYPhoneSettings? settings, SYPhoneRow? account, string? owner
 local function getOrCreatePhoneData(source)
     local identifier = getPlayerIdentifier(source)
     local owner = toOptionalString(identifier, 100)
@@ -902,6 +1080,7 @@ local function getOrCreatePhoneData(source)
     end
 
     local phoneNumber = getPhoneBySource(source)
+    if not phoneNumber then return nil end
     local fallbackConfig = buildDefaultConfig(source, phoneNumber)
 
     local row = selectRowByOwner(owner)
@@ -939,6 +1118,8 @@ local function getOrCreatePhoneData(source)
 end
 
 --- The https link of the ringtone a player picked (Config.CustomMp3), or nil for the built-in one.
+---@param source integer Server player ID.
+---@return string?
 function PhoneRingtoneUrl(source)
     if not Config.CustomMp3 then return nil end
     local config = getOrCreatePhoneData(source)
@@ -949,6 +1130,12 @@ function PhoneRingtoneUrl(source)
     return nil
 end
 
+---@param source integer Server player ID.
+---@param row SYPhoneRow
+---@param owner string
+---@param nextConfig SYPhoneSettings
+---@param options? table
+---@return boolean saved, SYPhoneSettings? settings
 local function saveConfigForSource(source, row, owner, nextConfig, options)
     if not row or not owner then
         return false, nil
@@ -1019,6 +1206,10 @@ local function saveConfigForSource(source, row, owner, nextConfig, options)
     return true, responseConfig
 end
 
+---@param identifier string Persistent owner key.
+---@param payload table
+---@param modes? table
+---@return string|false
 local function saveNotificationByIdentifier(identifier, payload, modes)
     local normalized = normalizeNotificationPayload(payload)
     if not normalized or (type(modes) == 'table' and modes[normalized.appId] == 'off') then
@@ -1060,6 +1251,10 @@ local function saveNotificationByIdentifier(identifier, payload, modes)
 end
 
 -- A player may be disconnected when the event arrives. Resolve the registered phone owner.
+--- Persist a notification for delivery even if its owner is offline.
+---@param number SYPhoneNumber
+---@param payload table
+---@return string|false|nil
 function QueuePhoneNotification(number, payload)
     local key = ToPhoneKey(number)
     if not key or type(payload) ~= 'table' then return end
@@ -1076,6 +1271,12 @@ function QueuePhoneNotification(number, payload)
     return saveNotificationByIdentifier(row.owner, payload, modes)
 end
 
+--- Queue the notification and notify a connected recipient.
+---@param number SYPhoneNumber
+---@param title string
+---@param message string
+---@param appId? string
+---@return boolean
 function SendPhoneNotification(number, title, message, appId)
     local payload = { title = title, message = message, appId = appId }
     local id = QueuePhoneNotification(number, payload)
@@ -1089,11 +1290,15 @@ end
 exports('SendNotification', SendPhoneNotification)
 
 -- The answer to Config.SecurityAnswer, compared without case or extra spaces.
+---@param value any
+---@return string?
 local function normalizeSecurityAnswer(value)
     local answer = toOptionalString(value, 50)
     return answer and answer:lower():gsub('%s+', ' ') or nil
 end
 
+---@param payload table
+---@return table?, string?
 local function parseLoginPayload(payload)
     if type(payload) ~= 'table' then
         return nil, 'Invalid request payload'
@@ -1116,6 +1321,8 @@ local function parseLoginPayload(payload)
     }
 end
 
+---@param payload table
+---@return table?, string?
 local function parseCreateAccountPayload(payload)
     if type(payload) ~= 'table' then
         return nil, 'Invalid request payload'
@@ -1168,11 +1375,16 @@ CreateThread(function()
 end)
 
 -- Quick Controls live in the phone settings; a state bag lets the other server files check them cheaply.
+---@param source integer Server player ID.
+---@param config table
 local function publishQuickControls(source, config)
     Player(source).state:set('phoneQuick', config.quickControls, true)
 end
 
 --- A Quick Control of a player (airplaneMode, sdrop, silentMode, streamerMode, hideNumber).
+---@param source integer Server player ID.
+---@param key string
+---@return boolean
 function PhoneQuick(source, key)
     local quick = Player(source).state.phoneQuick
     if type(quick) ~= 'table' or quick[key] == nil then
@@ -1181,6 +1393,8 @@ function PhoneQuick(source, key)
     return quick[key] == true
 end
 
+---@param source integer
+---@return boolean
 lib.callback.register('sy_smartphone:facePass', function(source)
     if not Config.FacePass or not SySmartPhone.HasPhone(source, true) then return false end
     local owner = getPlayerIdentifier(source)
@@ -1191,10 +1405,14 @@ lib.callback.register('sy_smartphone:facePass', function(source)
 end)
 
 -- Config.AdminBypassLock: players with the sy_phone.admin ACE open any phone without its passcode.
+---@param source integer
+---@return boolean
 lib.callback.register('sy_smartphone:canBypassLock', function(source)
     return Config.AdminBypassLock == true and IsPlayerAceAllowed(source, 'sy_phone.admin')
 end)
 
+---@param source integer
+---@return table
 lib.callback.register('sy_smartphone:getPhoneUiConfig', function(source)
     local config = getOrCreatePhoneData(source)
     if type(config) ~= 'table' then
@@ -1205,6 +1423,9 @@ lib.callback.register('sy_smartphone:getPhoneUiConfig', function(source)
     return config
 end)
 
+---@param source integer
+---@param patch table
+---@return boolean
 lib.callback.register('sy_smartphone:updatePhoneUiConfig', function(source, patch)
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
@@ -1223,6 +1444,9 @@ lib.callback.register('sy_smartphone:updatePhoneUiConfig', function(source, patc
     return ok == true
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('sy_smartphone:setupCreateAccount', function(source, payload)
     local parsed, parseError = parseCreateAccountPayload(payload)
     if not parsed then
@@ -1261,6 +1485,9 @@ lib.callback.register('sy_smartphone:setupCreateAccount', function(source, paylo
     }
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
     local parsed, parseError = parseLoginPayload(payload)
     if not parsed then
@@ -1302,6 +1529,9 @@ lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
 end)
 
 -- A forgotten Fruit ID password: the security answer sets a new one.
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('sy_smartphone:setupResetPassword', function(source, payload)
     if TooSoon(source, 'setupResetPassword', 3000) then
         return { ok = false, error = 'Try again in a moment' }
@@ -1336,6 +1566,9 @@ lib.callback.register('sy_smartphone:setupResetPassword', function(source, paylo
     return { ok = true, config = config }
 end)
 
+---@param source integer
+---@param payload table
+---@return table
 lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
@@ -1359,7 +1592,7 @@ lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
 
     current.darkMode = toBoolean(requestedDarkMode, current.darkMode)
     current.homePassword = normalizeHomePassword(requestedHomePassword, current.homePassword)
-    if Locale.Read(requestedLanguage) then
+    if requestedLanguage and Locale.Read(requestedLanguage) then
         current.phoneLang = requestedLanguage
     end
     current.phoneAccount.mail = storedEmail
@@ -1380,6 +1613,8 @@ lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
     }
 end)
 
+---@param source integer
+---@return table
 lib.callback.register('sy_smartphone:notifications:list', function(source)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return { ok = false } end
@@ -1391,6 +1626,9 @@ lib.callback.register('sy_smartphone:notifications:list', function(source)
     return { ok = true, items = items }
 end)
 
+---@param source integer
+---@param data table
+---@return table
 lib.callback.register('sy_smartphone:notifications:dismiss', function(source, data)
     local identifier = getPlayerIdentifier(source)
     if not identifier or type(data) ~= 'table' then return { ok = false } end
@@ -1406,6 +1644,9 @@ lib.callback.register('sy_smartphone:notifications:dismiss', function(source, da
     return { ok = true }
 end)
 
+---@param source integer
+---@param payload table
+---@return string|false
 lib.callback.register('sy_smartphone:saveNotification', function(source, payload)
     local identifier = getPlayerIdentifier(source)
     if not identifier then
@@ -1417,6 +1658,8 @@ end)
 
 if not _G.SYSmartPhoneSelfDataCallbackRegistered then
     _G.SYSmartPhoneSelfDataCallbackRegistered = true
+    ---@param source integer
+    ---@return table
     lib.callback.register('SY_SmartPhone:server:GetSelfPhoneData', function(source)
         local number = getPhoneBySource(source)
         return {
@@ -1427,22 +1670,27 @@ if not _G.SYSmartPhoneSelfDataCallbackRegistered then
 end
 
 --- The online player whose phone number matches (digits compared), or nil.
+---@param phoneNumber SYPhoneNumber
+---@return integer? source, boolean? ambiguous
 function GetSourceByPhoneNumber(phoneNumber)
     local targetKey = ToPhoneKey(phoneNumber)
     if not targetKey then return nil end
 
+    local match
     for _, playerId in ipairs(GetPlayers()) do
         local src = tonumber(playerId)
-        local phone = src and getPhoneBySource(src)
-        if phone and ToPhoneKey(phone) == targetKey then
-            return src
+        if src and GetOwnPhoneKey(src) == targetKey then
+            if match then return nil, true end
+            match = src
         end
     end
-
-    return nil
+    return match
 end
 
 --- True when `source` may SDrop to `target`: SDrop on, both spawned, same routing bucket, within range.
+---@param source integer Server player ID.
+---@param target integer
+---@return boolean
 function CanShareWith(source, target)
     if type(target) ~= 'number' or target < 1 or target % 1 ~= 0 or target == source then return false end
     if not PhoneQuick(target, 'sdrop') then return false end
@@ -1463,6 +1711,10 @@ local sdropOffers = {}
 --- Consecutive photos from the same sender join one offer with a combined item count.
 ---@param kind 'photo'|'contact'|'note'
 ---@param item table what the receiver's island shows (a photo: { url, type })
+---@param source integer Server player ID.
+---@param target integer
+---@param onAccept fun() Called once the recipient accepts.
+---@return boolean
 function OfferSDrop(source, target, kind, item, onAccept)
     local offer = sdropOffers[target]
     if not offer or offer.from ~= source or offer.kind ~= kind or kind ~= 'photo'
@@ -1484,6 +1736,9 @@ function OfferSDrop(source, target, kind, item, onAccept)
     return true
 end
 
+---@param source integer
+---@param accept boolean
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:RespondSDrop', function(source, accept)
     local offer = sdropOffers[source]
     sdropOffers[source] = nil
@@ -1495,6 +1750,7 @@ lib.callback.register('SY_SmartPhone:server:RespondSDrop', function(source, acce
     return true
 end)
 
+---@class SYSmartPhoneAPI
 SySmartPhone = SySmartPhone or {}
 SySmartPhone.GetPlayerIdentifier = getPlayerIdentifier
 SySmartPhone.AccountByOwner = selectRowByOwner
@@ -1508,6 +1764,10 @@ SySmartPhone.ToOptionalString = toOptionalString
 local lastAction = {}
 
 --- True when `source` did `action` less than `ms` ago; otherwise records now and returns false.
+---@param source integer Server player ID.
+---@param action string
+---@param ms integer
+---@return boolean
 function TooSoon(source, action, ms)
     local now = GetGameTimer()
     local byPlayer = lastAction[source] or {}
@@ -1523,6 +1783,8 @@ AddEventHandler('playerDropped', function()
 end)
 
 --- Adds each missing column (name -> SQL definition) to a table made by an older release.
+---@param tableName string
+---@param columns table<string,string>
 function EnsureColumns(tableName, columns)
     for name, definition in pairs(columns) do
         local exists = MySQL.scalar.await([[
@@ -1535,17 +1797,18 @@ function EnsureColumns(tableName, columns)
     end
 end
 
---- The digits of the player's own phone number, or nil when they have none. Use it to key saved
---- data: the frameworks answer with the server id otherwise, and ids are reused.
+--- Use only a real number for routing and saved phone data.
+---@param source integer Server player ID.
+---@return string?
 function GetOwnPhoneKey(source)
-    local phone = getPhoneBySource(source)
-    if not phone or tostring(phone) == tostring(source) then return nil end
-    return ToPhoneKey(phone)
+    return ToPhoneKey(getPhoneBySource(source))
 end
 
 --- The phone profile (Settings > Account name and photo) of each number: { [phoneKey] = { name, avatar } }.
 --- For apps with no login of their own. A number with no saved phone is left out.
 -- shortcut: matches `phone_number` as stored, so a framework that saves numbers with separators misses; normalise the column if one does.
+---@param numbers table<any,SYPhoneNumber>
+---@return table<string,{name: string, avatar: string?}>
 function GetPhoneProfiles(numbers)
     local keys, seen = {}, {}
     for _, number in pairs(numbers) do
@@ -1576,6 +1839,8 @@ function GetPhoneProfiles(numbers)
 end
 
 --- True for a photo or video the phone camera uploaded, the only hosted URLs safe to show others.
+---@param url? string
+---@return boolean
 function IsCaptureUrl(url)
     return type(url) == 'string' and #url <= 2048
         and url:match('^https://r2%.fivemanage%.com/[^%s"<>]+$') ~= nil

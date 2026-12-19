@@ -25,6 +25,9 @@ MySQL.ready(function()
     ready = true
 end)
 
+---@param src integer
+---@param data table
+---@return table
 lib.callback.register('SY_SmartPhone:events', function(src, data)
     local errorResult = { error = true }
     if not ready or type(data) ~= 'table' then return errorResult end

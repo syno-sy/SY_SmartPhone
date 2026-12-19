@@ -15,6 +15,7 @@ local blockPauseUntil = 0
 -- A closed phone peeking with something to tap (an SDrop request) holds the cursor until then.
 local peekFocusUntil = 0
 
+--- Block conflicting game controls while using the display.
 local function disableDisplayControlActions()
   for i = 1, #DISPLAY_CONTROL_ACTIONS do
     DisableControlAction(0, DISPLAY_CONTROL_ACTIONS[i], true)
@@ -23,6 +24,7 @@ end
 
 --- Gives a peeking (closed) phone the cursor for `ms` so its card can be tapped; the player keeps
 --- walking, as with the camera. `0` hands the cursor back. Does nothing while the phone is open.
+---@param ms integer
 function SetPeekFocus(ms)
   if PhoneData.isOpen then return end
 
@@ -32,6 +34,7 @@ function SetPeekFocus(ms)
   SetNuiFocusKeepInput(on)
 end
 
+---@param message string
 local function notifyUnavailable(message)
   lib.notify({
     type = 'error',
@@ -41,6 +44,7 @@ local function notifyUnavailable(message)
   })
 end
 
+--- Send the current phone settings to the web UI.
 local function pushPhoneUiConfigToWeb()
   local ok, uiConfig = pcall(lib.callback.await, 'sy_smartphone:getPhoneUiConfig', false)
   if not ok or type(uiConfig) ~= 'table' then
@@ -55,6 +59,7 @@ end
 
 local phoneSystemInitialized = false
 
+--- Synchronize phone state once for the active login.
 local function initPhoneSystem()
   if phoneSystemInitialized then return end
 
@@ -71,16 +76,19 @@ local function initPhoneSystem()
   })
 end
 
+---@return boolean
 local function hasAnsweredCallInProgress()
   local callData = PhoneData.CallData
   return callData and callData.InCall and callData.AnsweredCall
 end
 
+---@return boolean
 local function hasAnyCallInProgress()
   local callData = PhoneData.CallData
   return callData and callData.InCall
 end
 
+---@param open boolean
 local function openNui(open)
   local shouldOpen = open == true
   local wasOpen = PhoneData.isOpen == true
@@ -177,7 +185,19 @@ CreateThread(function()
   end
 end)
 
+--- Close the current session and clear character-specific client data.
+local function unloadPhone()
+  phoneSystemInitialized = false
+  if hasAnyCallInProgress() then CancelCall(false) end
+  if PhoneData.isOpen then openNui(false) end
+  local data = EnsurePhoneData()
+  data.PlayerData.name = nil
+  data.PlayerData.charinfo.phone = ''
+  data.Contacts, data.RecentCalls = {}, {}
+end
+
 if Config.Framework == 'esx' then
+  RegisterNetEvent('esx:onPlayerLogout', unloadPhone)
   RegisterNetEvent('esx:playerLoaded', initPhoneSystem)
 
   SetTimeout(5000, function()
@@ -192,6 +212,8 @@ if Config.Framework == 'esx' then
 end
 
 if Config.Framework == 'qbcore' or Config.Framework == 'qbox' then
+  local logout = Config.Framework == 'qbox' and 'qbx_core:client:playerLoggedOut' or 'QBCore:Client:OnPlayerUnload'
+  RegisterNetEvent(logout, unloadPhone)
   RegisterNetEvent('QBCore:Client:OnPlayerLoaded', initPhoneSystem)
 
   -- Resource restarted while already logged in.
@@ -209,6 +231,7 @@ end
 
 RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhoneKey or 'f1')
 
+--- Open the phone for the local player.
 local function openPhone()
   if not HasPhoneItem() then
     notifyUnavailable(Locale.t('phone.itemRequired'))
@@ -239,12 +262,14 @@ end, false)
 RegisterNetEvent('SY_SmartPhone:client:use_phone', openPhone)
 
 
+---@param cb SYNuiReply
 RegisterNUICallback('hide-ui', function(_, cb)
   openNui(false)
   cb({})
 end)
 
 
+---@param resource string
 AddEventHandler('onResourceStop', function(resource)
   if resource ~= resourceName then return end
 

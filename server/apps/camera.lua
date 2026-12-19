@@ -1,6 +1,10 @@
 local upload = Config.Upload
 local endpoint = upload.presignedEndpoint
 
+---@param player integer
+---@param kind 'image'|'video'|'audio'
+---@param size integer
+---@return table
 lib.callback.register('SY_SmartPhone:server:camera:UploadTarget', function(player, kind, size)
     if kind ~= 'image' and kind ~= 'video' and kind ~= 'audio' then return {} end
     if not upload.enabled then return { error = 'notConfigured' } end
@@ -15,6 +19,8 @@ lib.callback.register('SY_SmartPhone:server:camera:UploadTarget', function(playe
     if token == '' then return { error = 'notConfigured' } end
 
     local pending = promise.new()
+    ---@param status integer
+    ---@param body string
     PerformHttpRequest(('%s?expiresAt=%d'):format(endpoint, os.time() + upload.expiresSeconds), function(status, body)
         if pending.state == 0 then pending:resolve({ status = status, body = body }) end
     end, 'GET', '', { Authorization = token }, { followLocation = false })

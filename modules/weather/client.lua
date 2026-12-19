@@ -13,6 +13,7 @@ local CONDITIONS = {
 
 local CITY_AREA = `city`
 
+---@return table?
 local function upcomingChange()
     local state = GlobalState.weather
     if type(state) ~= 'table' or type(state.time) ~= 'number' then return nil end
@@ -21,8 +22,12 @@ local function upcomingChange()
     return { condition = name and CONDITIONS[name], minutes = math.ceil(state.time) }
 end
 
+---@class SYPhoneWeather
 PhoneWeather = {}
 
+--- Build the current location and weather snapshot for the phone.
+---@param ped integer
+---@return table
 function PhoneWeather.read(ped)
     local coords = GetEntityCoords(ped)
     local options = Config.Weather

@@ -18,7 +18,7 @@ import { useStackNav } from '../../../hooks/useStackNav';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { settings } from '../../../publicConfig';
-import { phoneLength as u } from '../../../theme/theme';
+import { CALL_GRADIENT, MESSAGE_GRADIENT, phoneLength as u } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 import { notifyAction } from '../../../utils/notify';
@@ -71,9 +71,6 @@ const ICONS: Record<string, string> = {
   ads: 'solar:dialog-bold',
 };
 const categoryIcon = (id: string) => ICONS[id] ?? 'solar:tag-bold';
-// Calls are green and messages blue, everywhere in the app.
-const CALL_GRADIENT = { from: 'rgba(63, 252, 116, 1)', to: 'rgba(0, 230, 30, 1)', deg: 180 };
-const TEXT_GRADIENT = { from: 'rgba(116, 163, 219, 1)', to: 'rgba(0, 153, 255, 1)', deg: 180 };
 const money = (value: number) => settings.currency + value.toLocaleString();
 const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -364,7 +361,7 @@ export default function Fetch() {
               size={u(40)}
               radius="xl"
               variant="gradient"
-              gradient={TEXT_GRADIENT}
+              gradient={MESSAGE_GRADIENT}
               aria-label={t('fetch.message')}
               onClick={() => textSeller(item)}
             >
@@ -573,7 +570,7 @@ export default function Fetch() {
                     h={u(52)}
                     radius="xl"
                     variant="gradient"
-                    gradient={TEXT_GRADIENT}
+                    gradient={MESSAGE_GRADIENT}
                     leftSection={<Icon icon="solar:chat-round-dots-bold" />}
                     onClick={() => textSeller(item)}
                   >
@@ -656,7 +653,7 @@ export default function Fetch() {
             <Icon icon={icon} width={26} />
           </ThemeIcon>
         ) : (
-          <ThemeIcon size={'lg'} radius="xl" variant="gradient" gradient={TEXT_GRADIENT}>
+          <ThemeIcon size={'lg'} radius="xl" variant="gradient" gradient={MESSAGE_GRADIENT}>
             <Icon icon={icon} width={26} />
           </ThemeIcon>
         )}
@@ -733,7 +730,7 @@ export default function Fetch() {
                   size={u(56)}
                   radius={u(16)}
                   variant="gradient"
-                  gradient={TEXT_GRADIENT}
+                  gradient={MESSAGE_GRADIENT}
                   mb={u(8)}
                 >
                   <Icon icon="solar:gallery-add-bold" width={u(30)} />

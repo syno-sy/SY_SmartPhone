@@ -1,5 +1,6 @@
 -- Sends in-game clock time to NUI when phone display might be visible.
 -- os.time() is restricted on client; GetClockHours/GetClockMinutes work in-game.
+---@async
 CreateThread(function()
   while true do
     local hours = GetClockHours()

@@ -1,33 +1,41 @@
 local callStates = {}
 local activeCalls = {}
-local RECENT_CALLS_TABLE = 'sy_smartphone_recent_calls'
+local DEFAULT_RECENT_CALLS_TABLE = 'sy_smartphone_recent_calls'
+local RECENT_CALLS_TABLE = DEFAULT_RECENT_CALLS_TABLE
 local RECENT_CALLS_STORAGE = 'legacy'
 local RECENT_CALLS_COLUMNS = {}
 local CONTACTS_TABLE = 'sy_smartphone_contacts'
 local CONTACT_NAME_MAX_LENGTH = 50
 local CONTACT_PHONE_MAX_LENGTH = 50
 
+---@param src integer Server player ID.
+---@return string?
 local function getPlayerIdentifier(src)
     return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
 end
 
+---@param src integer Server player ID.
+---@param fallback? string
+---@return string
 local function getPlayerNameBySource(src, fallback)
     return SySmartPhone and SySmartPhone.GetPlayerName(src, fallback) or ('Player %s'):format(src)
 end
 
-local function getPhoneBySource(src)
-    return SySmartPhone and SySmartPhone.GetPhoneBySource(src) or tostring(src)
-end
+local getPhoneBySource = SySmartPhone.GetPhoneBySource
 
 local toCleanString = ToCleanString
 local toPhoneKey = ToPhoneKey
 
+---@param value any
+---@return string?
 local function toCallIdKey(value)
     return toCleanString(value)
 end
 
 local sanitizeTableName = SanitizeTableName
 
+---@param value any
+---@return string
 local function normalizeCallType(value)
     local callType = toCleanString(value)
     if not callType then
@@ -42,6 +50,8 @@ local function normalizeCallType(value)
     return 'outgoing'
 end
 
+---@param createdAt? string|number
+---@return string
 local function formatRecentCallLabel(createdAt)
     if type(createdAt) == 'string' and #createdAt >= 16 then
         return createdAt:sub(12, 16)
@@ -52,6 +62,8 @@ end
 
 local toTrimmedLimitedString = ToOptionalString
 
+---@param value any
+---@return string?
 local function normalizeContactPhone(value)
     local cleaned = toTrimmedLimitedString(value, CONTACT_PHONE_MAX_LENGTH)
     if not cleaned then
@@ -66,6 +78,9 @@ local function normalizeContactPhone(value)
     return cleaned
 end
 
+---@param value any
+---@param fallback? string
+---@return string?
 local function normalizeContactName(value, fallback)
     local name = toTrimmedLimitedString(value, CONTACT_NAME_MAX_LENGTH)
     if name then
@@ -75,6 +90,7 @@ local function normalizeContactName(value, fallback)
     return toTrimmedLimitedString(fallback, CONTACT_NAME_MAX_LENGTH)
 end
 
+--- Initialize call history storage.
 local function ensureRecentCallsTable()
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -91,6 +107,7 @@ local function ensureRecentCallsTable()
     ]]):format(RECENT_CALLS_TABLE))
 end
 
+---@return table?
 local function getRecentCallsTableColumns()
     local ok, rowsOrError = pcall(function()
         return MySQL.query.await(('SHOW COLUMNS FROM `%s`'):format(RECENT_CALLS_TABLE))
@@ -112,6 +129,7 @@ local function getRecentCallsTableColumns()
     return columns
 end
 
+---@return 'legacy'|'history'|'unknown'|nil
 local function detectRecentCallsStorage()
     local columns = getRecentCallsTableColumns()
     RECENT_CALLS_COLUMNS = columns or {}
@@ -131,6 +149,8 @@ local function detectRecentCallsStorage()
     return 'unknown'
 end
 
+---@param limit? integer
+---@return number
 local function normalizeRecentCallsLimit(limit)
     local safeLimit = math.floor(tonumber(limit) or 30)
     if safeLimit < 1 then
@@ -141,10 +161,13 @@ local function normalizeRecentCallsLimit(limit)
     return safeLimit
 end
 
+---@param value any
+---@return string[]
 local function buildPhoneSearchValues(value)
     local values = {}
     local seen = {}
 
+    ---@param candidate string|number|nil
     local function push(candidate)
         local clean = toCleanString(candidate)
         if not clean or seen[clean] then
@@ -162,6 +185,8 @@ local function buildPhoneSearchValues(value)
     return values
 end
 
+---@param row table
+---@return string
 local function mapHistoryCallType(row)
     local isOutgoing = tonumber(row.is_outgoing) == 1
     if isOutgoing then
@@ -183,6 +208,7 @@ local function mapHistoryCallType(row)
     return 'incoming'
 end
 
+--- Initialize contact storage.
 local function ensureContactsTable()
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -201,6 +227,10 @@ local function ensureContactsTable()
     ]]):format(CONTACTS_TABLE))
 end
 
+---@param identifier string Persistent owner key.
+---@param callType string
+---@param payload table
+---@return boolean
 local function saveRecentCallByIdentifier(identifier, callType, payload)
     if RECENT_CALLS_STORAGE ~= 'legacy' then
         return false
@@ -228,6 +258,10 @@ local function saveRecentCallByIdentifier(identifier, callType, payload)
     return true
 end
 
+---@param src integer Server player ID.
+---@param callType string
+---@param payload table
+---@return boolean
 local function saveRecentCallBySource(src, callType, payload)
     if RECENT_CALLS_STORAGE ~= 'legacy' then
         return false
@@ -241,6 +275,9 @@ local function saveRecentCallBySource(src, callType, payload)
     return saveRecentCallByIdentifier(identifier, callType, payload)
 end
 
+---@param identifier string Persistent owner key.
+---@param limit? integer
+---@return table[]
 local function getRecentCallsByIdentifier(identifier, limit)
     if not identifier then
         return {}
@@ -274,6 +311,9 @@ local function getRecentCallsByIdentifier(identifier, limit)
     return recentCalls
 end
 
+---@param ownerPhone SYPhoneNumber
+---@param limit? integer
+---@return table[]
 local function getRecentCallsByHistoryNumber(ownerPhone, limit)
     local searchValues = buildPhoneSearchValues(ownerPhone)
     if #searchValues == 0 then
@@ -358,9 +398,13 @@ local function getRecentCallsByHistoryNumber(ownerPhone, limit)
     return recentCalls
 end
 
+---@param src integer Server player ID.
+---@param limit? integer
+---@return table[]
 local function getRecentCallsBySource(src, limit)
     if RECENT_CALLS_STORAGE == 'history' then
-        local ownerPhone = getPhoneBySource(src) or tostring(src)
+        local ownerPhone = getPhoneBySource(src)
+        if not ownerPhone then return {} end
         return getRecentCallsByHistoryNumber(ownerPhone, limit)
     end
 
@@ -376,6 +420,8 @@ local function getRecentCallsBySource(src, limit)
     return getRecentCallsByIdentifier(identifier, limit)
 end
 
+---@param ownerPhone SYPhoneNumber
+---@return table[]
 local function getContactsByOwnerPhone(ownerPhone)
     local normalizedOwner = normalizeContactPhone(ownerPhone)
     if not normalizedOwner then
@@ -410,6 +456,9 @@ local function getContactsByOwnerPhone(ownerPhone)
     return contacts
 end
 
+---@param contacts table
+---@param targetNumber SYPhoneNumber
+---@return table?
 local function findContactByNumber(contacts, targetNumber)
     local normalizedTarget = normalizeContactPhone(targetNumber)
     if not normalizedTarget then
@@ -431,6 +480,10 @@ local function findContactByNumber(contacts, targetNumber)
     return nil
 end
 
+---@param ownerPhone SYPhoneNumber
+---@param targetPhone SYPhoneNumber
+---@param name string
+---@return boolean
 local function saveOrUpdateContact(ownerPhone, targetPhone, name)
     local normalizedOwner = normalizeContactPhone(ownerPhone)
     local normalizedTarget = normalizeContactPhone(targetPhone)
@@ -455,6 +508,9 @@ local function saveOrUpdateContact(ownerPhone, targetPhone, name)
     return true
 end
 
+---@param value any
+---@param fallback any
+---@return 0|1
 local function normalizeContactFlag(value, fallback)
     if value == nil then
         return fallback == 1 and 1 or 0
@@ -484,6 +540,9 @@ local function normalizeContactFlag(value, fallback)
     return 0
 end
 
+---@param ownerPhone SYPhoneNumber
+---@param targetPhone SYPhoneNumber
+---@return table?
 local function findContactByOwnerAndTarget(ownerPhone, targetPhone)
     local normalizedOwner = normalizeContactPhone(ownerPhone)
     local normalizedTarget = normalizeContactPhone(targetPhone)
@@ -498,6 +557,10 @@ local function findContactByOwnerAndTarget(ownerPhone, targetPhone)
     )
 end
 
+---@param ownerPhone SYPhoneNumber
+---@param currentTargetPhone SYPhoneNumber
+---@param updates table
+---@return boolean, string|table
 local function updateContactByOwnerPhone(ownerPhone, currentTargetPhone, updates)
     local payload = type(updates) == 'table' and updates or {}
     local normalizedOwner = normalizeContactPhone(ownerPhone)
@@ -564,6 +627,9 @@ local function updateContactByOwnerPhone(ownerPhone, currentTargetPhone, updates
     }
 end
 
+---@param ownerPhone SYPhoneNumber
+---@param targetPhone SYPhoneNumber
+---@return boolean
 local function deleteContactByOwnerPhone(ownerPhone, targetPhone)
     local normalizedOwner = normalizeContactPhone(ownerPhone)
     local normalizedTarget = normalizeContactPhone(targetPhone)
@@ -581,20 +647,16 @@ end
 
 local getSourceByPhoneNumber = GetSourceByPhoneNumber
 
-local function setSourceCallState(src, inCall)
-    local identifier = getPlayerIdentifier(src)
-    if not identifier then
-        return
-    end
-
-    callStates[identifier] = inCall == true
-end
 
 local MAX_CALL_MEMBERS = 5
 -- Who may leave a voicemail for whom: set when a call starts ringing, cleared when it is answered.
 local voicemailAllowed = {}
 
 -- True when `ownerPhone` has blocked `otherPhone` in their contacts.
+--- Check whether the owner has blocked the other number.
+---@param ownerPhone? SYPhoneNumber
+---@param otherPhone? SYPhoneNumber
+---@return boolean
 function PhoneIsBlocked(ownerPhone, otherPhone)
     local owner = normalizeContactPhone(ownerPhone)
     local other = normalizeContactPhone(otherPhone)
@@ -607,13 +669,17 @@ function PhoneIsBlocked(ownerPhone, otherPhone)
     return hit ~= nil
 end
 
+---@param t table
+---@return number
 local function countKeys(t)
     local n = 0
-    for _ in pairs(t) do n += 1 end
+    for _ in pairs(t) do n = n + 1 end
     return n
 end
 
 -- Sends every answered member the other people in the call. Server ids are used for voice muting.
+---@param key string
+---@param call table
 local function pushMembers(key, call)
     for src in pairs(call.members) do
         local list = {}
@@ -631,6 +697,9 @@ local function pushMembers(key, call)
     end
 end
 
+---@param key string
+---@param call table
+---@param except? integer
 local function endCall(key, call, except)
     activeCalls[key] = nil
     for _, src in ipairs(call.order) do
@@ -640,6 +709,8 @@ local function endCall(key, call, except)
     end
 end
 
+---@param src integer Server player ID.
+---@param key string
 local function leaveCall(src, key)
     local call = activeCalls[key]
     if not call then return end
@@ -661,6 +732,7 @@ local function leaveCall(src, key)
     pushMembers(key, call)
 end
 
+---@param src integer Server player ID.
 local function leaveAllCalls(src)
     for key, call in pairs(activeCalls) do
         if call.members[src] or call.ringing[src] then
@@ -669,6 +741,7 @@ local function leaveAllCalls(src)
     end
 end
 
+---@param callData table
 RegisterNetEvent('SY_SmartPhone:server:CancelCall', function(callData)
     local src = source
     local key = type(callData) == 'table' and toCallIdKey(callData.CallId) or nil
@@ -678,10 +751,13 @@ RegisterNetEvent('SY_SmartPhone:server:CancelCall', function(callData)
     leaveAllCalls(src)
 end)
 
+---@param inCall boolean
 RegisterNetEvent('SY_SmartPhone:server:SetCallState', function(inCall)
-    setSourceCallState(source, inCall == true)
+    callStates[source] = inCall == true or nil
 end)
 
+---@param callType string
+---@param data table
 RegisterNetEvent('SY_SmartPhone:server:AddRecentCall', function(callType, data)
     local src = source
     local payload = type(data) == 'table' and data or {}
@@ -696,7 +772,8 @@ RegisterNetEvent('SY_SmartPhone:server:AddRecentCall', function(callType, data)
         return
     end
 
-    local callerNumber = getPhoneBySource(src) or tostring(src)
+    local callerNumber = getPhoneBySource(src)
+    if not callerNumber then return end
     local hidden = payload.anonymous == true or PhoneQuick(src, 'hideNumber')
     local targetPayload = {
         name = not hidden and getPlayerNameBySource(src, callerNumber) or nil,
@@ -708,6 +785,9 @@ RegisterNetEvent('SY_SmartPhone:server:AddRecentCall', function(callType, data)
     saveRecentCallBySource(targetSource, 'outgoing', targetPayload)
 end)
 
+---@param targetData table
+---@param callId integer|string
+---@param anonymousCall boolean
 RegisterNetEvent('SY_SmartPhone:server:CallContact', function(targetData, callId, anonymousCall)
     local src = source
     local payload = type(targetData) == 'table' and targetData or {}
@@ -716,7 +796,8 @@ RegisterNetEvent('SY_SmartPhone:server:CallContact', function(targetData, callId
 
     if not targetSource or targetSource == src or not key or activeCalls[key] then return end
 
-    local callerNumber = getPhoneBySource(src) or tostring(src)
+    local callerNumber = getPhoneBySource(src)
+    if not callerNumber then return end
     if PhoneIsBlocked(getPhoneBySource(targetSource), callerNumber) then return end
     if PhoneQuick(src, 'airplaneMode') or PhoneQuick(targetSource, 'airplaneMode') then return end
     anonymousCall = anonymousCall == true or PhoneQuick(src, 'hideNumber')
@@ -735,11 +816,12 @@ RegisterNetEvent('SY_SmartPhone:server:CallContact', function(targetData, callId
     TriggerClientEvent('SY_SmartPhone:client:GetCalled', targetSource, not anonymousCall and callerNumber or nil, tonumber(key), anonymousCall == true)
 end)
 
+---@param callData table
 RegisterNetEvent('SY_SmartPhone:server:AnswerCall', function(callData)
     local src = source
     local key = type(callData) == 'table' and toCallIdKey(callData.CallId) or nil
     local call = key and activeCalls[key]
-    if not call or not call.ringing[src] then return end
+    if not key or not call or not call.ringing[src] then return end
 
     call.ringing[src] = nil
     call.members[src] = true
@@ -753,10 +835,14 @@ RegisterNetEvent('SY_SmartPhone:server:AnswerCall', function(callData)
 end)
 
 -- Rings another number into a call that is already going. Returns ok, locale key of the error.
+---@param source integer
+---@param callId integer|string
+---@param number SYPhoneNumber
+---@return boolean added, string? error
 lib.callback.register('SY_SmartPhone:server:AddToCall', function(source, callId, number)
     local key = toCallIdKey(tonumber(callId))
     local call = key and activeCalls[key]
-    if not call or not call.started or not call.members[source] then return false, 'phone.unableToCall' end
+    if not key or not call or not call.started or not call.members[source] then return false, 'phone.unableToCall' end
     if countKeys(call.members) + countKeys(call.ringing) >= MAX_CALL_MEMBERS then return false, 'phone.callFull' end
 
     local targetSource = getSourceByPhoneNumber(number)
@@ -767,10 +853,10 @@ lib.callback.register('SY_SmartPhone:server:AddToCall', function(source, callId,
         return false, 'phone.unableToCall'
     end
 
-    local identifier = getPlayerIdentifier(targetSource)
-    if identifier and callStates[identifier] then return false, 'phone.busy' end
+    if callStates[targetSource] then return false, 'phone.busy' end
 
-    local callerNumber = getPhoneBySource(source) or tostring(source)
+    local callerNumber = getPhoneBySource(source)
+    if not callerNumber then return false, 'phone.unableToCall' end
     if PhoneIsBlocked(getPhoneBySource(targetSource), callerNumber) then return false, 'phone.unableToCall' end
 
     call.ringing[targetSource] = true
@@ -782,17 +868,21 @@ lib.callback.register('SY_SmartPhone:server:AddToCall', function(source, callId,
 end)
 
 -- Voice mute is applied by the other members' clients, so the server only relays it.
+---@param callId integer|string
+---@param muted boolean
 RegisterNetEvent('SY_SmartPhone:server:CallMute', function(callId, muted)
     local src = source
     local key = toCallIdKey(tonumber(callId))
     local call = key and activeCalls[key]
-    if not call or not call.members[src] then return end
+    if not key or not call or not call.members[src] then return end
 
     call.muted[src] = muted == true or nil
     pushMembers(key, call)
 end)
 
 -- SaltyChat joins calls on the server (modules/voice/client.lua asks). Only a member may join.
+---@param callId integer|string
+---@param joining boolean
 RegisterNetEvent('SY_SmartPhone:server:voiceCall', function(callId, joining)
     local src = source
     if GetResourceState('saltychat') ~= 'started' then return end
@@ -808,11 +898,13 @@ RegisterNetEvent('SY_SmartPhone:server:voiceCall', function(callId, joining)
 end)
 
 -- Relays who is talking for the call pill's wave; a muted member reads as silent.
+---@param callId integer|string
+---@param talking boolean
 RegisterNetEvent('SY_SmartPhone:server:CallTalking', function(callId, talking)
     local src = source
     local key = toCallIdKey(tonumber(callId))
     local call = key and activeCalls[key]
-    if not call or not call.members[src] then return end
+    if not key or not call or not call.members[src] then return end
     -- The client sends every 250 ms at most; this only stops a flood.
     if TooSoon(src, 'callTalking', 100) then return end
 
@@ -824,6 +916,9 @@ RegisterNetEvent('SY_SmartPhone:server:CallTalking', function(callId, talking)
     end
 end)
 
+---@param source integer
+---@param contactData table
+---@return boolean canCall, boolean online
 lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, contactData)
     local payload = type(contactData) == 'table' and contactData or {}
     local targetSource = getSourceByPhoneNumber(payload.number)
@@ -844,8 +939,7 @@ lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, cont
         return false, false
     end
 
-    local targetIdentifier = getPlayerIdentifier(targetSource)
-    if targetIdentifier and callStates[targetIdentifier] then
+    if callStates[targetSource] or not getPhoneBySource(source) then
         return false, true
     end
 
@@ -856,13 +950,17 @@ lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, cont
     return true, true
 end)
 
+---@param source integer Server player ID.
+---@param ownerOnly? boolean Require a phone belonging to this player.
+---@return boolean
+---@return string? itemName The phone item found, which picks the case colour.
 function SySmartPhone.HasPhone(source, ownerOnly)
     if not Config.ItemRequired then return true end
     local identifier = SySmartPhone.GetPlayerIdentifier(source)
     if not identifier then return false end
     for _, item in ipairs(PhoneInventory.items(source)) do
         if IsPhoneItem(item.name) then
-            if not Config.UniquePhone then return true end
+            if not Config.UniquePhone then return true, item.name end
             local metadata = item.metadata
             local owner = metadata.phoneOwner or metadata.owner
             if not owner then
@@ -870,24 +968,32 @@ function SySmartPhone.HasPhone(source, ownerOnly)
                 -- cannot keep an owner, so every phone there counts as the player's own.
                 metadata.phoneOwner = identifier
                 PhoneInventory.setMetadata(source, item, metadata)
-                return true
+                return true, item.name
             end
-            if owner == identifier or (not ownerOnly and Config.AllowStolenPhones) then return true end
+            if owner == identifier or (not ownerOnly and Config.AllowStolenPhones) then return true, item.name end
         end
     end
     return false
 end
 
+---@param source integer
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
     return SySmartPhone.HasPhone(source, false)
 end)
 
+---@param source integer
+---@param limit? integer
+---@return table[]
 lib.callback.register('SY_SmartPhone:server:GetRecentCalls', function(source, limit)
     return getRecentCallsBySource(source, limit)
 end)
 
+---@param source integer
+---@return table[]
 lib.callback.register('SY_SmartPhone:server:GetContacts', function(source)
-    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local ownerPhone = getPhoneBySource(source)
+    if not ownerPhone then return {} end
     local ok, contactsOrError = pcall(function()
         return getContactsByOwnerPhone(ownerPhone)
     end)
@@ -900,9 +1006,13 @@ lib.callback.register('SY_SmartPhone:server:GetContacts', function(source)
     return contactsOrError
 end)
 
+---@param source integer
+---@param data table
+---@return table
 lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
     local payload = type(data) == 'table' and data or {}
-    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local ownerPhone = getPhoneBySource(source)
+    if not ownerPhone then return { ok = false, error = 'Phone unavailable.' } end
     local targetPhone = normalizeContactPhone(payload.number or payload.target_phone)
 
     if not targetPhone then
@@ -956,9 +1066,13 @@ lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
     }
 end)
 
+---@param source integer
+---@param data table
+---@return table
 lib.callback.register('SY_SmartPhone:server:UpdateContact', function(source, data)
     local payload = type(data) == 'table' and data or {}
-    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local ownerPhone = getPhoneBySource(source)
+    if not ownerPhone then return { ok = false, error = 'Phone unavailable.' } end
     local currentNumber = normalizeContactPhone(payload.currentNumber or payload.number or payload.target_phone)
 
     if not currentNumber then
@@ -1002,9 +1116,13 @@ lib.callback.register('SY_SmartPhone:server:UpdateContact', function(source, dat
     }
 end)
 
+---@param source integer
+---@param data table
+---@return table
 lib.callback.register('SY_SmartPhone:server:DeleteContact', function(source, data)
     local payload = type(data) == 'table' and data or {}
-    local ownerPhone = getPhoneBySource(source) or tostring(source)
+    local ownerPhone = getPhoneBySource(source)
+    if not ownerPhone then return { ok = false, error = 'Phone unavailable.' } end
     local targetPhone = normalizeContactPhone(payload.number or payload.target_phone)
 
     if not targetPhone then
@@ -1043,6 +1161,9 @@ end)
 -- GetSelfPhoneData registered in server/functions.lua
 
 -- Recent calls: delete some or all of your own (only the built-in table supports it).
+---@param source integer
+---@param ids table
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:DeleteRecentCalls', function(source, ids)
     local identifier = getPlayerIdentifier(source)
     if RECENT_CALLS_STORAGE ~= 'legacy' or not identifier then return false end
@@ -1073,6 +1194,7 @@ local VOICEMAIL_TABLE = 'sy_smartphone_voicemails'
 local VOICEMAIL_AUDIO_LIMIT = 400000 -- base64 characters, about 60 s of webm/opus
 local MAX_VOICEMAIL_SECONDS = Config.Voicemail.MaxSeconds
 
+--- Initialize voicemail storage.
 local function ensureVoicemailTable()
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
@@ -1090,6 +1212,8 @@ local function ensureVoicemailTable()
     ]]):format(VOICEMAIL_TABLE))
 end
 
+---@param phone SYPhoneNumber
+---@return table[]
 local function getVoicemails(phone)
     local rows = MySQL.query.await(([[
         SELECT `id`, `caller_phone`, `hidden`, `audio`, `duration`, `is_read`, UNIX_TIMESTAMP(`created_at`) AS `ts`
@@ -1112,12 +1236,18 @@ local function getVoicemails(phone)
     return list
 end
 
+---@param source integer
+---@return table[]
 lib.callback.register('SY_SmartPhone:server:GetVoicemails', function(source)
     local phone = getPhoneBySource(source)
     return phone and getVoicemails(phone) or {}
 end)
 
 -- action: 'read' or 'delete', only on your own voicemails.
+---@param source integer
+---@param id string|integer
+---@param action string
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:UpdateVoicemail', function(source, id, action)
     local phone = getPhoneBySource(source)
     local safeId = math.floor(tonumber(id) or 0)
@@ -1131,6 +1261,9 @@ lib.callback.register('SY_SmartPhone:server:UpdateVoicemail', function(source, i
 end)
 
 -- Leaves a recorded message for a number that did not answer.
+---@param source integer
+---@param payload table
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:LeaveVoicemail', function(source, payload)
     if not Config.Voicemail.Enabled then return false end
     local data = type(payload) == 'table' and payload or {}
@@ -1189,10 +1322,7 @@ end)
 
 AddEventHandler('playerDropped', function()
     local src = source
-    local identifier = getPlayerIdentifier(src)
-    if identifier then
-        callStates[identifier] = nil
-    end
+    callStates[src] = nil
 
     leaveAllCalls(src)
     voicemailAllowed[src] = nil
@@ -1208,12 +1338,14 @@ local PUBLIC_ICE = {
 }
 local cloudflareIce, cloudflareIceUntil = nil, 0
 
+---@return table?
 local function videoConfig()
     local config = Config.VideoCall
     return type(config) == 'table' and config.enabled == true and config or nil
 end
 
 -- Cloudflare TURN: short-lived credentials from the key, shared by everyone for 30 minutes.
+---@return table[]?
 local function cloudflareIceServers()
     if cloudflareIce and os.time() < cloudflareIceUntil then return cloudflareIce end
     local cloudflare = { keyId = Secrets.cloudflareKeyId, apiToken = Secrets.cloudflareApiToken }
@@ -1237,7 +1369,7 @@ local function cloudflareIceServers()
 
     local response = Citizen.Await(pending)
     local ok, decoded = pcall(json.decode, response.body or '')
-    local servers = ok and type(decoded) == 'table' and decoded.iceServers
+    local servers = ok and type(decoded) == 'table' and decoded.iceServers or nil
     if response.status ~= 200 and response.status ~= 201 or type(servers) ~= 'table' then
         print(('[SY_SmartPhone] Cloudflare TURN request failed (HTTP %s)'):format(tostring(response.status)))
         return nil
@@ -1249,6 +1381,8 @@ local function cloudflareIceServers()
     return servers
 end
 
+---@param config table
+---@return table[]? servers, boolean? relayOnly
 local function iceServers(config)
     if config.provider == 'cloudflare' then return cloudflareIceServers(), config.hideIp == true end
     if config.provider == 'coturn' then
@@ -1263,6 +1397,8 @@ local function iceServers(config)
 end
 
 --- The live call this player is in, and the other member, when it is a 1:1 call.
+---@param src integer Server player ID.
+---@return number?
 local function videoPeer(src)
     for _, call in pairs(activeCalls) do
         if call.started and call.members[src] then
@@ -1278,6 +1414,10 @@ local function videoPeer(src)
     end
 end
 
+--- Return video capabilities and authorized ICE server settings.
+---@param source integer Server player ID.
+---@param authorized boolean|number|nil
+---@return table
 function PhoneVideoConfig(source, authorized)
     local config = videoConfig()
     if not config or not authorized or TooSoon(source, 'videoIce', 2000) then return { enabled = config ~= nil } end
@@ -1287,12 +1427,15 @@ function PhoneVideoConfig(source, authorized)
     return { enabled = true, iceServers = servers, relayOnly = relayOnly }
 end
 
+---@param source integer
+---@return table
 lib.callback.register('SY_SmartPhone:server:video:config', function(source)
     return PhoneVideoConfig(source, videoPeer(source))
 end)
 
 local VIDEO_SIGNALS = { offer = true, answer = true, ice = true, stop = true }
 
+---@param payload table
 RegisterNetEvent('SY_SmartPhone:server:video:signal', function(payload)
     local src = source
     if not videoConfig() or type(payload) ~= 'table' or not VIDEO_SIGNALS[payload.kind] then return end

@@ -2,6 +2,8 @@ local MEDIA_TABLE = 'sy_smartphone_media'
 local ALBUMS_TABLE = 'sy_smartphone_albums'
 local ALBUM_PHOTOS_TABLE = 'sy_smartphone_album_photos'
 
+---@param src integer Server player ID.
+---@return string?
 local function getPlayerIdentifier(src)
     return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
 end
@@ -44,18 +46,28 @@ CreateThread(function()
     ]])
 end)
 
+---@param v any
+---@return string
 local function normalizeMediaType(v)
     local t = toCleanString(v)
     if t == 'video' then return 'video' end
     return 'image'
 end
 
+---@param v any
+---@return string
 local function normalizeMediaSource(v)
     local t = toCleanString(v)
     if t == 'camera' or t == 'messages' or t == 'instagram' then return t end
     return 'other'
 end
 
+--- Save a capture to the current character’s photo library.
+---@param player integer
+---@param url string
+---@param mediaType string
+---@param mediaSource? string
+---@return boolean
 local function addMedia(player, url, mediaType, mediaSource)
     local identifier = getPlayerIdentifier(player)
     if not identifier then return false end
@@ -81,6 +93,10 @@ local function addMedia(player, url, mediaType, mediaSource)
     return true
 end
 
+---@param player integer
+---@param url string
+---@param kind string
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:SaveCapture', function(player, url, kind)
     if kind ~= 'image' and kind ~= 'video' then return false end
     if not IsCaptureUrl(url) then return false end
@@ -89,6 +105,10 @@ lib.callback.register('SY_SmartPhone:server:photos:SaveCapture', function(player
     return addMedia(player, url, kind, 'camera')
 end)
 
+---@param player integer
+---@param url string
+---@param mediaType string
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:AddMediaByUrl', function(player, url, mediaType)
     return addMedia(player, url, mediaType, 'other')
 end)
@@ -96,11 +116,16 @@ end)
 -- A database time as the web UI expects it ("2026-12-09T10:00:00").
 local toIsoTime = NormalizeTimestamp
 
+---@param identifier string Persistent owner key.
+---@param albumId integer
+---@return boolean
 local function ownsAlbum(identifier, albumId)
     return MySQL.single.await('SELECT `id` FROM `' .. ALBUMS_TABLE .. '` WHERE `id` = ? AND `identifier` = ?',
         { albumId, identifier }) ~= nil
 end
 
+---@param source integer
+---@return table[]
 lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return {} end
@@ -124,6 +149,8 @@ lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
     return media
 end)
 
+---@param source integer
+---@return table[]
 lib.callback.register('SY_SmartPhone:server:photos:GetAlbums', function(source)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return {} end
@@ -157,6 +184,9 @@ lib.callback.register('SY_SmartPhone:server:photos:GetAlbums', function(source)
     return albums
 end)
 
+---@param source integer
+---@param name string
+---@return string?
 lib.callback.register('SY_SmartPhone:server:photos:CreateAlbum', function(source, name)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return nil end
@@ -169,6 +199,10 @@ lib.callback.register('SY_SmartPhone:server:photos:CreateAlbum', function(source
     return id and tostring(id) or nil
 end)
 
+---@param source integer
+---@param albumId integer
+---@param photoIds table
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:AddPhotosToAlbum', function(source, albumId, photoIds)
     if type(photoIds) ~= 'table' then return false end
 
@@ -195,6 +229,10 @@ lib.callback.register('SY_SmartPhone:server:photos:AddPhotosToAlbum', function(s
     return true
 end)
 
+---@param source integer
+---@param albumId integer
+---@param photoId integer
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:RemovePhotoFromAlbum', function(source, albumId, photoId)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return false end
@@ -209,6 +247,9 @@ lib.callback.register('SY_SmartPhone:server:photos:RemovePhotoFromAlbum', functi
     return true
 end)
 
+---@param source integer
+---@param albumId integer
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:DeleteAlbum', function(source, albumId)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return false end
@@ -220,9 +261,14 @@ lib.callback.register('SY_SmartPhone:server:photos:DeleteAlbum', function(source
     return true
 end)
 
+---@param player integer
+---@param targetServerId integer
+---@param mediaUrl string
+---@param mediaType string
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:ShareMediaToPlayer', function(player, targetServerId, mediaUrl, mediaType)
     local target = tonumber(targetServerId)
-    if not CanShareWith(player, target) then return false end
+    if not target or not CanShareWith(player, target) then return false end
 
     local url = toOptionalString(mediaUrl, 2048)
     if not url then return false end
@@ -233,6 +279,9 @@ lib.callback.register('SY_SmartPhone:server:photos:ShareMediaToPlayer', function
     end)
 end)
 
+---@param source integer
+---@param mediaId integer
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:DeleteMedia', function(source, mediaId)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return false end
@@ -244,6 +293,10 @@ lib.callback.register('SY_SmartPhone:server:photos:DeleteMedia', function(source
     return true
 end)
 
+---@param source integer
+---@param mediaIds table
+---@param favourite boolean
+---@return boolean
 lib.callback.register('SY_SmartPhone:server:photos:SetFavourite', function(source, mediaIds, favourite)
     if type(mediaIds) ~= 'table' or #mediaIds > 500 then return false end
 

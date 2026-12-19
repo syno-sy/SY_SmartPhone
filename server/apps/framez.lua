@@ -98,11 +98,15 @@ CreateThread(function()
     end
 end)
 
+---@param key? string
+---@return table
 local function fail(key)
     return { ok = false, error = key or 'framez.errors.failed' }
 end
 
 -- A whole number above zero, or nil.
+---@param value any
+---@return number?
 local function toId(value)
     local id = tonumber(value)
     if not id or id < 1 or id % 1 ~= 0 then return nil end
@@ -110,6 +114,9 @@ local function toId(value)
 end
 
 -- Trimmed text of at most `limit` characters; nil when it is not a string or too long.
+---@param value any
+---@param limit integer
+---@return string?
 local function toText(value, limit)
     -- The byte check keeps a huge client string away from the trim.
     if type(value) ~= 'string' or #value > limit * 4 then return nil end
@@ -121,10 +128,14 @@ local function toText(value, limit)
 end
 
 -- Saves which profile the phone is signed in as, so a rejoin or restart keeps it until logout.
+---@param primary integer
+---@param id integer
 local function remember(primary, id)
     MySQL.update.await(('UPDATE %s SET signed_in=? WHERE id=?'):format(PROFILES), { id, primary })
 end
 
+---@param source integer Server player ID.
+---@return {phone: string, primary: integer, id: integer}?
 local function sessionOf(source)
     local account = selected[source]
     local phone = GetOwnPhoneKey(source)
@@ -143,12 +154,19 @@ local function sessionOf(source)
     return selected[source]
 end
 
+--- Validate and normalize a Framez username.
+---@param value any
+---@return string?
 local function validUsername(value)
     local name = toText(value, 20)
     name = name and name:lower()
     if name and #name >= 3 and name:match('^[a-z0-9_.]+$') then return name end
 end
 
+---@param source integer Server player ID.
+---@param id integer
+---@param video? boolean
+---@return string? url, string? kind
 local function capture(source, id, video)
     if not toId(id) then return end
     local row = MySQL.single.await('SELECT src, type FROM sy_smartphone_media WHERE id = ? AND identifier = ?',
@@ -158,12 +176,20 @@ local function capture(source, id, video)
     end
 end
 
+---@param source integer Server player ID.
+---@param data table
+---@param video? boolean
+---@return string? url, string? kind
 local function attachment(source,data,video)
     local gif = data.gif
     if type(gif)=='string' and #gif<=2048 and (gif:match('^https://media%d*%.giphy%.com/') or gif:match('^https://media%d*%.tenor%.com/')) then return gif end
     return capture(source,data.photoId,video)
 end
 
+--- Read profile details in the context of the signed-in account.
+---@param me integer
+---@param id integer
+---@return table?
 local function profileOf(me, id)
     local row = MySQL.single.await(([[
         SELECT p.id, p.username, p.bio, p.avatar, p.displayName, p.badge, p.locked,
@@ -188,6 +214,11 @@ end
 local visible = ('(u.locked = 0 OR u.id = ? OR EXISTS (SELECT 1 FROM %s f WHERE f.follower_id = ? AND f.following_id = u.id AND f.pending = 0))'):format(FOLLOWS)
 
 -- A page of posts, newest first: everyone's, or one profile's.
+--- Read a page of posts visible to the signed-in account.
+---@param me integer
+---@param profileId? integer
+---@param beforeId? integer Exclusive post cursor.
+---@return table[] posts, boolean hasMore
 local function postsOf(me, profileId, beforeId)
     local where, params = { visible }, { me, me, me }
     if profileId then
@@ -219,7 +250,13 @@ local function postsOf(me, profileId, beforeId)
 end
 
 -- Every endpoint gets the caller's profile id and a table of arguments the client chose.
+---@param name string
+---@param throttle integer|false Cooldown in milliseconds or false to disable.
+---@param handler fun(profile: integer, data: table, source: integer): table
 local function endpoint(name, throttle, handler)
+    ---@param source integer
+    ---@param data table
+    ---@return table
     lib.callback.register('SY_SmartPhone:server:framez:' .. name, function(source, data)
         if throttle and TooSoon(source, 'framez:' .. name, throttle) then return fail('framez.errors.slow') end
         local account = sessionOf(source)
@@ -228,11 +265,17 @@ local function endpoint(name, throttle, handler)
     end)
 end
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('getFeed', false, function(me, data)
     local posts, more = postsOf(me, nil, toId(data.beforeId))
     return { ok = true, posts = posts, more = more }
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('getProfile', false, function(me, data)
     local profile = profileOf(me, toId(data.id) or me)
     if not profile then return fail() end
@@ -240,6 +283,9 @@ endpoint('getProfile', false, function(me, data)
     return { ok = true, profile = profile, posts = posts, more = more }
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('search', false, function(me, data)
     local query = toText(data.query, 20)
     if not query then return fail() end
@@ -250,6 +296,10 @@ endpoint('search', false, function(me, data)
     return { ok = true, people = people }
 end)
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('saveProfile', 1000, function(me, data, source)
     local username = validUsername(data.username)
     if not username then return fail('framez.errors.username') end
@@ -267,6 +317,10 @@ endpoint('saveProfile', 1000, function(me, data, source)
 end)
 
 -- The client names a photo in the player's own library, never a URL.
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('createPost', 5000, function(me, data, source)
     local photoId, caption = toId(data.photoId), toText(data.caption or '', CAPTION_LIMIT)
     if not photoId or not caption then return fail() end
@@ -281,10 +335,16 @@ endpoint('createPost', 5000, function(me, data, source)
     return { ok = true }
 end)
 
+---@param me integer
+---@param id? integer
+---@return boolean?
 local function postExists(me, id)
     return id and MySQL.scalar.await(('SELECT 1 FROM %s p JOIN %s u ON u.id=p.profile_id WHERE p.id=? AND ' .. visible):format(POSTS, PROFILES), { id, me, me }) ~= nil
 end
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('like', 300, function(me, data)
     local postId = toId(data.postId)
     if not postExists(me, postId) then return fail() end
@@ -296,6 +356,9 @@ endpoint('like', 300, function(me, data)
     return { ok = true }
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('getComments', false, function(me, data)
     local postId = toId(data.postId)
     if not postExists(me, postId) then return fail() end
@@ -320,6 +383,10 @@ endpoint('getComments', false, function(me, data)
     return { ok = true, comments = comments }
 end)
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('addComment', 2000, function(me, data, source)
     local image = attachment(source,data)
     local postId, text = toId(data.postId), toText(data.text, COMMENT_LIMIT)
@@ -330,6 +397,9 @@ endpoint('addComment', 2000, function(me, data, source)
     return { ok = true }
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('delete', 500, function(me, data)
     local id = toId(data.id)
     if not id then return fail() end
@@ -351,6 +421,9 @@ endpoint('delete', 500, function(me, data)
     return { ok = true }
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('follow', 500, function(me, data)
     local id = toId(data.id)
     if not id or id == me then return fail() end
@@ -364,6 +437,9 @@ end)
 
 local person = 'u.id,u.username,u.displayName,u.avatar,u.badge,u.bio'
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('connections', false, function(me, data)
     local id = toId(data.id)
     local requests = data.mode == 'requests'
@@ -385,6 +461,9 @@ endpoint('connections', false, function(me, data)
     return {ok=true, people=rows, more=#rows==50}
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('approve', 250, function(me,data)
     local id = toId(data.id)
     if not id then return fail() end
@@ -393,12 +472,19 @@ endpoint('approve', 250, function(me,data)
     return {ok=true}
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('privacy', 500, function(me,data)
     if type(data.locked) ~= 'boolean' then return fail() end
     MySQL.update.await(('UPDATE %s SET locked=? WHERE id=?'):format(PROFILES), {data.locked,me})
     return {ok=true}
 end)
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('verify', 500, function(me,data,source)
     if data.badge ~= '' then
         if not ({public=true,company=true,government=true})[data.badge] then return fail() end
@@ -408,6 +494,9 @@ endpoint('verify', 500, function(me,data,source)
     return {ok=true}
 end)
 
+---@param me integer
+---@param source integer
+---@return table
 endpoint('accounts', false, function(me,_,source)
     local primary = selected[source].primary
     if not primary then return fail() end
@@ -415,6 +504,9 @@ endpoint('accounts', false, function(me,_,source)
     return {ok=true,people=rows,active=me}
 end)
 
+---@param data table
+---@param source integer
+---@return table
 endpoint('switch', 500, function(_,data,source)
     local primary = selected[source].primary
     local id = toId(data.id)
@@ -438,6 +530,10 @@ endpoint('switch', 500, function(_,data,source)
     return {ok=true}
 end)
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('story', 2000, function(me,data,source)
     local caption = toText(data.caption or '', CAPTION_LIMIT)
     if not caption then return fail() end
@@ -447,6 +543,8 @@ endpoint('story', 2000, function(me,data,source)
     return {ok=true}
 end)
 
+---@param me integer
+---@return table
 endpoint('stories', false, function(me)
     local rows = MySQL.query.await(([[
         SELECT %s,s.id AS storyId,s.src,s.kind,s.caption,UNIX_TIMESTAMP(s.created_at) AS date FROM %s s JOIN %s u ON u.id=s.author
@@ -462,6 +560,9 @@ endpoint('stories', false, function(me)
 end)
 
 -- A viewer watched someone else's story they are allowed to see.
+---@param me integer
+---@param data table
+---@return table
 endpoint('storySeen', false, function(me, data)
     local id = toId(data.id)
     if not id then return fail() end
@@ -474,6 +575,9 @@ endpoint('storySeen', false, function(me, data)
 end)
 
 -- Who watched one of the caller's own stories, latest first.
+---@param me integer
+---@param data table
+---@return table
 endpoint('storyViewers', false, function(me, data)
     local id = toId(data.id)
     if not id or not MySQL.scalar.await(('SELECT 1 FROM %s WHERE id = ? AND author = ?'):format(STORIES), { id, me }) then
@@ -486,10 +590,16 @@ endpoint('storyViewers', false, function(me, data)
     return { ok = true, viewers = rows }
 end)
 
+---@param id integer
+---@return string?
 local function ownerPhone(id)
     return MySQL.scalar.await(('SELECT COALESCE(o.phone,p.phone) FROM %s p LEFT JOIN %s o ON o.id=p.owner_id WHERE p.id=?'):format(PROFILES,PROFILES),{id})
 end
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('send', 500, function(me,data,source)
     local id, body = toId(data.id), toText(data.body or '',500)
     if not id or id==me or not body then return fail() end
@@ -508,6 +618,8 @@ endpoint('send', 500, function(me,data,source)
     return {ok=true}
 end)
 
+---@param me integer
+---@return table
 endpoint('inbox', false, function(me)
     local rows=MySQL.query.await(([[
         SELECT %s,d.body,d.post_id AS postId,d.image,d.media_type AS mediaType,UNIX_TIMESTAMP(d.created_at) AS date
@@ -518,6 +630,9 @@ endpoint('inbox', false, function(me)
     return {ok=true,people=rows}
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('chat', false, function(me,data)
     local id=toId(data.id)
     if not id then return fail() end
@@ -533,6 +648,9 @@ endpoint('chat', false, function(me,data)
     return {ok=true,messages=rows}
 end)
 
+---@param me integer
+---@param data table
+---@return table
 endpoint('clearChat', 500, function(me,data)
     local id=toId(data.id)
     if not id then return fail() end
@@ -541,16 +659,24 @@ endpoint('clearChat', 500, function(me,data)
     return {ok=true}
 end)
 
+---@param target integer
+---@param kind string
+---@param id integer
+---@param sdp table|string|nil
 local function signal(target,kind,id,sdp)
     TriggerClientEvent('SY_SmartPhone:client:framez:live', target, {kind=kind,id=id,sdp=sdp})
 end
 
 -- Comments, joins, hearts and the viewer count go to the host and every viewer.
+---@param room table
+---@param payload table
 local function tell(room,payload)
     TriggerClientEvent('SY_SmartPhone:client:framez:live', room.host, payload)
     for _,viewer in pairs(room.viewers) do TriggerClientEvent('SY_SmartPhone:client:framez:live', viewer, payload) end
 end
 
+---@param room table
+---@return number
 local function tellCount(room)
     local count=0
     for _ in pairs(room.viewers) do count=count+1 end
@@ -558,10 +684,13 @@ local function tellCount(room)
     return count
 end
 
+---@param me integer
+---@return table
 local function speaker(me)
     return MySQL.single.await(('SELECT username,avatar FROM %s WHERE id=?'):format(PROFILES),{me}) or {}
 end
 
+---@param source integer Server player ID.
 leave = function(source)
     for id,room in pairs(broadcasts) do
         if room.host==source then
@@ -586,6 +715,9 @@ AddEventHandler('playerDropped',function()
 end)
 
 -- The primary profile and its switchable aliases share one phone-bound password.
+---@param source integer
+---@param data table
+---@return table
 lib.callback.register('SY_SmartPhone:server:framez:session', function(source, data)
     Citizen.Await(ready)
     local action = type(data) == 'table' and data.action
@@ -653,6 +785,10 @@ lib.callback.register('SY_SmartPhone:server:framez:session', function(source, da
     return {ok=true,authenticated=true}
 end)
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('live',false,function(me,data,source)
     leave(source)
     if data.stop then return {ok=true} end
@@ -663,7 +799,7 @@ endpoint('live',false,function(me,data,source)
     local config=PhoneVideoConfig(source,true)
     if not config.iceServers then return fail('framez.videoOff') end
     if id then
-        if broadcasts[id]~=room then return fail('framez.unavailable') end
+        if not room or broadcasts[id]~=room then return fail('framez.unavailable') end
         room.viewers[me]=source
         signal(room.host,'join',me)
         local who=speaker(me)
@@ -675,6 +811,10 @@ endpoint('live',false,function(me,data,source)
 end)
 
 -- A comment or a heart on a live video, from its host or a viewer.
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('liveSay',400,function(me,data,source)
     local id=toId(data.id) or me
     local room=id and broadcasts[id]
@@ -691,6 +831,10 @@ endpoint('liveSay',400,function(me,data,source)
     return {ok=true}
 end)
 
+---@param me integer
+---@param data table
+---@param source integer
+---@return table
 endpoint('relay',false,function(me,data,source)
     local id=toId(data.id)
     if not id or type(data.sdp)~='string' or #data.sdp>20000 then return fail() end

@@ -19,7 +19,13 @@ MySQL.ready(function()
     ready = true
 end)
 
+--- Register a Mail request that requires an account with an email address.
+---@param action string
+---@param handler fun(source: integer, account: SYPhoneRow, data: table): table
 local function callback(action, handler)
+    ---@param source integer
+    ---@param data table
+    ---@return table
     lib.callback.register('sy_smartphone:mail:' .. action, function(source, data)
         if not ready or type(data) ~= 'table' then return { error = 'failed' } end
         local owner = SySmartPhone.GetPlayerIdentifier(source)
@@ -31,6 +37,9 @@ end
 
 local visible = '((recipient = ? AND recipient_deleted = 0) OR (sender = ? AND sender_deleted = 0))'
 
+---@param me SYPhoneRow
+---@param data table
+---@return table
 callback('list', function(_, me, data)
     local params = { me.id }
     local filter
@@ -65,6 +74,9 @@ callback('list', function(_, me, data)
     return { ok = true, email = me.email, items = rows, more = more, unread = unread }
 end)
 
+---@param source integer
+---@param data table
+---@return table
 callback('lookup', function(source, _, data)
     local number = ToPhoneKey(data.number)
     if not number or not number:match('^%d+$') or TooSoon(source, 'mailLookup', 250) then
@@ -76,7 +88,13 @@ callback('lookup', function(source, _, data)
     return email and { ok = true, email = email } or { error = 'noEmail' }
 end)
 
+---@param source integer
+---@param me SYPhoneRow
+---@param data table
+---@return table
 callback('send', function(source, me, data)
+    local sender = me.email
+    if not sender then return { error = 'account' } end
     if TooSoon(source, 'mailSend', 900) then return { error = 'slow' } end
     local subject = ToStrictString(data.subject) or ''
     local body = ToStrictString(data.body) or ''
@@ -109,11 +127,11 @@ callback('send', function(source, me, data)
             local id = MySQL.insert.await([[
                 INSERT INTO sy_smartphone_mail (sender, recipient, from_email, to_email, subject, body, files, thread_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0))
-            ]], { me.id, target.id, me.email, target.email, subject, body, json.encode(attachments),
+            ]], { me.id, target.id, sender, target.email, subject, body, json.encode(attachments),
                 parent and (parent.thread_id or parent.id) or 0 })
             if id then
                 sent = sent + 1
-                SendPhoneNotification(target.phone_number, me.email, subject ~= '' and subject or me.email, 'mail')
+                SendPhoneNotification(target.phone_number, sender, subject ~= '' and subject or sender, 'mail')
             else
                 failed[#failed + 1] = email
             end
@@ -123,6 +141,9 @@ callback('send', function(source, me, data)
     return { ok = true, failed = failed }
 end)
 
+---@param me SYPhoneRow
+---@param data table
+---@return table
 callback('read', function(_, me, data)
     MySQL.update.await([[
         UPDATE sy_smartphone_mail SET seen = 1 WHERE recipient = ? AND recipient_deleted = 0
@@ -131,6 +152,9 @@ callback('read', function(_, me, data)
     return { ok = true }
 end)
 
+---@param me SYPhoneRow
+---@param data table
+---@return table
 callback('delete', function(_, me, data)
     if type(data.ids) ~= 'table' or #data.ids < 1 or #data.ids > 100 then return { error = 'invalid' } end
     local params = { me.id, me.id, me.id, me.id }

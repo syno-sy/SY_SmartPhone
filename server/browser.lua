@@ -8,6 +8,7 @@ local TIMEOUT_MS = 8000
 local PROBE_CACHE_MS = 10 * 60 * 1000
 local probes = {} -- [origin] = { embeddable, expires }
 
+---@return boolean
 local function googleReady()
     return ToCleanString(Config.Browser.GoogleCX) ~= nil and Secrets.googleSearchKey ~= ''
 end
@@ -16,10 +17,15 @@ CreateThread(function()
     GlobalState.phoneGoogleSearch = googleReady()
 end)
 
+---@param value any
+---@return boolean
 local function isHttps(value)
     return type(value) == 'string' and value:match('^https://[^%s"\'<>]+$') ~= nil
 end
 
+---@param source integer
+---@param query string
+---@return table
 lib.callback.register('SY_SmartPhone:server:browser:search', function(source, query)
     if not googleReady() then return { ok = false } end
     if TooSoon(source, 'browserSearch', 1000) then return { ok = false } end
@@ -46,6 +52,8 @@ lib.callback.register('SY_SmartPhone:server:browser:search', function(source, qu
 end)
 
 -- Only public https hosts by name: no IP addresses, no local names.
+---@param url string
+---@return string?
 local function publicOrigin(url)
     local host = url:match('^https://([^/:?#@]+)')
     if not host then return nil end
@@ -57,7 +65,10 @@ local function publicOrigin(url)
 end
 
 -- X-Frame-Options or a Content-Security-Policy frame-ancestors rule keeps a site out of a frame.
+---@param headers? table
+---@return boolean
 local function allowsFrames(headers)
+    if not headers then return false end
     local frameOptions = tostring(headers['x-frame-options'] or ''):lower()
     if frameOptions:find('deny') or frameOptions:find('sameorigin') then return false end
     local policy = tostring(headers['content-security-policy'] or ''):lower()
@@ -66,6 +77,9 @@ local function allowsFrames(headers)
     return true
 end
 
+---@param source integer
+---@param url string
+---@return table
 lib.callback.register('SY_SmartPhone:server:browser:probe', function(source, url)
     if not Config.Browser.ProbeSites or type(url) ~= 'string' or #url > 2048 then return { embeddable = true } end
     local origin = publicOrigin(url)

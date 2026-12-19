@@ -1,3 +1,4 @@
+--- FiveM resource manifest. Shared settings and helpers load before the client and server adapters.
 fx_version "cerulean"
 games {
   "gta5",
@@ -44,6 +45,7 @@ server_scripts {
   'modules/Frameworks/esx/server.lua',
   'modules/Frameworks/qbcore/server.lua',
   'modules/Frameworks/qbox/server.lua',
+  'modules/Frameworks/common.lua',
   'modules/inventory/server.lua',
   'modules/garage/server.lua',
   'server/functions.lua',
@@ -59,6 +61,7 @@ server_scripts {
   'server/apps/bills.lua',
   'server/apps/billingTaxes.lua',
   'server/apps/mail.lua',
+  'server/apps/services.lua',
   'server/apps/notes.lua',
   'server/apps/voicememo.lua',
   'server/apps/phone.lua',

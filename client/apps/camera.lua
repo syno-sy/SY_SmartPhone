@@ -7,12 +7,15 @@ local camera
 local eyeHeight = 0.62
 
 -- Field of view per zoom step the web UI sends (0.5, 1, 2, 5).
+---@param zoom number
+---@return number
 local function fovFor(zoom)
     zoom = tonumber(zoom) or 1
     if zoom <= 0.5 then return 90.0 end
     return math.max(8.0, 60.0 / zoom)
 end
 
+---@param ped integer
 local function placeCamera(ped)
     local heading = GetEntityHeading(ped)
     local forward = GetEntityForwardVector(ped)
@@ -23,6 +26,7 @@ local function placeCamera(ped)
     SetCamRot(camera.cam, camera.front and -4.0 or 0.0, 0.0, camera.front and heading + 180.0 or heading, 2)
 end
 
+--- Release the active camera and restore gameplay controls.
 local function closeCamera()
     if not camera then return end
     if camera.filter then ClearExtraTimecycleModifier() end
@@ -34,6 +38,8 @@ local function closeCamera()
     DestroyCam(cam, false)
 end
 
+---@param front boolean
+---@return boolean
 local function openCamera(front)
     if camera or not PhoneData.isOpen or IsEntityDead(PlayerPedId()) then return false end
 
@@ -91,15 +97,20 @@ local function openCamera(front)
     return true
 end
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('camera:open', function(data, cb)
     cb({ ok = openCamera(type(data) == 'table' and data.front == true) })
 end)
 
+---@param cb SYNuiReply
 RegisterNUICallback('camera:close', function(_, cb)
     closeCamera()
     cb({})
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('camera:control', function(data, cb)
     cb({})
     if not camera or type(data) ~= 'table' then return end
@@ -122,41 +133,59 @@ RegisterNUICallback('camera:control', function(data, cb)
     if not camera.frozen then placeCamera(PlayerPedId()) end
 end)
 
+---@param kind 'image'|'video'|'audio'
+---@param size? integer
+---@return table
 local function uploadTarget(kind, size)
     local ok, target = pcall(lib.callback.await, 'SY_SmartPhone:server:camera:UploadTarget', false, kind, size)
     return ok and type(target) == 'table' and target or {}
 end
 
+---@param url string
+---@param kind 'image'|'video'|'audio'
+---@return boolean
 local function saveCapture(url, kind)
     local ok, saved = pcall(lib.callback.await, 'SY_SmartPhone:server:photos:SaveCapture', false, url, kind)
     return ok and saved == true
 end
 
+---@param data table
+---@return string
 local function captureKind(data)
     return type(data) == 'table' and data.kind == 'video' and 'video' or 'image'
 end
 
 -- Camera app captures: only while the camera is open.
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('camera:uploadTarget', function(data, cb)
     if not camera then return cb({}) end
     cb(uploadTarget(captureKind(data), type(data) == 'table' and data.size or nil))
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('camera:save', function(data, cb)
     local url = type(data) == 'table' and type(data.url) == 'string' and data.url or nil
     cb({ ok = url ~= nil and saveCapture(url, captureKind(data)) })
 end)
 
 -- Voice Memos recordings: uploaded the same way, as audio.
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('voicememo:uploadTarget', function(data, cb)
     cb(uploadTarget('audio', type(data) == 'table' and data.size or nil))
 end)
 
 -- Screenshots (Action Button): the web UI draws the phone, uploads it like a photo, then saves it here.
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('screenshot:uploadTarget', function(data, cb)
     cb(uploadTarget('image', type(data) == 'table' and data.size or nil))
 end)
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('screenshot:result', function(data, cb)
     local url = type(data) == 'table' and type(data.url) == 'string' and data.url or nil
     local saved = url ~= nil and saveCapture(url, 'image')
@@ -170,6 +199,7 @@ RegisterNUICallback('screenshot:result', function(data, cb)
     lib.notify({ type = 'error', description = Locale.t('camera.' .. key) })
 end)
 
+---@param resource string
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then closeCamera() end
 end)

@@ -8,6 +8,8 @@ local towers = config.towers or {}
 local deadZones = config.deadZones or {}
 local map = config.map or {}
 
+---@param distance number
+---@return number
 local function barsForDistance(distance)
     for level = 4, 1, -1 do
         if distance <= config.bars[level] then return level end
@@ -18,6 +20,9 @@ end
 
 --- The worst dead zone the player is in, and the interior they stand in (0 outside).
 --- An "mlo" zone matches that interior by its origin (x, y only: some entries list z as 0).
+---@param ped integer
+---@param coords vector3 World coordinates.
+---@return table? zone, integer interior, vector3? origin
 local function deadZoneAt(ped, coords)
     local interior = GetInteriorFromEntity(ped)
     local origin = interior ~= 0 and GetInteriorInfo(interior) or nil
@@ -42,17 +47,23 @@ end
 local lastDebugInterior
 
 --- With config.debug: how the level was worked out, and an unlisted interior ready to paste.
+---@param level number
+---@param nearest number
+---@param zone? table
+---@param interior integer
+---@param origin? vector3
 local function debugSignal(level, nearest, zone, interior, origin)
     print(('[SY_SmartPhone] signal %d bars, nearest tower %.0f m, dead zone: %s'):format(
         level, nearest, zone and ('%s (-%d)'):format(zone.name or zone.type, zone.penalty) or 'none'))
 
-    if interior ~= 0 and not zone and interior ~= lastDebugInterior then
+    if origin and interior ~= 0 and not zone and interior ~= lastDebugInterior then
         print(('[SY_SmartPhone] interior not in deadZones: { type = "mlo", origin = { %.4f, %.4f, %.4f }, penalty = 2, name = "" },')
             :format(origin.x, origin.y, origin.z))
     end
     lastDebugInterior = interior
 end
 
+---@return number
 local function signalLevel()
     local ped = PlayerPedId()
     local coords = GetEntityCoords(ped)
@@ -94,12 +105,20 @@ end)
 
 local blips = {}
 
+---@param blip integer
+---@param label string
 local function nameBlip(blip, label)
     BeginTextCommandSetBlipName('STRING')
     AddTextComponentSubstringPlayerName(label)
     EndTextCommandSetBlipName(blip)
 end
 
+---@param x number
+---@param y number
+---@param z number
+---@param sprite integer
+---@param colour integer
+---@param label string
 local function addIcon(x, y, z, sprite, colour, label)
     local blip = AddBlipForCoord(x, y, z)
     SetBlipSprite(blip, sprite)
@@ -110,6 +129,11 @@ local function addIcon(x, y, z, sprite, colour, label)
     blips[#blips + 1] = blip
 end
 
+---@param x number
+---@param y number
+---@param z number
+---@param radius number
+---@param colour integer
 local function addRing(x, y, z, radius, colour)
     local blip = AddBlipForRadius(x, y, z, radius)
     SetBlipColour(blip, colour)
@@ -117,6 +141,9 @@ local function addRing(x, y, z, radius, colour)
     blips[#blips + 1] = blip
 end
 
+---@param showTowers boolean
+---@param showCoverage boolean
+---@param showDeadZones boolean
 local function showOverlays(showTowers, showCoverage, showDeadZones)
     local sprite = map.blipSprite or 459
     local colour = map.blipColour or 3
@@ -136,6 +163,7 @@ local function showOverlays(showTowers, showCoverage, showDeadZones)
     end
 end
 
+--- Dismiss the signal overlays.
 local function hideOverlays()
     for i = 1, #blips do
         RemoveBlip(blips[i])
@@ -155,6 +183,7 @@ if config.command then
     end, false)
 end
 
+---@param resource string
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then hideOverlays() end
 end)

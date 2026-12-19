@@ -2,29 +2,44 @@ if Config.Framework ~= 'esx' then return end
 
 local ESX = exports['es_extended']:getSharedObject()
 
-Framework = {}
+---@class SYESXAdapter: SYFramework
+local adapter = {}
+Framework = adapter
 
-function Framework.GetPlayerIdentifier(src)
+--- Resolve the existing phone profile key for a loaded player.
+---@param src integer Server player ID.
+---@return string?
+function adapter.GetPlayerIdentifier(src)
     local xPlayer = ESX.GetPlayerFromId(src)
     if xPlayer then
         if type(xPlayer.identifier) == 'string' and xPlayer.identifier ~= '' then
             return xPlayer.identifier
         end
         if type(xPlayer.getIdentifier) == 'function' then
-            local ok, identifier = pcall(xPlayer.getIdentifier, xPlayer)
+            local ok, identifier = pcall(xPlayer.getIdentifier)
             if ok and type(identifier) == 'string' and identifier ~= '' then
                 return identifier
             end
         end
     end
-    return GetLicenseIdentifier(src)
+    return nil
 end
 
-function Framework.GetPlayerName(src, fallback)
+--- Read the job registry used by recurring business taxes.
+---@return table<string,table>
+function adapter.GetJobs()
+    return ESX.GetJobs()
+end
+
+--- Resolve the roleplay name, using the supplied fallback when unavailable.
+---@param src integer Server player ID.
+---@param fallback? string
+---@return string
+function adapter.GetPlayerName(src, fallback)
     local xPlayer = ESX.GetPlayerFromId(src)
     if xPlayer then
         if type(xPlayer.getName) == 'function' then
-            local ok, name = pcall(xPlayer.getName, xPlayer)
+            local ok, name = pcall(xPlayer.getName)
             if ok and type(name) == 'string' and name ~= '' then
                 return name
             end
@@ -36,7 +51,10 @@ function Framework.GetPlayerName(src, fallback)
     return fallback or ('Player %s'):format(src)
 end
 
-function Framework.GetPlayerObject(src)
+--- Look up the live framework player for this server session.
+---@param src integer Server player ID.
+---@return table?
+function adapter.GetPlayerObject(src)
     return ESX.GetPlayerFromId(src)
 end
 
@@ -45,8 +63,11 @@ local disableDbPhoneLookup = false
 
 local toOptionalString = ToStrictString
 
+--- List configured and legacy phone columns in lookup order.
+---@return string[]
 local function getPhoneColumnCandidates()
     local seen, columns = {}, {}
+    ---@param col string
     local function add(col)
         local clean = type(col) == 'string' and col:gsub('^%s+', ''):gsub('%s+$', '')
         if clean and clean ~= '' and not seen[clean] then
@@ -61,6 +82,9 @@ local function getPhoneColumnCandidates()
     return columns
 end
 
+--- Read a saved ESX number from the first supported column.
+---@param identifier string Persistent owner key.
+---@return string?
 local function readPhoneFromDatabase(identifier)
     if disableDbPhoneLookup then return nil end
     for _, col in ipairs(getPhoneColumnCandidates()) do
@@ -85,15 +109,21 @@ end
 
 local TABLE_NAME = 'sy_smartphone_data'
 
+---@param phone SYPhoneNumber
+---@return boolean
 local function phoneExistsInUsers(phone)
-    local col = type(Config.PhoneNumberColumn) == 'string' and Config.PhoneNumberColumn or 'phone_number'
+    local col = SanitizeTableName(Config.PhoneNumberColumn, 'phone_number')
     return MySQL.single.await(([[SELECT 1 FROM `users` WHERE REGEXP_REPLACE(`%s`, '[^0-9]', '') = ? LIMIT 1]]):format(col), { ToPhoneKey(phone) }) ~= nil
 end
 
+---@param phone SYPhoneNumber
+---@return boolean
 local function phoneExistsInSmartphoneData(phone)
     return MySQL.single.await(('SELECT 1 FROM `%s` WHERE `phone_number` = ? LIMIT 1'):format(TABLE_NAME), { phone }) ~= nil
 end
 
+--- Generate an unused number within the configured retry limit.
+---@return string?
 local function generateUniquePhone()
     local format = assert(Config.ActivePhoneFormat, 'Unknown PhoneFormatType')
     local tries = math.floor(tonumber(Config.PhoneNumberMaxTries) or 50)
@@ -112,28 +142,37 @@ local function generateUniquePhone()
     return nil
 end
 
+--- Assign a number only if the database row still has none.
+---@param identifier string Persistent owner key.
+---@return string?
 local function ensurePhoneInUsers(identifier)
-    local col = type(Config.PhoneNumberColumn) == 'string' and Config.PhoneNumberColumn or 'phone_number'
+    local col = SanitizeTableName(Config.PhoneNumberColumn, 'phone_number')
     local row = MySQL.single.await(('SELECT `%s` AS `phone` FROM `users` WHERE `identifier` = ? LIMIT 1'):format(col), { identifier })
-    local existing = row and toOptionalString(row.phone, 20)
+    if not row then return end
+    local existing = toOptionalString(row.phone, 20)
     if existing then return existing end
     local newPhone = generateUniquePhone()
     if not newPhone then return nil end
-    MySQL.update.await(('UPDATE `users` SET `%s` = ? WHERE `identifier` = ?'):format(col), { newPhone, identifier })
-    return newPhone
+    local changed = MySQL.update.await(([[UPDATE users SET `%s` = ? WHERE identifier = ?
+        AND (`%s` IS NULL OR TRIM(`%s`) = '')]]):format(col, col, col), { newPhone, identifier })
+    if changed == 1 then return newPhone end
+    return readPhoneFromDatabase(identifier)
 end
 
 local dbPhoneByIdentifier = {}
 
+---@param src integer Server player ID.
+---@param xPlayer? table
+---@return string?
 local function readPhoneFromPlayer(src, xPlayer)
     if not xPlayer then return nil end
-    for _, v in ipairs({ xPlayer.phone, xPlayer.phoneNumber, xPlayer.phone_number }) do
-        local phone = toOptionalString(v, 20)
+    for _, key in ipairs({ 'phone_number', 'phone', 'phoneNumber' }) do
+        local phone = toOptionalString(xPlayer[key], 20)
         if phone then return phone end
     end
     if type(xPlayer.get) == 'function' then
         for _, key in ipairs({ 'phone_number', 'phone', 'phoneNumber' }) do
-            local ok, val = pcall(xPlayer.get, xPlayer, key)
+            local ok, val = pcall(xPlayer.get, key)
             if ok then local phone = toOptionalString(val, 20); if phone then return phone end end
         end
     end
@@ -148,54 +187,64 @@ local function readPhoneFromPlayer(src, xPlayer)
     return phone
 end
 
-function Framework.GetPhoneBySource(src)
+--- Resolve a real phone number, returning nil if none is available.
+---@param src integer Server player ID.
+---@return string?
+function adapter.GetPhoneBySource(src)
     local xPlayer = ESX.GetPlayerFromId(src)
-    local phone = readPhoneFromPlayer(src, xPlayer)
-    if phone then return phone end
-    return tostring(src)
+    return readPhoneFromPlayer(src, xPlayer)
 end
 
 -- Bank helpers used by the Messages money transfer.
-function Framework.GetBankBalance(src)
+--- Read the whole-unit bank balance of an online character.
+---@param src integer Server player ID.
+---@return number?
+function adapter.GetBankBalance(src)
     local xPlayer = ESX.GetPlayerFromId(src)
     local account = xPlayer and xPlayer.getAccount and xPlayer.getAccount('bank')
     return account and math.floor(tonumber(account.money) or 0) or nil
 end
 
-function Framework.RemoveBankMoney(src, amount, reason)
+--- Debit the online character and report whether the provider accepted it.
+---@param src integer Server player ID.
+---@param amount number
+---@param reason string Transaction description.
+---@return boolean
+function adapter.RemoveBankMoney(src, amount, reason)
     local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer or not xPlayer.removeAccountMoney then return false end
-    xPlayer.removeAccountMoney('bank', amount, reason)
-    return true
+    if not xPlayer or not xPlayer.removeAccountMoney or (Framework.GetBankBalance(src) or 0) < amount then return false end
+    return xPlayer.removeAccountMoney('bank', amount, reason) ~= false
 end
 
-function Framework.AddBankMoney(src, amount, reason)
+--- Credit the online character through the active bank provider.
+---@param src integer Server player ID.
+---@param amount number
+---@param reason string Transaction description.
+---@return boolean
+function adapter.AddBankMoney(src, amount, reason)
     local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer or not xPlayer.addAccountMoney then return false end
-    xPlayer.addAccountMoney('bank', amount, reason)
-    return true
-end
-
--- An offline player's bank is `users`.`accounts` (JSON) until they log in again.
-function Framework.AddOfflineBankMoney(phone, amount)
-    local col = SanitizeTableName(Config.PhoneNumberColumn, 'phone_number')
-    local changed = MySQL.update.await(([[
-        UPDATE `users` SET `accounts` = JSON_SET(`accounts`, '$.bank', COALESCE(JSON_EXTRACT(`accounts`, '$.bank'), 0) + ?)
-        WHERE REGEXP_REPLACE(`%s`, '[^0-9]', '') = ? LIMIT 1
-    ]]):format(col), { amount, ToPhoneKey(phone) })
-    return (tonumber(changed) or 0) > 0
+    if not xPlayer or not xPlayer.addAccountMoney or not xPlayer.getAccount('bank') then return false end
+    return xPlayer.addAccountMoney('bank', amount, reason) ~= false
 end
 
 -- Usable items (the phone power bank).
-function Framework.RegisterUsableItem(name, onUse)
+--- Bind the item action to the player using it.
+---@param name string
+---@param onUse fun(src: integer)
+function adapter.RegisterUsableItem(name, onUse)
     ESX.RegisterUsableItem(name, function(src) onUse(src) end)
 end
 
-function Framework.RemoveItem(src, name, count)
+--- Remove the requested quantity from the active inventory.
+---@param src integer Server player ID.
+---@param name string
+---@param count? integer
+---@return boolean
+function adapter.RemoveItem(src, name, count)
     local xPlayer = ESX.GetPlayerFromId(src)
     if not xPlayer then return false end
     local item = xPlayer.getInventoryItem and xPlayer.getInventoryItem(name)
-    if item and (tonumber(item.count) or 0) < (count or 1) then return false end
+    if not item or (tonumber(item.count) or 0) < (count or 1) then return false end
     xPlayer.removeInventoryItem(name, count or 1)
     return true
 end

@@ -4,6 +4,8 @@ local TOTAL_COST = DELIVERY_FEE + VAT
 -- The client picks the spawn point (a road node); it must be near the player.
 local MAX_SPAWN_DISTANCE = 300.0
 
+---@param src integer
+---@return table[]
 lib.callback.register('valet:getVehicles', function(src)
   local cars = {}
   for _, car in ipairs(PhoneGarage.list(src)) do
@@ -21,10 +23,16 @@ lib.callback.register('valet:getVehicles', function(src)
   return cars
 end)
 
+---@param src integer
+---@return string?
 lib.callback.register('valet:playerName', function(src)
   return Framework and Framework.GetPlayerName and Framework.GetPlayerName(src, nil) or nil
 end)
 
+--- Validate the requested delivery point against the player position.
+---@param src integer Server player ID.
+---@param spawn table
+---@return vector3? coords, number? heading
 local function validSpawn(src, spawn)
   if type(spawn) ~= 'table' then return nil end
   local x, y, z, h = tonumber(spawn.x), tonumber(spawn.y), tonumber(spawn.z), tonumber(spawn.h)
@@ -34,6 +42,10 @@ local function validSpawn(src, spawn)
   return coords, h or 0.0
 end
 
+---@param src integer
+---@param plate string
+---@param spawn table
+---@return table
 lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
   if not Config.Valet.RequestVehicle or type(plate) ~= 'string' or not plate:find('%S') then
     return { ok = false }
@@ -41,18 +53,22 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
   if TooSoon(src, 'valetRequest', 3000) then return { ok = false } end
 
   local coords, heading = validSpawn(src, spawn)
-  if not coords then return { ok = false, error = 'valet.tooFar' } end
+  if not coords or not heading then return { ok = false, error = 'valet.tooFar' } end
 
   if (Framework.GetBankBalance(src) or 0) < TOTAL_COST then
     return { ok = false, error = 'valet.insufficientFunds' }
   end
 
-  local props, err = PhoneGarage.take(src, plate)
-  if not props then return { ok = false, error = err } end
+  local props, err, reservation = PhoneGarage.take(src, plate)
+  if not props or not reservation then return { ok = false, error = err } end
 
   -- The car is out now; charge, or park it again.
+  if Framework.GetCharacterId(src) ~= reservation.owner then
+    PhoneGarage.restore(reservation, plate)
+    return { ok = false, error = 'valet.requestFailed' }
+  end
   if (Framework.GetBankBalance(src) or 0) < TOTAL_COST or not Framework.RemoveBankMoney(src, TOTAL_COST, 'Valet delivery') then
-    PhoneGarage.restore(src, plate)
+    PhoneGarage.restore(reservation, plate)
     return { ok = false, error = 'valet.insufficientFunds' }
   end
   PhoneLog('valet', src, 'Delivery paid: ' .. plate)
@@ -61,8 +77,8 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
   if Config.Valet.ServerSideSpawn then
     result.netId, result.driverNetId = PhoneGarage.spawn(props, plate, coords, heading, Config.Valet.ValetDrive)
     if not result.netId then
-      PhoneGarage.restore(src, plate)
-      Framework.AddBankMoney(src, TOTAL_COST, 'Valet refund')
+      PhoneGarage.restore(reservation, plate)
+      Framework.RefundBank(src, reservation.owner, TOTAL_COST, 'Valet refund')
       return { ok = false, error = 'valet.requestFailed' }
     end
   end

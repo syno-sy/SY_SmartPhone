@@ -1,6 +1,10 @@
+---@class SYLocale
 Locale = {}
 local translations = {}
 
+--- Decode one locale file without changing the current translations.
+---@param language? string
+---@return table<string,string>?
 function Locale.Read(language)
     if type(language) ~= 'string' or #language > 20 then return end
     if not language:match('^[%w_-]+$') then return end
@@ -14,6 +18,9 @@ function Locale.Read(language)
     end
 end
 
+--- Overlay the requested translations on the English defaults.
+---@param language? string
+---@return table<string,string>
 function Locale.Load(language)
     local english = Locale.Read('en')
     local override = language == 'en' and english or Locale.Read(language)

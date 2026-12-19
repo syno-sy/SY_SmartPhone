@@ -1,10 +1,14 @@
 local notificationIdCounter = 0
 
+--- Read the localized GTA zone at the supplied position.
+---@param coords vector3 World coordinates.
+---@return string?
 function GetPhoneZone(coords)
     local zone = GetLabelText(GetNameOfZone(coords.x, coords.y, coords.z))
     return zone and zone ~= 'NULL' and zone ~= '' and zone or nil
 end
 
+---@param cb SYNuiReply
 RegisterNUICallback('maps:position', function(_, cb)
     local ped = cache.ped
     if not ped then return cb({}) end
@@ -13,6 +17,8 @@ RegisterNUICallback('maps:position', function(_, cb)
 end)
 
 -- The area name at a spot picked on the phone map (Events location picker).
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('maps:area', function(data, cb)
     local x, y = tonumber(data and data.x), tonumber(data and data.y)
     if not x or not y then return cb({}) end
@@ -20,6 +26,8 @@ RegisterNUICallback('maps:area', function(data, cb)
     cb({ area = GetPhoneZone(coords) or GetPhoneStreet(coords) })
 end)
 
+--- Initialize missing client state while preserving the active session.
+---@return SYPhoneState
 function EnsurePhoneData()
     PhoneData = PhoneData or {}
     PhoneData.isOpen = PhoneData.isOpen == true
@@ -39,6 +47,8 @@ function EnsurePhoneData()
     return PhoneData
 end
 
+--- Refresh the local character name and number from the server.
+---@return string
 function SyncSelfPhoneData()
     local phoneData = EnsurePhoneData()
 
@@ -66,6 +76,9 @@ function SyncSelfPhoneData()
     return phoneData.PlayerData.charinfo.phone or ''
 end
 
+--- Build a session-specific notification key for the UI.
+---@param prefix? string
+---@return string
 function GenerateNotificationId(prefix)
     notificationIdCounter = notificationIdCounter + 1
 
@@ -83,6 +96,9 @@ function GenerateNotificationId(prefix)
     )
 end
 
+--- Resolve the street and optional crossing at a world position.
+---@param coords vector3 World coordinates.
+---@return string street, string? crossing
 function GetPhoneStreet(coords)
     local streetHash, crossingHash = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
     local street = GetStreetNameFromHashKey(streetHash)
@@ -91,8 +107,11 @@ function GetPhoneStreet(coords)
     return street, crossing
 end
 
+---@return boolean
 function HasPhoneItem()
     if not Config.ItemRequired then return true end
-    local ok, allowed = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false)
+    local ok, allowed, itemName = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false)
+    -- The case colour of the phone in use, for the prop in the player's hand.
+    PhoneData.phoneCase = ok and GetPhoneCase(itemName) or nil
     return ok and allowed == true
 end

@@ -24,6 +24,14 @@ export const phoneLength = (length: number) => `calc(${length} * var(--phone-uni
 /** A length from the original 680px-tall design, rendered in real pixels. */
 export const lpx = (length: number) => `calc(${length} * var(--lpx))`;
 
+/** Mantine `gradient` for call buttons (green) and message or directions buttons (blue), in every app. */
+export const CALL_GRADIENT = { from: 'rgba(63, 252, 116, 1)', to: 'rgba(0, 230, 30, 1)', deg: 180 };
+export const MESSAGE_GRADIENT = {
+  from: 'rgba(116, 163, 219, 1)',
+  to: 'rgba(0, 153, 255, 1)',
+  deg: 180,
+};
+
 const DeepRed: MantineColorsTuple = [
   '#ffeaec',
   '#fcd4d7',

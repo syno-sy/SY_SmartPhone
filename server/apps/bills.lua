@@ -2,6 +2,9 @@ local cfg = Config.Billing
 local ready = false
 local busy = {}
 local day = 86400
+---@param n any
+---@param max number
+---@return boolean?
 local function integer(n, max)
     return type(n) == 'number' and math.tointeger(n) and n >= 1 and n <= max
 end
@@ -46,9 +49,16 @@ MySQL.ready(function()
     ready = true
 end)
 
+---@param identifier string
+---@param issuer string
+---@param reason string
+---@param amount number
+---@param deadline? integer
+---@param tax? boolean
+---@return integer?
 exports('IssueBill', function(identifier, issuer, reason, amount, deadline, tax)
-    issuer = ToStrictString(issuer, 70)
-    reason = ToStrictString(reason, 160)
+    local issuer = ToStrictString(issuer, 70)
+    local reason = ToStrictString(reason, 160)
     deadline = deadline or os.time() + cfg.OverdueDate * day
     if not ready or not ToStrictString(identifier, 100) or #identifier > 100 or not issuer or not reason
         or not integer(amount, 100000000) or not integer(deadline, 4294967295) then return end
@@ -59,6 +69,8 @@ exports('IssueBill', function(identifier, issuer, reason, amount, deadline, tax)
 end)
 
 -- Derive the surcharge from the immutable principal. Freeze it and VAT on settlement.
+---@param row table
+---@param now integer
 local function price(row, now)
     local late = row.paid and row.overdue == 1 or not row.paid and row.deadline <= now
     row.amount = row.amount * (late and 2 or 1)
@@ -66,6 +78,8 @@ local function price(row, now)
     row.overdue = late and 1 or 0
 end
 
+---@param owner string
+---@return table[]
 local function list(owner)
     local rows = MySQL.query.await([[
         SELECT id, issuer, reason, amount, issued, deadline, tax, paid, overdue, vat
@@ -77,30 +91,38 @@ local function list(owner)
     return rows
 end
 
+---@param src integer Server player ID.
+---@return SYBillingAccess?
 local function access(src)
-    local p = Framework.GetPlayerObject(src)
-    if not p or not p.identifier or not p.getAccount then return end
-    local job = p.getJob()
-    local boss = job.name ~= 'unemployed' and job.grade_name == 'boss'
+    local p = Framework.GetCharacter(src)
+    if not p then return end
+    local boss = p.boss
     local rights = MySQL.query.await('SELECT scope FROM sy_bill_access WHERE owner = ?', { p.identifier })
-    local a = { player = p, owner = p.identifier, job = job.name, label = job.label,
+    local a = { player = p, owner = p.identifier, job = p.job, label = p.label,
         boss = boss, company = boss, admin = IsPlayerAceAllowed(src, 'sy_phone.billing.admin') }
     for _, right in ipairs(rights) do
         if right.scope == 'individual' then a.individual = true end
-        if right.scope == 'job:' .. job.name and job.name ~= 'unemployed' then a.company = true end
+        if right.scope == 'job:' .. p.job and p.job ~= 'unemployed' then a.company = true end
     end
     return a
 end
 
--- ESX exports can return a fresh Lua table on each call.
+-- Recheck the character and job after asynchronous database work.
+--- Recheck the character and job after asynchronous billing work.
+---@param src integer Server player ID.
+---@param a SYBillingAccess
+---@return SYCharacter?
 local function currentPlayer(src, a)
-    local player = Framework.GetPlayerObject(src)
+    local player = Framework.GetCharacter(src)
     if not player or player.identifier ~= a.owner then return end
-    local job = player.getJob()
-    if job.name ~= a.job or (a.boss and job.grade_name ~= 'boss') then return end
+    if player.job ~= a.job or (a.boss and not player.boss) then return end
     return player
 end
 
+---@param key string
+---@param fn function
+---@param ... any
+---@return any
 local function locked(key, fn, ...)
     if busy[key] then return end
     busy[key] = true
@@ -111,6 +133,9 @@ local function locked(key, fn, ...)
 end
 
 -- A paid invoice is itself the credit entry. Withdrawals never edit that entry.
+---@param id string
+---@param company boolean
+---@return number
 local function balance(id, company)
     local sql = company and [[SELECT SUM(amount * (1 + overdue) - commission)
         FROM sy_phone_bills WHERE business = ? AND paid IS NOT NULL]]
@@ -121,41 +146,41 @@ local function balance(id, company)
     return credit + (tonumber(movement) or 0)
 end
 
+---@param src integer Server player ID.
+---@param a SYBillingAccess
+---@param kind string
+---@param amount? integer
+---@return boolean?
 local function transfer(src, a, kind, amount)
     local personal = kind == 'claim'
     local id = personal and a.owner or a.job
     local available = balance(id, not personal)
     if personal then amount = available end
-    if not integer(amount, 2000000000) or (kind ~= 'deposit' and amount > available) then return end
-    local p = a.player
-    local society
-    if kind == 'society' then
-        TriggerEvent('esx_addonaccount:getSharedAccount', 'society_' .. id, function(account) society = account end)
-        if not society or not society.addMoney then return end
-    end
-    p = currentPlayer(src, a)
+    if not amount or not integer(amount, 2000000000) or (kind ~= 'deposit' and amount > available) then return end
+    if kind == 'society' and not Framework.SocietyAvailable() then return end
+    local p = currentPlayer(src, a)
     if not p then return end
     local delta = kind == 'deposit' and amount or -amount
     if delta > 0 then
-        if p.getAccount('bank').money < amount then return end
-        if p.removeAccountMoney('bank', amount, 'Vault deposit') == false then return end
+        if (Framework.GetBankBalance(src) or 0) < amount then return end
+        if not Framework.RemoveBankMoney(src, amount, 'Vault deposit') then return end
     end
     local ok, entry = pcall(MySQL.insert.await, [[INSERT INTO sy_bill_movements
         (wallet, amount, actor, kind, created) VALUES (?, ?, ?, ?, UNIX_TIMESTAMP())]],
-        { (personal and 'staff:' or 'job:') .. id, delta, p.getName(), kind })
+        { (personal and 'staff:' or 'job:') .. id, delta, p.name, kind })
     if not ok or not entry then
-        if delta > 0 then p.addAccountMoney('bank', amount, 'Deposit reversal') end
+        if delta > 0 then Framework.RefundBank(src, a.owner, amount, 'Deposit reversal') end
         return
     end
     if delta < 0 then
         local recipient = currentPlayer(src, a)
         local sent, result
-        if recipient and society then
-            sent, result = pcall(society.addMoney, amount)
+        if recipient and kind == 'society' then
+            sent, result = pcall(Framework.CreditSociety, id, amount)
         elseif recipient then
-            sent, result = pcall(recipient.addAccountMoney, 'bank', amount, 'Billing payout')
+            sent, result = pcall(Framework.AddBankMoney, src, amount, 'Billing payout')
         end
-        if not sent or result == false then
+        if not sent or not result then
             MySQL.update.await('DELETE FROM sy_bill_movements WHERE id = ?', { entry })
             return
         end
@@ -163,6 +188,12 @@ local function transfer(src, a, kind, amount)
     return true
 end
 
+--- Recalculate the total before charging a personal account or job vault.
+---@param src integer Server player ID.
+---@param a SYBillingAccess
+---@param data table
+---@param owner string
+---@return table?
 local function settle(src, a, data, owner)
     local ids = data.ids
     if type(ids) ~= 'table' or #ids == 0 or #ids > 1000 then return end
@@ -198,30 +229,35 @@ local function settle(src, a, data, owner)
         if balance(a.job, true) < total then return { ok=false, error='funds' } end
         updates[#updates+1] = {
             query = "INSERT INTO sy_bill_movements (wallet, amount, actor, kind, created) VALUES (?, ?, ?, 'tax', ?)",
-            values = { owner, -total, p.getName(), now }
+            values = { owner, -total, p.name, now }
         }
     end
-    p = currentPlayer(src, a)
+    local p = currentPlayer(src, a)
     if not p then return end
     if not vault then
-        if p.getAccount('bank').money < total then return { ok=false, error='funds' } end
-        if p.removeAccountMoney('bank', total, 'Phone bills') == false then return end
+        if (Framework.GetBankBalance(src) or 0) < total then return { ok=false, error='funds' } end
+        if not Framework.RemoveBankMoney(src, total, 'Phone bills') then return end
     end
     local ok, saved = pcall(MySQL.transaction.await, updates)
     if not ok or not saved then
-        if not vault then p.addAccountMoney('bank', total, 'Phone bills reversal') end
+        if not vault then Framework.RefundBank(src, a.owner, total, 'Phone bills reversal') end
         return
     end
     return { ok=true }
 end
 
+--- Validate invoice lines and schedule the installments in one transaction.
+---@param a SYBillingAccess
+---@param d table
+---@param company boolean
+---@return boolean?
 local function issue(a, d, company)
     local parts, interval = d.parts, d.interval
     if not integer(parts, cfg.MaxInstallments) or not integer(interval, cfg.MaxInstallmentIntervalDays)
         or not integer(d.discount, 99) and d.discount ~= 0
         or type(d.lines) ~= 'table' or #d.lines < 1 or #d.lines > 10 then return end
-    local recipient = integer(d.target, 65535) and Framework.GetPlayerObject(d.target)
-    if not recipient or recipient.identifier == a.owner or recipient.getName() ~= d.recipient then return end
+    local recipient = integer(d.target, 65535) and Framework.GetCharacter(d.target)
+    if not recipient or recipient.identifier == a.owner or recipient.name ~= d.recipient then return end
     local subtotal, reasons = 0, {}
     for _, line in ipairs(d.lines) do
         local reason = ToStrictString(line.reason, 90)
@@ -242,17 +278,20 @@ local function issue(a, d, company)
             query = [[INSERT INTO sy_phone_bills
                 (owner,issuer,reason,amount,issued,deadline,business,creator,employee,customer)
                 VALUES (?,?,?,?,?,?,NULLIF(?,''),?,?,?)]],
-            values = { recipient.identifier, company and a.label or a.player.getName(), reason,
+            values = { recipient.identifier, company and a.label or a.player.name, reason,
                 amount, release, release + cfg.OverdueDate*day, company and a.job or '',
-                a.owner, a.player.getName(), recipient.getName() }
+                a.owner, a.player.name, recipient.name }
         }
     end
     return MySQL.transaction.await(statements)
 end
 
+---@param a SYBillingAccess
+---@param mode string
+---@return table
 local function dashboard(a, mode)
     local company = mode == 'company'
-    local out = { ok=true, people={}, title=company and a.label or a.player.getName() }
+    local out = { ok=true, people={}, title=company and a.label or a.player.name }
     local granted = {}
     if mode == 'admin' or company and a.boss then
         out.access = MySQL.query.await('SELECT id, owner, display_name AS name FROM sy_bill_access WHERE scope=?',
@@ -263,10 +302,11 @@ local function dashboard(a, mode)
         end
     end
     for _, id in ipairs(GetPlayers()) do
-        local p = Framework.GetPlayerObject(tonumber(id))
+        local src = tonumber(id)
+        local p = src and Framework.GetCharacter(src)
         if p and p.identifier ~= a.owner then
             out.people[#out.people+1] = {
-                id=tonumber(id), name=p.getName(), employee=p.getJob().name == a.job,
+                id=src, name=p.name, employee=p.job == a.job,
                 authorized=granted[p.identifier]
             }
         end
@@ -293,11 +333,15 @@ local function dashboard(a, mode)
         out.taxes = list('job:' .. a.job)
         out.activity = MySQL.query.await([[SELECT actor, amount, kind, created FROM sy_bill_movements
             WHERE wallet=? ORDER BY id DESC LIMIT 100]], { 'job:' .. a.job })
-        out.society = GetResourceState('esx_addonaccount') == 'started'
+        out.society = Framework.SocietyAvailable()
     end
     return out
 end
 
+---@param src integer Server player ID.
+---@param a SYBillingAccess
+---@param d table
+---@return table|boolean|number|nil
 local function manage(src, a, d)
     local mode, action = d.mode, d.action
     if mode ~= 'admin' and mode ~= 'company' and mode ~= 'individual' then return end
@@ -316,10 +360,10 @@ local function manage(src, a, d)
     if mode == 'admin' or company and a.boss then
         local scope = company and 'job:' .. a.job or 'individual'
         if action == 'grant' and integer(d.target,65535) then
-            local p = Framework.GetPlayerObject(d.target)
-            if not p or p.getName() ~= d.recipient or company and p.getJob().name ~= a.job then return end
+            local p = Framework.GetCharacter(d.target)
+            if not p or p.name ~= d.recipient or company and p.job ~= a.job then return end
             return MySQL.update.await('INSERT IGNORE INTO sy_bill_access (scope,owner,display_name) VALUES (?,?,?)',
-                { scope,p.identifier,p.getName() }) == 1
+                { scope,p.identifier,p.name }) == 1
         elseif action == 'revoke' and integer(d.id,4294967295) then
             return MySQL.update.await('DELETE FROM sy_bill_access WHERE scope=? AND id=?',{scope,d.id}) == 1
         end
@@ -346,6 +390,9 @@ local function manage(src, a, d)
 end
 
 for _, action in ipairs({'list','manage','pay'}) do
+    ---@param src integer
+    ---@param data table
+    ---@return table
     lib.callback.register('SY_SmartPhone:server:bills:' .. action, function(src, data)
         local fail = { ok=false }
         if not ready or type(data) ~= 'table' then return fail end
@@ -373,4 +420,5 @@ for _, action in ipairs({'list','manage','pay'}) do
     end)
 end
 
+---@return boolean
 SySmartPhone.BillingReady = function() return ready end

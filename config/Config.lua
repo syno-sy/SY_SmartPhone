@@ -5,32 +5,102 @@
 -- The app list and App Store catalogue stay in config/DefaultPhoneData.json and
 -- config/AppStore.json, because the web UI is built from them too.
 
-Config                     = {}
+---@class SYPhoneConfig
+---@field MessageChannelsTableName? string
+---@field MessageMembersTableName? string
+---@field MessagesTableName? string
+---@field PhoneRecentCallsTableName? string
+---@field NotificationTableName? string
+---@field Framework 'esx'|'qbcore'|'qbox'
+---@field Locale string
+---@field Currency string
+---@field Inventory string
+---@field InventoryImages string
+---@field ItemName string
+---@field VoiceSettings table
+---@field PhoneCases table
+---@field PhoneProps table
+---@field OpenPhoneKey string
+---@field Services table<string, SYService>
+---@field Voicemail table
+---@field CameraFreeze table
+---@field CameraRoll table
+---@field CameraFilters table[]
+---@field UniquePhone boolean
+---@field ItemRequired boolean
+---@field AllowStolenPhones boolean
+---@field Domain string
+---@field SecurityAnswer string
+---@field PhoneNumberPrefix string[]
+---@field PhoneFormatType string
+---@field PhoneNumberFormats SYPhoneFormat[]
+---@field DefaultProfilePhoto string
+---@field DefaultBannerPhoto string
+---@field FacePass boolean
+---@field AdminBypassLock boolean
+---@field CustomMp3 boolean
+---@field Clock table
+---@field Health table
+---@field Browser table
+---@field Weather table
+---@field NoMaskDrawables table
+---@field BatterySystem table
+---@field Events table
+---@field Fetch table
+---@field Valet table
+---@field Notifications table
+---@field Bank table
+---@field DisabledApps table
+---@field Home table
+---@field Calendar table
+---@field Maps table
+---@field PhoneNumberColumn string
+---@field PhoneNumberMaxTries number
+---@field HomePassword string
+---@field Sounds table
+---@field Gif table
+---@field Billing SYBankRules
+---@field Cleanup table
+---@field Upload table
+---@field VideoCall table
+---@field DiscordLogs table
+---@field BlackWords string[]
+---@field TurkishCharMap table
+---@field FilterText table
+---@field CellTower table
+---@field ActivePhoneFormat? SYPhoneFormat
+---@field DefaultPhoneData table
+---@field AppStore table
+---@field Android? table
+---@field PhoneColumn? string
+---@field CallRepeats? integer
+---@field RepeatTimeout? integer
+Config                    = {}
 
-Config.Framework           = 'esx' -- esx, qbcore, qbox
+Config.Framework          = 'esx' -- esx, qbcore, qbox
 
-Config.Locale              = 'en'
+Config.Locale             = 'en'
 
-Config.Currency            = '$' -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
+Config.Currency           = '$' -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
 
 -- Inventory for the phone item check and the power bank (modules/inventory/server.lua):
 -- 'auto', 'ox_inventory', 'codem-inventoryv2', 'qs-inventory', 'codem-inventory',
 -- 'tgiann-inventory', 'qb-inventory', or 'framework' for the framework's own inventory.
-Config.Inventory           = 'auto'
+Config.Inventory          = 'auto'
 
 -- Item picture link, with %s for the item name (e.g. 'nui://ox_inventory/web/images/%s.png').
 -- Empty: the picture folder of the inventory in use.
-Config.InventoryImages     = ''
+Config.InventoryImages    = ''
 
-Config.ItemName            = 'phone'
+Config.ItemName           = 'phone'
 
-Config.VoiceSettings       = {
+Config.VoiceSettings      = {
     -- Voice resource for calls (modules/voice/client.lua): 'auto', 'pma', 'salty', 'toko' or 'mumble'.
     -- Muting one caller and the speaker volume need pma-voice or mumble-voip.
     VoiceScript = 'auto',
 }
 
-Config.PhoneCases          = {
+Config.PhoneCases         = {
 
     enable = false,
 
@@ -49,11 +119,41 @@ Config.PhoneCases          = {
     },
 }
 
-Config.OpenPhoneKey        = 'F1' -- Key to open/close
-Config.Voicemail           = { Enabled = true, MaxSeconds = 60 }
-Config.CameraFreeze        = { Enabled = true, Key = 'X', MaxDistance = 10.0, MaxTime = 60 }
-Config.CameraRoll          = { Enabled = true, LeftKey = 'Z', RightKey = 'C' }
-Config.CameraFilters       = {
+-- The phone model in the player's hand, streamed by the SY_Assets resource. A case colour
+-- uses its own model; a model the game doesn't have falls back to default, then to the GTA phone.
+Config.PhoneProps         = {
+    default = 'sy_phone',
+    -- Where an SY model sits in the right hand (metres and degrees). The GTA phone ignores these.
+    offset = vec3(0.0, 0.0, 0.0),
+    rotation = vec3(0.0, 0.0, 0.0),
+    -- With the phone open, /phoneprop (F8 console) moves it in your hand with the keyboard and copies the
+    -- values to paste above. Only changes your own phone; turn it off once the phone sits right.
+    tune = true,
+    cases = {
+        black      = 'sy_phone_black',
+        white      = 'sy_phone_white',
+        cream      = 'sy_phone_cream',
+        mint       = 'sy_phone_mint',
+        rose       = 'sy_phone_rose',
+        fuchsia    = 'sy_phone_fuchsia',
+        lightgreen = 'sy_phone_lightgreen',
+        orange     = 'sy_phone_orange',
+    },
+}
+
+Config.OpenPhoneKey       = 'F1' -- Key to open/close
+-- Job names must match the framework. Availability here never overrides off-duty status.
+Config.Services           = {
+    police = { name = 'Los Santos Police', category = 'Public safety', icon = 'solar:shield-star-bold', color = '#3979df', x = 441.2, y = -981.9 },
+    ambulance = { name = 'Pillbox Medical', category = 'Healthcare', icon = 'solar:heart-pulse-bold', color = '#ed5266', x = 298.4, y = -584.6 },
+    mechanic = { name = 'Los Santos Customs', category = 'Automotive', icon = 'bxs:car-mechanic', color = '#e28a2f', x = -337.1, y = -136.8 },
+    taxi = { name = 'Downtown Cab Co.', category = 'Transport', icon = 'solar:wheel-bold', color = '#9870eb', x = 895.3, y = -179.3 },
+}
+
+Config.Voicemail          = { Enabled = true, MaxSeconds = 60 }
+Config.CameraFreeze       = { Enabled = true, Key = 'X', MaxDistance = 10.0, MaxTime = 60 }
+Config.CameraRoll         = { Enabled = true, LeftKey = 'Z', RightKey = 'C' }
+Config.CameraFilters      = {
     { label = 'Normal' },
     { label = 'Vintage', modifier = 'NG_filmic02', strength = 0.95 },
     { label = 'Light',   modifier = 'NG_filmic03', strength = 0.95 },
@@ -64,17 +164,17 @@ Config.CameraFilters       = {
     { label = 'Horror',  modifier = 'NG_filmic11', strength = 0.95 },
 }
 
-Config.UniquePhone         = true
+Config.UniquePhone        = true
 
-Config.ItemRequired        = false
+Config.ItemRequired       = false
 
-Config.AllowStolenPhones   = true
+Config.AllowStolenPhones  = true
 
-Config.Domain              = '@sy.com'
+Config.Domain             = '@sy.com'
 
-Config.SecurityAnswer      = 'What is the name of your first pet?'
+Config.SecurityAnswer     = 'What is the name of your first pet?'
 
-Config.PhoneNumberPrefix   = {
+Config.PhoneNumberPrefix  = {
     "591",
     "592",
     "593",
@@ -86,9 +186,9 @@ Config.PhoneNumberPrefix   = {
     "599",
 }
 
-Config.PhoneFormatType     = "standard"
+Config.PhoneFormatType    = "standard"
 
-Config.PhoneNumberFormats  = {
+Config.PhoneNumberFormats = {
     {
         type = "standard",
         pattern = "{prefix}-{digits}",
@@ -317,9 +417,9 @@ Config.DisabledApps        = {
 
 }
 
-Config.Home = { enable = false }
+Config.Home                = { enable = false }
 
-Config.Calendar = {
+Config.Calendar            = {
 
     MaxEntries                   = 200,
 
@@ -344,7 +444,7 @@ Config.Calendar = {
     },
 }
 
-Config.Maps = {
+Config.Maps                = {
 
     -- Players can send their location to friends (Maps and Messages).
     FriendLocationSharing = true,
@@ -540,6 +640,7 @@ Config.FilterText = {
     calendar = Config.Calendar.EnableBlackWord,
     message = true,
     mail = true,
+    services = true,
     framez = true,
     fetch = Config.Fetch.EnableBlackWord,
 }
@@ -565,9 +666,10 @@ Config.CellTower = {
     -- Fewest bars an app needs to reach the server. Below it (or in Airplane mode) its
     -- requests are refused with a "No Signal" banner. Keys are app ids; leave one out to never block it.
     apps = {
-        phone = 1,   -- calls and voicemail
+        phone = 1, -- calls and voicemail
         message = 2,
         mail = 2,
+        services = 2,
         banking = 1, -- money sent and requested in Messages
         valet = 1,
         framez = 2,
@@ -576,10 +678,10 @@ Config.CellTower = {
 
     -- Map overlays shown from the start. The command below shows or hides them all.
     map = {
-        blip = false,       -- an icon on every tower
-        coverage = false,   -- a ring for each tower's 1-bar range
-        deadzones = false,  -- an icon and ring on every dead zone
-        blipSprite = 459,   -- tower icon: any id from docs.fivem.net/docs/game-references/blips
+        blip = false,      -- an icon on every tower
+        coverage = false,  -- a ring for each tower's 1-bar range
+        deadzones = false, -- an icon and ring on every dead zone
+        blipSprite = 459,  -- tower icon: any id from docs.fivem.net/docs/game-references/blips
         blipColour = 3,
     },
 

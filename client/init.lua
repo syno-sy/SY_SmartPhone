@@ -1,5 +1,7 @@
 Locale.Load()
 
+---@param data table
+---@param cb SYNuiReply
 RegisterNUICallback('loadLocale', function(data, cb)
     local language = type(data) == 'table' and data.language or nil
     if type(language) ~= 'string' then
