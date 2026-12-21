@@ -35,7 +35,7 @@ type IncomingAlertPayload = {
 
 /** An SDrop share from a nearby player, waiting for Accept or Decline. */
 type SDropOffer = {
-  kind: 'photo' | 'contact' | 'note';
+  kind: 'photo' | 'contact' | 'note' | 'card';
   name: string;
   items: { url?: string; type?: string; title?: string }[];
 };
@@ -44,6 +44,7 @@ const OFFER_ICONS: Record<SDropOffer['kind'], string> = {
   photo: 'reicon:airdrop-filled',
   contact: 'solar:user-bold',
   note: 'solar:notes-bold',
+  card: 'solar:card-2-bold',
 };
 
 /** An offer the player ignores folds back into the island after 10 s. */
@@ -248,10 +249,15 @@ function Island({ hideCallAlert = false, onExpandCall, minimizedCall }: IslandPr
                           name: offer.name,
                           title: offer.items[0]?.title || t('notes.untitled'),
                         })
-                      : t(offer.items.length === 1 ? 'island.shareItem' : 'island.shareItems', {
-                          name: offer.name,
-                          count: offer.items.length,
-                        })}
+                      : offer.kind === 'card'
+                        ? t('island.shareCard', {
+                            name: offer.name,
+                            title: offer.items[0]?.title || t('cards.idCard'),
+                          })
+                        : t(offer.items.length === 1 ? 'island.shareItem' : 'island.shareItems', {
+                            name: offer.name,
+                            count: offer.items.length,
+                          })}
                 </span>
               </span>
               {offerPhotos.length > 0 ? (

@@ -1758,7 +1758,7 @@ local sdropOffers = {}
 
 --- Asks `target` to accept what `source` shares by SDrop. `onAccept` runs only if they accept.
 --- Consecutive photos from the same sender join one offer with a combined item count.
----@param kind 'photo'|'contact'|'note'
+---@param kind 'photo'|'contact'|'note'|'card'
 ---@param item table what the receiver's island shows (a photo: { url, type })
 ---@param source integer Server player ID.
 ---@param target integer

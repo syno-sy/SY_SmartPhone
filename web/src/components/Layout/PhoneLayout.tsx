@@ -54,6 +54,7 @@ import classes from './PhoneLayout.module.css';
 
 const SetupFlow = lazy(() => import('../Setup/SetupFlow'));
 const MusicVideo = lazy(() => import('../Apps/Music/MusicVideo'));
+const CardShown = lazy(() => import('../Apps/Cards/CardShown'));
 
 type DragPosition = {
   x: number;
@@ -393,6 +394,7 @@ function DraggablePhone({
                 {!needsSetup && (
                   <Suspense fallback={null}>
                     <MusicVideo />
+                    <CardShown />
                   </Suspense>
                 )}
               </PhoneDrawerProvider>

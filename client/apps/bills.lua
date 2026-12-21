@@ -1,4 +1,4 @@
-for _, name in ipairs({ 'bills:list', 'bills:pay', 'bills:manage', 'jobby:request', 'sparkd:request', 'chirp:request', 'shade:request' }) do
+for _, name in ipairs({ 'bills:list', 'bills:pay', 'bills:manage', 'jobby:request', 'sparkd:request', 'chirp:request', 'shade:request', 'hive:request' }) do
     ---@param data table
     ---@param cb SYNuiReply
     RegisterNUICallback(name, function(data, cb)

@@ -1,4 +1,18 @@
+---@class SYIdentity
+---@field firstname string?
+---@field lastname string?
+---@field dob string?
+---@field gender 'male'|'female'?
+---@field nationality string?
+---@field height number?
+
+---@class SYLicense
+---@field type string
+---@field label string?
+
 ---@class SYFramework
+---@field GetIdentity fun(src: integer): SYIdentity?
+---@field GetLicenses fun(src: integer): SYLicense[]
 ---@field AssignOffline fun(src:integer,boss:SYCharacter,member:table,job:string,grade:integer):boolean
 ---@field SetDuty fun(src:integer, value:boolean):boolean
 ---@field FindCharacter fun(identifier:string):integer?
@@ -320,6 +334,78 @@ function Framework.SetDuty(src, value)
     end
     local current = Framework.GetCharacter(src)
     return current ~= nil and current.duty == value
+end
+
+--- The character's identity for the Cards app: QB/Qbox charinfo, or the ESX esx_identity variables.
+---@param src integer Server player ID.
+---@return SYIdentity?
+function Framework.GetIdentity(src)
+    local player = Framework.GetPlayerObject(src)
+    if not player then
+        return
+    end
+    local info = player.PlayerData and player.PlayerData.charinfo
+    if type(info) == 'table' then
+        local gender = tonumber(info.gender)
+        return {
+            firstname = ToOptionalString(info.firstname, 40),
+            lastname = ToOptionalString(info.lastname, 40),
+            dob = ToOptionalString(info.birthdate, 20),
+            gender = gender == 0 and 'male' or gender == 1 and 'female' or nil,
+            nationality = ToOptionalString(info.nationality, 40),
+        }
+    end
+    if type(player.get) ~= 'function' then
+        return
+    end
+    local sex = player.get('sex')
+    return {
+        firstname = ToOptionalString(player.get('firstName'), 40),
+        lastname = ToOptionalString(player.get('lastName'), 40),
+        dob = ToOptionalString(player.get('dateofbirth'), 20),
+        gender = sex == 'm' and 'male' or sex == 'f' and 'female' or nil,
+        height = tonumber(player.get('height')),
+    }
+end
+
+--- The licences the character holds: QB/Qbox metadata.licences, or ESX esx_license rows.
+---@param src integer Server player ID.
+---@return SYLicense[]
+function Framework.GetLicenses(src)
+    local list = {}
+    local player = Framework.GetPlayerObject(src)
+    if not player then
+        return list
+    end
+    local metadata = player.PlayerData and player.PlayerData.metadata
+    if type(metadata) == 'table' then
+        local held = metadata.licences or metadata.licenses
+        if type(held) == 'table' then
+            for name, on in pairs(held) do
+                if on == true and type(name) == 'string' then
+                    list[#list + 1] = { type = name }
+                end
+            end
+        end
+        table.sort(list, function(a, b)
+            return a.type < b.type
+        end)
+        return list
+    end
+    if GetResourceState('esx_license') ~= 'started' then
+        return list
+    end
+    local rows = MySQL.query.await(
+        'SELECT ul.type, l.label FROM user_licenses ul LEFT JOIN licenses l ON l.type = ul.type WHERE ul.owner = ? ORDER BY ul.type',
+        { Framework.GetCharacterId(src, player) }
+    ) or {}
+    for _, row in ipairs(rows) do
+        local kind = ToOptionalString(row.type, 60)
+        if kind then
+            list[#list + 1] = { type = kind, label = ToOptionalString(row.label, 60) }
+        end
+    end
+    return list
 end
 
 ---@param id integer

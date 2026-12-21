@@ -196,6 +196,10 @@
     color: #1c1c1e;
     background: linear-gradient(#ffe14d, #ffd60a);
   }
+
+  &[data-kind='card'] {
+    background: linear-gradient(#2bb5a0, #0f8a78);
+  }
 }
 
 .offerText {

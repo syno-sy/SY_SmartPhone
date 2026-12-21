@@ -33,6 +33,12 @@ Stop the dev server when done. Browser mocks cover the UI only. For a disposable
 
 Check ESX `xPlayer.setJob`, QBCore `SetJob` and `SetJobDuty`, and [Qbox job exports](https://docs.qbox.re/resources/qbx_core/exports/server) for hire, rank changes and removal. Verify that rank changes preserve duty, removing the active Qbox job clears its membership, and former bosses cannot transfer funds. Check `Config.Jobby` for optional actions.
 
+## Cards
+
+[Cards](server/apps/cards.lua) builds the ID card from `Framework.GetIdentity`, a card per licence from `Framework.GetLicenses` and a business card from the active job. Their document numbers are a hash of the character id, so they stay the same. Tickets and coupons live in `sy_wallet_passes`, keyed by character id. Other resources issue them with `exports.SY_SmartPhone:AddWalletPass(src, { kind = 'ticket'|'coupon', title, subtitle?, place?, at?, code?, image?, color? })`, up to `Config.Cards.MaxPasses`. Show and Give go through SDrop: the server rebuilds the card itself, and Give rechecks the pass's owner before moving it.
+
+Not tested in game: ESX licences need esx_license, which this server doesn't run, so there they show as none. Check `metadata.licences` keys on QBCore and Qbox (`driver`, `weapon`, `business`) against the installed version.
+
 ## ESX
 
 **Selector** `esx` · **Resource** `es_extended` · [Phone adapter](modules/Frameworks/esx/server.lua)
@@ -89,6 +95,8 @@ All entries below are server-side `Framework.*` functions. Add shared behavior t
 | AddOfflineBankMoney | users.accounts JSON | players.money JSON | players.money JSON |
 | RegisterUsableItem | ESX.RegisterUsableItem | Functions.CreateUseableItem | CreateUseableItem export |
 | RemoveItem | xPlayer inventory | Player.Functions.RemoveItem | ox_inventory export |
+| GetIdentity | esx_identity variables (firstName, lastName, dateofbirth, sex, height) | charinfo | charinfo |
+| GetLicenses | esx_license `user_licenses` joined to `licenses` (only while esx_license runs) | metadata.licences | metadata.licences |
 
 ## Resource checks
 

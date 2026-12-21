@@ -7,6 +7,8 @@
 
 ---@class SYPhoneConfig
 ---@field Music table
+---@field Cards table
+---@field Hive table
 ---@field Jobby table
 ---@field MessageChannelsTableName? string
 ---@field MessageMembersTableName? string
@@ -377,6 +379,19 @@ Config.Shade               = {
     MessageLimit = 500,
 }
 
+-- Hive: community servers with channels and roles, joined by invite code.
+Config.Hive                = {
+    -- Servers one account can be in at once.
+    MaxServers = 25,
+
+    -- Channels and roles one server can have.
+    MaxChannels = 20,
+    MaxRoles = 10,
+
+    -- Characters in one message.
+    MessageLimit = 1000,
+}
+
 -- Chirp: short public posts. Verified badges need the ace `chirp.verify`.
 Config.Chirp               = {
 
@@ -607,6 +622,7 @@ Config.DiscordLogs = {
         sparkd = true,
         chirp = true,
         shade = true,
+        hive = true,
         bank = true,
         camera = true,
         valet = true,
@@ -690,6 +706,7 @@ Config.FilterText = {
     sparkd = true,
     chirp = true,
     shade = true,
+    hive = true,
     fetch = Config.Fetch.EnableBlackWord,
 }
 
@@ -723,6 +740,8 @@ Config.CellTower = {
         valet = 1,
         framez = 2,
         fetch = 2,
+        cards = 1,
+        hive = 2,
     },
 
     -- Map overlays shown from the start. The command below shows or hides them all.
@@ -938,6 +957,13 @@ Config.CellTower.towers = {
     vector3(4049.85, -1431.71, 10.22),
     vector3(3989.01, -493.19, 10.79),
     vector3(3954.93, 643.18, 10.8),
+}
+
+-- Cards: the ID card, licences and job card come from the framework; tickets and coupons are
+-- passes other resources issue with exports.SY_SmartPhone:AddWalletPass(src, pass).
+Config.Cards = {
+    Enabled = true,
+    MaxPasses = 50, -- tickets and coupons a character can hold
 }
 
 Config.Music = {

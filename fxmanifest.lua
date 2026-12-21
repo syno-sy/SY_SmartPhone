@@ -45,6 +45,7 @@ client_scripts {
   'client/apps/photos.lua',
   'modules/garage/client.lua',
   'client/apps/valet.lua',
+  'client/apps/cards.lua',
 }
 
 server_scripts {
@@ -81,6 +82,8 @@ server_scripts {
   'server/apps/phone.lua',
   'server/apps/photos.lua',
   'server/apps/valet.lua',
+  'server/apps/cards.lua',
+  'server/apps/hive.lua',
   'modules/voice/server.lua',
   'modules/exports/server.lua',
 }
