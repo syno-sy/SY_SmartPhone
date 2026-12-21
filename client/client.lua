@@ -15,10 +15,12 @@ local blockPauseUntil = 0
 -- A closed phone peeking with something to tap (an SDrop request) holds the cursor until then.
 local peekFocusUntil = 0
 
+local disableControl = DisableControlAction
+
 --- Block conflicting game controls while using the display.
 local function disableDisplayControlActions()
   for i = 1, #DISPLAY_CONTROL_ACTIONS do
-    DisableControlAction(0, DISPLAY_CONTROL_ACTIONS[i], true)
+    disableControl(0, DISPLAY_CONTROL_ACTIONS[i], true)
   end
 end
 

@@ -85,9 +85,9 @@ Config                    = {}
 Config.Framework          = 'esx' -- esx, qbcore, qbox
 
 Config.Locale             =
-'en'                              -- en, es, fr, de, bs, hu, pt-br, sv (locales/<code>.json); players can change it in Settings > Language
+'en'                            -- en, es, fr, de, bs, hu, pt-br, sv (locales/<code>.json); players can change it in Settings > Language
 
-Config.Currency           = '$'   -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
+Config.Currency           = '$' -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
 
 -- Inventory for the phone item check and the power bank (modules/inventory/server.lua):
 -- 'auto', 'ox_inventory', 'codem-inventoryv2', 'qs-inventory', 'codem-inventory',
@@ -151,7 +151,7 @@ Config.OpenPhoneKey       = 'F1' -- Key to open/close
 
 -- Jobby uses the active job and the same business vault as Bills.
 Config.Jobby              = {
-    SocietyResource = 'auto', -- esx_addonaccount, qb-banking or Renewed-Banking
+    SocietyResource = 'auto',  -- esx_addonaccount, qb-banking or Renewed-Banking
     VaultProvider = 'billing', -- billing or society (esx_addonaccount / qb-banking)
     AllowOfflineManagement = true,
     AllowRecruit = true,
@@ -184,10 +184,10 @@ Config.CameraFilters      = {
 }
 
 -- Allow framework admins in addition to explicit ACE grants per permission.
-Config.FrameworkAdmin = { ['sy_phone.events.create'] = false, ['sy_phone.billing.admin'] = false, ['sy_phone.admin'] = false }
+Config.FrameworkAdmin     = { ['sy_phone.events.create'] = false, ['sy_phone.billing.admin'] = false, ['sy_phone.admin'] = false }
 Config.UniquePhone        = true
 
-Config.ItemRequired       = false
+Config.ItemRequired       = true
 
 Config.AllowStolenPhones  = true
 
@@ -473,7 +473,7 @@ Config.DisabledApps        = {
 }
 
 -- Auto selects one running housing provider. Pin its resource name when running multiple systems.
-Config.Home = { enable = true, provider = 'auto' }
+Config.Home                = { enable = true, provider = 'auto' }
 
 Config.Calendar            = {
 
