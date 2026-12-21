@@ -118,17 +118,9 @@ CreateThread(function()
             measure('Armour', GetPedArmour(ped))
             measure('Stamina', GetPlayerSprintStaminaRemaining(PlayerId()))
             measure('Oxygen', GetPlayerUnderwaterTimeRemaining(PlayerId()) * 10)
-            measure('Stress', LocalPlayer.state.stress)
+            PhoneFramework.measureVitals(measure)
             measure('Health', (GetEntityHealth(ped) - 100) * 100 / math.max(1, GetEntityMaxHealth(ped) - 100))
-            for _, key in ipairs({ 'Hunger', 'Thirst' }) do
-                if GetResourceState('esx_status') == 'started' then
-                    TriggerEvent('esx_status:getStatus', key:lower(), function(status)
-                        if status and status.getPercent then measure(key, status.getPercent()) end
-                    end)
-                else
-                    measure(key, LocalPlayer.state[key:lower()])
-                end
-            end
+
         else
             if previous then save() end
             previous = nil

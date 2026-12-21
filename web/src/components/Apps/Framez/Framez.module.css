@@ -1,7 +1,37 @@
+/* Drawer portals sit outside the app page and use the same palette. */
+:global(:root) {
+  --fz-bg: #000;
+  --fz-ink: #fff;
+  --fz-banner: #443a33;
+  --fz-sheet: #121212;
+  --fz-card: #232323;
+  --fz-tile: #333;
+  --fz-follow: #1b1b1b;
+  --fz-muted: #ffffff94;
+  --fz-line: #ffffff17;
+  --fz-danger: #ff6064;
+  --fz-danger-bg: #2b1b1b;
+  --fz-danger-tile: #492127;
+}
+:global([data-mantine-color-scheme='light']) {
+  --fz-bg: #fff;
+  --fz-ink: #151519;
+  --fz-banner: #f2dfd6;
+  --fz-sheet: #f4f4f7;
+  --fz-card: #eaeaf0;
+  --fz-tile: #dddde5;
+  --fz-follow: #efeff3;
+  --fz-muted: #666670;
+  --fz-line: #14141c19;
+  --fz-danger: #bc243b;
+  --fz-danger-bg: #fff0f1;
+  --fz-danger-tile: #ffdadd;
+}
+
 .page :global(.mantine-GlassDock-root) {
   --dock-bar-width: calc(380 * var(--u));
-  --dock-accent: white;
-  --dock-pill-bg: #ffffff17;
+  --dock-accent: var(--fz-ink);
+  --dock-pill-bg: var(--fz-line);
 }
 .page :global(.mantine-GlassDock-bar),
 .actions.actions {
@@ -21,7 +51,7 @@
   height: calc(26 * var(--u));
 }
 .page :global(.mantine-GlassDock-tab:nth-of-type(3)) {
-  color: black;
+  color: var(--fz-bg);
   isolation: isolate;
 }
 
@@ -29,7 +59,7 @@
   content: '';
   position: absolute;
   z-index: -1;
-  background: white;
+  background: var(--fz-ink);
   width: calc(42 * var(--u));
   height: calc(34 * var(--u));
   border-radius: calc(12 * var(--u));
@@ -68,10 +98,10 @@
 }
 
 .page :global(.mantine-GlassDock-tab:not([data-active]):not(:nth-of-type(3))) {
-  color: #ffffff8c;
+  color: var(--fz-muted);
 }
 .page :global(.mantine-GlassDock-tab:last-of-type[data-active] img) {
-  outline: calc(2 * var(--u)) solid white;
+  outline: calc(2 * var(--u)) solid var(--fz-ink);
 }
 
 .profile {
@@ -104,13 +134,27 @@
 .ring > :first-child,
 .portrait > :first-child {
   display: flex;
-  outline: calc(2 * var(--u)) solid black;
+  outline: calc(2 * var(--u)) solid var(--fz-bg);
   border-radius: calc(23 * var(--u));
 }
 .portrait > :first-child,
 .account > button > img,
 .account > button > span:first-child {
   border-radius: calc(36 * var(--u));
+}
+/* Story rail: a thin round ring. */
+.ring {
+  padding: calc(3 * var(--u));
+  border-radius: 50%;
+}
+.ring > :first-child,
+.ring > :first-child img {
+  border-radius: 50%;
+}
+.live,
+.viewer,
+.author.author {
+  color: white;
 }
 .live {
   position: absolute;
@@ -123,7 +167,7 @@
   border-radius: calc(5 * var(--u));
 }
 .stat + .stat {
-  border-left: 1px solid #ffffff17;
+  border-left: 1px solid var(--fz-line);
   padding-left: calc(16 * var(--u));
 }
 .people button img,
@@ -131,16 +175,16 @@
   border-radius: calc(20 * var(--u));
 }
 .segments.segments {
-  --sc-thumb: white;
-  --sc-text: white;
-  --sc-text-on: black;
-  background: #121212;
+  --sc-thumb: var(--fz-ink);
+  --sc-text: var(--fz-ink);
+  --sc-text-on: var(--fz-bg);
+  background: var(--fz-sheet);
   box-shadow: none;
 }
 .card,
 .option,
 .bubble {
-  background: #232323;
+  background: var(--fz-card);
   border-radius: calc(22 * var(--u));
 }
 .card > button:disabled {
@@ -151,7 +195,7 @@
   text-align: center;
 }
 .option[aria-pressed='true'] {
-  outline: calc(2 * var(--u)) solid white;
+  outline: calc(2 * var(--u)) solid var(--fz-ink);
 }
 .camera {
   position: absolute;
@@ -160,8 +204,8 @@
   padding: calc(6 * var(--u));
   width: calc(32 * var(--u));
   height: calc(32 * var(--u));
-  background: white;
-  color: black;
+  background: var(--fz-ink);
+  color: var(--fz-bg);
   border-radius: 50%;
 }
 .grid.grid,
@@ -181,8 +225,8 @@
 .bubble {
   max-width: 80%;
   padding: calc(9 * var(--u));
-  background: #121212;
-  border: 1px solid #ffffff1a;
+  background: var(--fz-sheet);
+  border: 1px solid var(--fz-line);
   overflow-wrap: anywhere;
 }
 .stream {
@@ -262,7 +306,7 @@
   gap: calc(12 * var(--u));
 }
 .card > button {
-  border-top: 1px solid #ffffff12;
+  border-top: 1px solid var(--fz-line);
 }
 .photoBar.photoBar {
   position: absolute;
@@ -299,10 +343,10 @@
 }
 .mark > div {
   height: 100%;
-  border: calc(4 * var(--u)) solid black;
+  border: calc(4 * var(--u)) solid var(--fz-bg);
   border-radius: calc(28 * var(--u));
-  background: white;
-  color: black;
+  background: var(--fz-ink);
+  color: var(--fz-bg);
 }
 
 .ring[data-story='seen'],
@@ -320,11 +364,11 @@
 }
 
 .chat :global(.mantine-Glass-root) {
-  --glass-color: white;
+  --glass-color: var(--fz-ink);
   --glass-bg: linear-gradient(#444, #292929);
   --glass-shadow:
     inset 0 1px 1px #ffffffab, inset 0 0 calc(14 * var(--u)) #ffffff20, inset 0 0 0 1px #ffffff29;
-  color: white;
+  color: var(--fz-ink);
 }
 .chat button:global(.mantine-Glass-root) {
   cursor: pointer;
@@ -334,14 +378,14 @@
 }
 .chat input {
   font-size: calc(15 * var(--u));
-  color: white;
+  color: var(--fz-ink);
 }
 .chat input::placeholder {
-  color: #ffffff85;
+  color: var(--fz-muted);
 }
 .chat .send {
-  background: white;
-  color: black;
+  background: var(--fz-ink);
+  color: var(--fz-bg);
 }
 .chat .send:disabled {
   background: #222;
@@ -378,26 +422,26 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  border: 1px solid #ffffff18;
-  background: #121212;
+  border: 1px solid var(--fz-line);
+  background: var(--fz-sheet);
   border-radius: calc(30 * var(--u));
-  color: white;
+  color: var(--fz-ink);
 }
 .composeCard {
-  background: #121212;
-  color: white;
+  background: var(--fz-sheet);
+  color: var(--fz-ink);
   border-radius: calc(24 * var(--u));
 }
 .composeCard textarea {
-  color: white;
+  color: var(--fz-ink);
   font-size: calc(15 * var(--u));
 }
 .composeCard textarea::placeholder {
-  color: #ffffff60;
+  color: var(--fz-muted);
 }
 .share.share {
-  background: white;
-  color: black;
+  background: var(--fz-ink);
+  color: var(--fz-bg);
 }
 .share.share:disabled {
   background: #ffffff4d;
@@ -502,5 +546,26 @@
   100% {
     opacity: 0;
     transform: translate(var(--drift), calc(-260 * var(--u))) scale(0.9);
+  }
+}
+
+:global([data-mantine-color-scheme='light']) {
+  & .page :global(.mantine-GlassDock-bar),
+  &
+    .page:has(:global(.mantine-GlassDock-tab:nth-of-type(3)[data-active]))
+    :global(.mantine-GlassDock-bar),
+  & .chat :global(.mantine-Glass-root) {
+    --glass-bg: linear-gradient(#fffffff5, #efeff5eb);
+    --glass-color: var(--fz-ink);
+    --glass-shadow: inset 0 0 0 1px var(--fz-line), 0 4px 14px #19192112;
+  }
+  & .portrait[data-story='seen'],
+  & .ring[data-story='seen'] {
+    background: #d3d3db;
+  }
+  & .chat .send:disabled,
+  & .share.share:disabled {
+    background: #e8e8ef;
+    color: #72727d;
   }
 }

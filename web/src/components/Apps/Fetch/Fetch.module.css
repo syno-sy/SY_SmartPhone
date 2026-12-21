@@ -1,4 +1,6 @@
 .root {
+  --fetch-bg: #0e0b14;
+  --fetch-body: #ffffffd1;
   --fetch: #a855f7;
   --surface: rgba(255, 255, 255, 0.06);
   --line: rgba(255, 255, 255, 0.08);
@@ -8,8 +10,35 @@
   color: #fff;
 }
 
+:global([data-mantine-color-scheme='light']) .root {
+  --fetch-bg: #f8f6fc;
+  --fetch: #8035ca;
+  --surface: #fff;
+  --line: #2b123119;
+  --fetch-body: #40384a;
+  color: #23182f;
+
+  & .chip:not([data-on]),
+  & .label,
+  & .meta,
+  & .drop,
+  & .mini[data-add],
+  & .media,
+  & .cover[data-empty] {
+    color: #686071;
+  }
+  & .media,
+  & .avatar {
+    background: #eee7fa;
+    color: var(--fetch);
+  }
+  & .drop {
+    border-color: #aa9ab9;
+  }
+}
+
 .page {
-  background: #0e0b14;
+  background: var(--fetch-bg);
 }
 
 /* Feed */
@@ -290,5 +319,5 @@
 
 .foot {
   padding: 14px 18px 18px;
-  background: linear-gradient(180deg, transparent, #0e0b14 35%);
+  background: linear-gradient(180deg, transparent, var(--fetch-bg) 35%);
 }

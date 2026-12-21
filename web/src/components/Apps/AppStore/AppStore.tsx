@@ -1,7 +1,9 @@
 import { Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Icon } from '@iconify/react';
 import { Box, Button, Group, Image, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { phoneLength as u } from '../../../theme/theme';
+import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { BackButton } from '../../PillButton/PillButton';
@@ -13,6 +15,48 @@ import classes from './AppStore.module.css';
 const INSTALL_DELAY_MS = 2000;
 const SLIDE_MS = 5000;
 const RING = 2 * Math.PI * 15;
+const SHOTS = [1, 2, 3];
+// Made by `pnpm store-shots` (scripts/store-shots.mjs); a missing file just hides itself.
+const detailImage = (id: string, name: string) => `./img/app_details/${id}/${name}.webp`;
+type Scope = 'all' | 'apps' | 'games';
+
+/** The app's screenshots side by side; the live preview stands in when it has none. */
+function Shots({ app, fallback }: { app: StoreApp; fallback: ReactNode }) {
+  const [broken, setBroken] = useState<number[]>([]);
+  const shown = SHOTS.filter((n) => !broken.includes(n));
+  if (!shown.length) return fallback;
+  return (
+    <PhoneScrollArea drag className={classes.shotsScroll}>
+      <div className={classes.shots}>
+        {shown.map((n) => (
+          <img
+            key={n}
+            className={classes.shot}
+            src={detailImage(app.id, String(n))}
+            alt=""
+            draggable={false}
+            onError={() => setBroken((list) => [...list, n])}
+          />
+        ))}
+      </div>
+    </PhoneScrollArea>
+  );
+}
+
+/** The app's hero picture; renders nothing until the file exists. */
+function Hero({ app, className }: { app: StoreApp; className: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <img
+      className={className}
+      src={detailImage(app.id, 'hero')}
+      alt=""
+      draggable={false}
+      onError={() => setBroken(true)}
+    />
+  );
+}
 
 /** 0–1 while an install runs: time-based, held at 99% until the app has loaded. */
 function useProgress(installing: string | undefined) {
@@ -124,6 +168,7 @@ export default function AppStore() {
   const { t } = useLocales();
   const { storeApps, change } = useStoreApps();
   const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<Scope>('all');
   const [detail, setDetail] = useState<StoreApp>();
   const [installing, setInstalling] = useState<string>();
   const [failed, setFailed] = useState<string>();
@@ -234,6 +279,7 @@ export default function AppStore() {
     return (
       <article key={app.id} className={classes.slide} data-game={isGame(app)}>
         <UnstyledButton className={classes.slideArt} onClick={() => setDetail(app)}>
+          <Hero app={app} className={classes.slideHero} />
           <Text className={classes.kicker}>{t('store.featured')}</Text>
           <Image src={appIcon(app.id)} className={classes.art} alt="" />
         </UnstyledButton>
@@ -275,13 +321,19 @@ export default function AppStore() {
         inlinePadding={0}
         className={classes.overview}
         data-game={isGame(app)}
+        // The header floats over the hero so the cover reaches the top edge.
+        styles={{
+          root: { paddingTop: 0 },
+          header: { position: 'absolute', top: 'var(--page-safe-top)', insetInline: 0, zIndex: 2 },
+        }}
         header={
           <Box px={u(20)} py={u(8)}>
             <BackButton onClick={() => setDetail(undefined)} />
           </Box>
         }
       >
-        <Stack px={u(20)} pt={u(80)} pb={u(40)} gap={u(22)}>
+        <Hero app={app} className={classes.detailHero} />
+        <Stack px={u(20)} pb={u(40)} gap={u(22)} className={classes.detailBody}>
           <Group wrap="nowrap" gap={u(18)}>
             <Image w={u(96)} h={u(96)} src={appIcon(app.id)} alt="" />
             <Box miw={0}>
@@ -320,6 +372,7 @@ export default function AppStore() {
                   radius="xl"
                   variant="light"
                   color="red"
+                  leftSection={<Icon icon="solar:trash-bin-trash-bold" aria-hidden />}
                   onClick={() => void change(app.id, false)}
                 >
                   {t('store.uninstall')}
@@ -330,6 +383,14 @@ export default function AppStore() {
                 h={u(46)}
                 radius="xl"
                 disabled={!!installing}
+                leftSection={
+                  <Icon
+                    icon={
+                      s === 'installed' ? 'solar:play-bold' : 'solar:download-minimalistic-bold'
+                    }
+                    aria-hidden
+                  />
+                }
                 onClick={() => (s === 'installed' ? open(app) : void install(app))}
               >
                 {t(s === 'installed' ? 'store.open' : 'store.get')}
@@ -341,11 +402,16 @@ export default function AppStore() {
             <Text fw={700} fz={u(19)} mb={u(12)}>
               {t('store.preview')}
             </Text>
-            <Box className={classes.preview} inert>
-              <Suspense fallback={null}>
-                <Preview />
-              </Suspense>
-            </Box>
+            <Shots
+              app={app}
+              fallback={
+                <Box className={classes.preview} inert>
+                  <Suspense fallback={null}>
+                    <Preview />
+                  </Suspense>
+                </Box>
+              }
+            />
           </Box>
           <Box className={classes.about}>
             <Text fw={700} fz={u(19)}>
@@ -372,8 +438,9 @@ export default function AppStore() {
     const list = STORE_APPS.filter((app) => isGame(app) === games);
     const results = STORE_APPS.filter(
       (app) =>
-        name(app).toLocaleLowerCase().includes(filter) ||
-        t(app.description).toLocaleLowerCase().includes(filter)
+        (scope === 'all' || isGame(app) === (scope === 'games')) &&
+        (name(app).toLocaleLowerCase().includes(filter) ||
+          t(app.description).toLocaleLowerCase().includes(filter))
     );
     return (
       <PhoneScrollArea h="100%">
@@ -384,6 +451,16 @@ export default function AppStore() {
           {failed && !detail && <Text c="red">{t('store.failed')}</Text>}
           {filter ? (
             <>
+              <OffsetSegmentedControl
+                fullWidth
+                value={scope}
+                onChange={(value) => setScope(value as Scope)}
+                data={[
+                  { value: 'all', label: t('store.all') },
+                  { value: 'apps', label: t('store.apps') },
+                  { value: 'games', label: t('store.games') },
+                ]}
+              />
               {!results.length && (
                 <Text ta="center" c="dimmed">
                   {t('store.empty')}
@@ -399,6 +476,25 @@ export default function AppStore() {
               </Text>
               {list.map((app, i) => row(app, i + 1))}
             </>
+          )}
+        </Stack>
+      </PhoneScrollArea>
+    );
+  }
+  function library() {
+    const mine = STORE_APPS.filter((app) => storeApps.includes(app.id));
+    return (
+      <PhoneScrollArea h="100%">
+        <Stack gap={u(18)} px={u(18)} pt={u(8)} pb={u(112)}>
+          <Text fw={800} fz={u(34)}>
+            {t('store.library')}
+          </Text>
+          {mine.length ? (
+            mine.map((app) => row(app))
+          ) : (
+            <Text ta="center" c="dimmed" mt={u(40)}>
+              {t('store.libraryEmpty')}
+            </Text>
           )}
         </Stack>
       </PhoneScrollArea>
@@ -421,13 +517,24 @@ export default function AppStore() {
           fullHeight: true,
           panel: panel(true),
         },
+        {
+          label: t('store.library'),
+          icon: 'solar:download-square-bold',
+          fullHeight: true,
+          panel: library(),
+        },
       ])}
       dockSearch={{
         value: query,
         onChange: setQuery,
         placeholder: t('common.search'),
+        // Results show in the Apps panel; the Library has none.
+        tab: '1',
         onOpenChange: (open) => {
-          if (!open) setQuery('');
+          if (!open) {
+            setQuery('');
+            setScope('all');
+          }
         },
       }}
       pageProps={{

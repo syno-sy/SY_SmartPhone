@@ -6,6 +6,8 @@
 -- config/AppStore.json, because the web UI is built from them too.
 
 ---@class SYPhoneConfig
+---@field Music table
+---@field Jobby table
 ---@field MessageChannelsTableName? string
 ---@field MessageMembersTableName? string
 ---@field MessagesTableName? string
@@ -26,6 +28,7 @@
 ---@field CameraFreeze table
 ---@field CameraRoll table
 ---@field CameraFilters table[]
+---@field FrameworkAdmin table<string, boolean>
 ---@field UniquePhone boolean
 ---@field ItemRequired boolean
 ---@field AllowStolenPhones boolean
@@ -79,9 +82,10 @@ Config                    = {}
 
 Config.Framework          = 'esx' -- esx, qbcore, qbox
 
-Config.Locale             = 'en' -- en, es, fr, de, bs, hu, pt-br, sv (locales/<code>.json); players can change it in Settings > Language
+Config.Locale             =
+'en'                              -- en, es, fr, de, bs, hu, pt-br, sv (locales/<code>.json); players can change it in Settings > Language
 
-Config.Currency           = '$' -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
+Config.Currency           = '$'   -- Shown before every amount on the phone (Banking, Bills, Valet, wallet widget)
 
 -- Inventory for the phone item check and the power bank (modules/inventory/server.lua):
 -- 'auto', 'ox_inventory', 'codem-inventoryv2', 'qs-inventory', 'codem-inventory',
@@ -142,6 +146,19 @@ Config.PhoneProps         = {
 }
 
 Config.OpenPhoneKey       = 'F1' -- Key to open/close
+
+-- Jobby uses the active job and the same business vault as Bills.
+Config.Jobby              = {
+    SocietyResource = 'auto', -- esx_addonaccount, qb-banking or Renewed-Banking
+    VaultProvider = 'billing', -- billing or society (esx_addonaccount / qb-banking)
+    AllowOfflineManagement = true,
+    AllowRecruit = true,
+    AllowQuit = true,
+    AllowManagement = true,
+    AllowVault = true,
+    DisabledJobs = { unemployed = true },
+}
+
 -- Job names must match the framework. Availability here never overrides off-duty status.
 Config.Services           = {
     police = { name = 'Los Santos Police', category = 'Public safety', icon = 'solar:shield-star-bold', color = '#3979df', x = 441.2, y = -981.9 },
@@ -164,6 +181,8 @@ Config.CameraFilters      = {
     { label = 'Horror',  modifier = 'NG_filmic11', strength = 0.95 },
 }
 
+-- Allow framework admins in addition to explicit ACE grants per permission.
+Config.FrameworkAdmin = { ['sy_phone.events.create'] = false, ['sy_phone.billing.admin'] = false, ['sy_phone.admin'] = false }
 Config.UniquePhone        = true
 
 Config.ItemRequired       = false
@@ -349,6 +368,27 @@ Config.Fetch               = {
     ExpireDays = 7,
 }
 
+-- Shade: anonymous chat rooms joined by invite code.
+Config.Shade               = {
+    -- Rooms one phone can be in at once.
+    MaxRooms = 20,
+
+    -- Characters in one message.
+    MessageLimit = 500,
+}
+
+-- Chirp: short public posts. Verified badges need the ace `chirp.verify`.
+Config.Chirp               = {
+
+    PostLimit = 280,
+
+    -- Accounts one phone can keep signed in and switch between.
+    MaxAccounts = 3,
+
+    -- Minutes a password reset code stays valid.
+    ResetCodeMinutes = 10,
+}
+
 Config.Valet               = {
 
     -- Garage for Valet (modules/garage/server.lua): 'auto', 'jg-advancedgarages', 'cd_garage',
@@ -417,7 +457,8 @@ Config.DisabledApps        = {
 
 }
 
-Config.Home                = { enable = false }
+-- Auto selects one running housing provider. Pin its resource name when running multiple systems.
+Config.Home = { enable = true, provider = 'auto' }
 
 Config.Calendar            = {
 
@@ -563,6 +604,9 @@ Config.DiscordLogs = {
     categories = {
         message = true,
         framez = true,
+        sparkd = true,
+        chirp = true,
+        shade = true,
         bank = true,
         camera = true,
         valet = true,
@@ -636,12 +680,16 @@ Config.TurkishCharMap = {
 }
 
 Config.FilterText = {
+    jobby = true,
     events = Config.Events.EnableBlackWord,
     calendar = Config.Calendar.EnableBlackWord,
     message = true,
     mail = true,
     services = true,
     framez = true,
+    sparkd = true,
+    chirp = true,
+    shade = true,
     fetch = Config.Fetch.EnableBlackWord,
 }
 
@@ -669,6 +717,7 @@ Config.CellTower = {
         phone = 1, -- calls and voicemail
         message = 2,
         mail = 2,
+        music = 2,
         services = 2,
         banking = 1, -- money sent and requested in Messages
         valet = 1,
@@ -889,4 +938,37 @@ Config.CellTower.towers = {
     vector3(4049.85, -1431.71, 10.22),
     vector3(3989.01, -493.19, 10.79),
     vector3(3954.93, 643.18, 10.8),
+}
+
+Config.Music = {
+    Enabled = true,
+    Distance = 8.0,
+    TimeUpdateInterval = 200,
+    TimeDriftThreshold = 2.0,
+    NearbyCheckInterval = 2000,
+    NearbyVolumeUpdateInterval = 200,
+    ServerUpdateInterval = 1000,
+    MaxSongsPerPlaylist = 20,
+    WindowEffect = { Enabled = true, ClosedWindowMultiplier = 0.35 },
+    SpatialAudio = {
+        Enabled = true,
+        MuffledEffect = true,
+        ReverbEffect = true,
+        DopplerEffect = true,
+        MuffledClosedWindow = 0.75,
+        MuffledOpenWindow = 0.30,
+        MuffledDistanceScale = 0.50,
+        MuffledMax = 0.95,
+        ReverbStartDistance = 1.5,
+        ReverbMax = 0.25,
+        DopplerSpeedOfSound = 80.0,
+        DopplerMin = 0.75,
+        DopplerMax = 1.50,
+        DopplerMinDistance = 0.5,
+    },
+    -- Only trusted HTTPS audio hosts can autoplay on other players' devices.
+    SpeakerHosts = { 'cdn.pixabay.com', 'www.soundhelix.com' },
+    -- Nearby players also hear YouTube songs on Speaker, through a hidden YouTube player:
+    -- distance and windows set the volume; panning, muffling, echo and Doppler need audio files.
+    SpeakerYouTube = true,
 }

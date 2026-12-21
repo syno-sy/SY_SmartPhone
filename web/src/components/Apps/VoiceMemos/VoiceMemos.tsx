@@ -161,7 +161,7 @@ export default function VoiceMemos() {
   const [memos, setMemos] = useState<Memo[] | null>(null);
   const [failed, setFailed] = useState(false);
   const playback = usePlayback();
-  useAppStatusBar('light');
+  useAppStatusBar();
 
   useEffect(() => {
     let live = true;

@@ -36,7 +36,7 @@ lib.callback.register('SY_SmartPhone:events', function(src, data)
     local phone = GetOwnPhoneKey(src)
     if not phone then return { error = true, reason = 'events.noPhone' } end
     local name = ToStrictString(Framework.GetPlayerName(src, GetPlayerName(src)), 100) or '—'
-    local allowed = not options.OnlyAdminCreateEvent or IsPlayerAceAllowed(src, 'sy_phone.events.create')
+    local allowed = not options.OnlyAdminCreateEvent or Framework.IsAdmin(src, 'sy_phone.events.create')
     local id = tonumber(data.id)
     local now = os.time()
     if data.action == 'delete' and id then

@@ -34,7 +34,7 @@ import { useCaptures } from './NewPost';
 import { colors, Row } from './People';
 import classes from './Framez.module.css';
 
-export const darkSheet = { content: { background: '#121212', color: 'white' } };
+export const accountSheet = { content: { background: 'var(--fz-sheet)', color: 'var(--fz-ink)' } };
 type Props = { profile: Profile; refresh: () => void; logout: () => void; requests: () => void };
 export function AccountSheet({
   profile,
@@ -91,21 +91,21 @@ export function AccountSheet({
               <Text truncate fz={u(19)} fw={650}>
                 {profile.displayName || profile.username}
               </Text>
-              <Text truncate fz={u(14)} c="#ffffff88">
+              <Text truncate fz={u(14)} c="var(--fz-muted)">
                 @{profile.username}
               </Text>
             </Stack>
           </Group>
           <Stack gap={0} className={classes.card}>
             <Group className={classes.menuRow} wrap="nowrap">
-              <ThemeIcon size={u(38)} radius={u(13)} bg="#333" c="white">
+              <ThemeIcon size={u(38)} radius={u(13)} bg="var(--fz-tile)" c="var(--fz-ink)">
                 <Icon icon="solar:lock-bold" />
               </ThemeIcon>
               <Stack flex={1} gap={0}>
                 <Text fz={u(16)} fw={600}>
                   {t('framez.private')}
                 </Text>
-                <Text fz={u(12)} c="#ffffff70">
+                <Text fz={u(12)} c="var(--fz-muted)">
                   {t('framez.privateHint')}
                 </Text>
               </Stack>
@@ -130,7 +130,7 @@ export function AccountSheet({
                   }}
                 >
                   <Group className={classes.menuRow}>
-                    <ThemeIcon size={u(38)} bg="#333" c="white" radius={u(13)}>
+                    <ThemeIcon size={u(38)} bg="var(--fz-tile)" c="var(--fz-ink)" radius={u(13)}>
                       <Icon
                         icon={
                           [
@@ -144,15 +144,15 @@ export function AccountSheet({
                     <Text flex={1} fw={600} fz={u(16)}>
                       {t('framez.' + key)}
                     </Text>
-                    <Icon icon="solar:alt-arrow-right-bold" color="#ffffff70" />
+                    <Icon icon="solar:alt-arrow-right-bold" color="var(--fz-muted)" />
                   </Group>
                 </UnstyledButton>
               )
             )}
           </Stack>
           <UnstyledButton
-            bg="#2b1b1b"
-            c="#ff6064"
+            bg="var(--fz-danger-bg)"
+            c="var(--fz-danger)"
             className={classes.card}
             onClick={() => {
               closeDrawer();
@@ -160,7 +160,12 @@ export function AccountSheet({
             }}
           >
             <Group className={classes.menuRow}>
-              <ThemeIcon size={u(38)} radius={u(13)} bg="#492127" c="#ff6064">
+              <ThemeIcon
+                size={u(38)}
+                radius={u(13)}
+                bg="var(--fz-danger-tile)"
+                c="var(--fz-danger)"
+              >
                 <Icon icon="solar:logout-2-bold" />
               </ThemeIcon>
               <Text fw={600} fz={u(16)}>
@@ -196,8 +201,8 @@ export function AccountSheet({
           {people.length < 3 && (
             <Button
               radius="xl"
-              color="white"
-              c="black"
+              color="var(--fz-ink)"
+              c="var(--fz-bg)"
               onClick={() => save('switch', { create: true })}
             >
               {t('framez.newAccount')}
@@ -231,10 +236,20 @@ export function AccountSheet({
             ))}
           </SimpleGrid>
           <Group grow>
-            <Button radius="xl" bg="white" c="black" onClick={() => save('verify', { badge })}>
+            <Button
+              radius="xl"
+              bg="var(--fz-ink)"
+              c="var(--fz-bg)"
+              onClick={() => save('verify', { badge })}
+            >
               {t('framez.apply')}
             </Button>
-            <Button bg="#262626" c="red" radius="xl" onClick={() => save('verify', { badge: '' })}>
+            <Button
+              bg="var(--fz-card)"
+              c="red"
+              radius="xl"
+              onClick={() => save('verify', { badge: '' })}
+            >
               {t('framez.remove')}
             </Button>
           </Group>
@@ -248,8 +263,8 @@ export function AccountSheet({
             </Text>
             <Button
               radius="xl"
-              bg="white"
-              c="black"
+              bg="var(--fz-ink)"
+              c="var(--fz-bg)"
               loading={busy}
               onClick={() =>
                 save('saveProfile', { username, bio, displayName, photoId: photo || undefined })

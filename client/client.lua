@@ -63,14 +63,18 @@ local function pushPhoneUiConfigToWeb()
 end
 
 local phoneSystemInitialized = false
+local session = 0
 
 --- Synchronize phone state once for the active login.
 local function initPhoneSystem()
   if phoneSystemInitialized then return end
 
   phoneSystemInitialized = true
+  local generation = session
   Wait(500)
+  if generation ~= session then return end
   SyncSelfPhoneData()
+  if generation ~= session then return end
   pushPhoneUiConfigToWeb()
   PhoneBattery.Refresh()
   lib.notify({
@@ -193,42 +197,19 @@ end)
 
 --- Close the current session and clear character-specific client data.
 local function unloadPhone()
+  session = session + 1
   phoneSystemInitialized = false
   if hasAnyCallInProgress() then CancelCall(false) end
   if PhoneData.isOpen then openNui(false) end
   local data = EnsurePhoneData()
   data.PlayerData.name = nil
   data.PlayerData.charinfo.phone = ''
-  data.Contacts, data.RecentCalls = {}, {}
+  data.Contacts, data.RecentCalls, data.CallData = {}, {}, {}
+  data.phoneCase, data.IsDead = nil, false
+  SendNUIMessage({ action = 'phone:logout' })
 end
 
-if Config.Framework == 'esx' then
-  RegisterNetEvent('esx:onPlayerLogout', unloadPhone)
-  RegisterNetEvent('esx:playerLoaded', initPhoneSystem)
-
-  SetTimeout(5000, function()
-    if phoneSystemInitialized or GetResourceState('es_extended') ~= 'started' then return end
-
-    local ESX = exports['es_extended']:getSharedObject()
-    local player = ESX and ESX.GetPlayerData()
-    if player and (player.identifier or player.source) then
-      initPhoneSystem()
-    end
-  end)
-end
-
-if Config.Framework == 'qbcore' or Config.Framework == 'qbox' then
-  local logout = Config.Framework == 'qbox' and 'qbx_core:client:playerLoggedOut' or 'QBCore:Client:OnPlayerUnload'
-  RegisterNetEvent(logout, unloadPhone)
-  RegisterNetEvent('QBCore:Client:OnPlayerLoaded', initPhoneSystem)
-
-  -- Resource restarted while already logged in.
-  SetTimeout(5000, function()
-    if not phoneSystemInitialized and LocalPlayer.state.isLoggedIn then
-      initPhoneSystem()
-    end
-  end)
-end
+PhoneFramework.bindSession(initPhoneSystem, unloadPhone)
 
 --- Closes the phone (used when the battery dies).
 function ClosePhone()
@@ -239,6 +220,8 @@ RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhoneKey or
 
 --- Open the phone for the local player.
 local function openPhone()
+  if PhoneData.isOpen or PhoneData.IsDead or IsPauseMenuActive() or not PhoneFramework.canOpen() then return end
+  local generation = session
   if not HasPhoneItem() then
     notifyUnavailable(Locale.t('phone.itemRequired'))
     return
@@ -248,8 +231,9 @@ local function openPhone()
     return
   end
 
+  if generation ~= session then return end
   SyncSelfPhoneData()
-  openNui(true)
+  if generation == session and PhoneFramework.canOpen() then openNui(true) end
 end
 
 RegisterCommand('openPhone', function()
@@ -257,10 +241,6 @@ RegisterCommand('openPhone', function()
     return
   end
 
-  if PhoneData.IsDead or IsPauseMenuActive() then
-    notifyUnavailable('Action not available at the moment..')
-    return
-  end
 
   openPhone()
 end, false)

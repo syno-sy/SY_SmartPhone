@@ -278,3 +278,84 @@
     transform: rotate(14deg);
   }
 }
+
+.musicPanel {
+  position: absolute;
+  z-index: 160;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(370 * var(--u));
+  padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(34 * var(--u));
+  background: #000;
+  color: white;
+  pointer-events: auto;
+  box-shadow: 0 6px 22px #0004;
+}
+
+/* Music: artwork and sound bars in the island. */
+.musicArt {
+  flex: none;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: calc(7 * var(--u));
+}
+/* The call pill's waveform (CallWave) in music red; each bar keeps its own speed. */
+.rhythm {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: calc(1.5 * var(--u));
+  height: calc(16 * var(--u));
+  color: #fa385d;
+}
+.rhythm[data-large] {
+  height: calc(22 * var(--u));
+}
+.rhythm i {
+  width: calc(2 * var(--u));
+  height: 100%;
+  border-radius: calc(1 * var(--u));
+  background: currentColor;
+  transform: scaleY(0.22);
+  transition: transform 0.3s;
+}
+.rhythm[data-playing] i {
+  animation-name: rhythm;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+@keyframes rhythm {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rhythm[data-playing] i {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}
+.musicTimes {
+  font-size: calc(11 * var(--u));
+  font-weight: 600;
+  color: #ffffff99;
+  font-variant-numeric: tabular-nums;
+}
+.musicTrack {
+  flex: 1;
+  height: calc(5 * var(--u));
+  overflow: hidden;
+  border-radius: 99px;
+  background: #ffffff33;
+}
+.musicTrack > span {
+  display: block;
+  height: 100%;
+  background: #fff;
+}

@@ -60,7 +60,13 @@ export default function Comments({
           {comments?.length === 0 && (
             <Center h={u(480)}>
               <Stack align="center" gap={u(12)}>
-                <Center w={u(72)} h={u(72)} bg="white" c="black" style={{ borderRadius: u(24) }}>
+                <Center
+                  w={u(72)}
+                  h={u(72)}
+                  bg="var(--fz-ink)"
+                  c="var(--fz-bg)"
+                  style={{ borderRadius: u(24) }}
+                >
                   <Icon icon="solar:chat-round-dots-bold" fontSize={u(30)} />
                 </Center>
                 <Text fw={650}>{t('framez.noComments')}</Text>

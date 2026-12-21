@@ -1,0 +1,64 @@
+.root {
+  --home-card: #151b2acc;
+  --home-text: #f8faff;
+  --home-sub: #c1cada;
+  --home-line: #ffffff20;
+  --home-accent: #a9c9ff;
+  --home-sky: linear-gradient(160deg, #121d3899, #282d4866 48%, #0a1026cc);
+  color: var(--home-text);
+  background:
+    var(--home-sky),
+    var(--home-image) center/cover;
+}
+:global([data-mantine-color-scheme='light']) .root {
+  --home-card: #ffffffbc;
+  --home-text: #14182a;
+  --home-sub: #50586a;
+  --home-line: #1b24411c;
+  --home-accent: #355eae;
+  --home-sky: linear-gradient(160deg, #eaf3ffef, #f6edffd9 50%, #cee8ffd9);
+}
+.header {
+  height: calc(74 * var(--u));
+}
+.card,
+.tile {
+  width: 100%;
+  padding: calc(20 * var(--u));
+  border-radius: calc(32 * var(--u));
+  background: var(--home-card);
+  color: var(--home-text);
+  backdrop-filter: blur(calc(12 * var(--u)));
+  box-shadow: inset 0 0 0 1px #ffffff21;
+}
+button.card:active,
+.tile:active {
+  transform: scale(0.985);
+}
+.tile {
+  height: calc(184 * var(--u));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.tile:disabled {
+  opacity: 0.65;
+}
+.icon {
+  font-size: calc(56 * var(--u));
+  flex: none;
+  color: var(--home-accent);
+}
+.sub {
+  color: var(--home-sub);
+  font-size: calc(16 * var(--u));
+}
+.people {
+  margin-top: calc(18 * var(--u));
+  padding-top: calc(18 * var(--u));
+  border-top: 1px solid var(--home-line);
+}
+.add.add {
+  background: var(--home-text);
+  color: var(--mantine-color-body);
+}

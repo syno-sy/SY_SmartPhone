@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchNui } from '../../../utils/fetchNui';
 import { useAppActive } from '../appActive';
+import { WallpaperCollections, WallpaperMeshes } from '../Settings/modules/Wallpaper/WallpaperData';
 
 /** The colour of the Framez icon. */
 export const ACCENT = '#c026d3';
@@ -71,7 +72,7 @@ export const samplePeople: Person[] = ['syno', 'alex.morgan', 'riya', 'taylor', 
     id: i + 1,
     username,
     displayName: ['Syno Kim', 'Alex Morgan', 'Riya Patel', 'Taylor Reed', 'Mike Ross'][i],
-    avatar: './img/backgrounds/b' + [5, 7, 10, 14, 16][i] + '.png',
+    avatar: WallpaperMeshes[i].src,
     badge: i === 3 ? 'company' : i < 3 ? 'public' : undefined,
     followed: i === 1 || i === 2,
     mine: i === 0,
@@ -116,13 +117,13 @@ export const mockPosts: Post[] = [
     liked: true,
     mine: true,
   },
-  ...[11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((bg, i) => {
+  ...WallpaperCollections.slice(1).map((bg, i) => {
     const person = samplePeople[(i % 4) + 1];
     return {
       ...person,
       id: 20 + i,
       profileId: person.id,
-      image: './img/backgrounds/b' + bg + '.png',
+      image: bg.src,
       caption: '',
       date: now - 120000 - i * 3600,
       likes: i,

@@ -53,7 +53,7 @@ export function demo(d: Request): Result {
               {
                 ...b,
                 workers:
-                  b.job === 'mechanic' && staff.available ? [{ name: 'Sam Kim' }] : b.workers,
+                  b.job === 'mechanic' && staff.duty && staff.available ? [{ name: 'Sam Kim' }] : b.workers,
                 total: r.length,
                 rating: r.reduce((sum, v) => sum + v.stars, 0) / (r.length || 1),
               },

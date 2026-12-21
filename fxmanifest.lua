@@ -18,7 +18,10 @@ shared_scripts {
 }
 
 client_scripts {
+  'modules/Frameworks/client.lua',
+  'modules/exports/client.lua',
   'client/functions.lua',
+  'modules/inventory/client.lua',
   'client/sound.lua',
   'client/battery.lua',
   'client/client.lua',
@@ -29,14 +32,18 @@ client_scripts {
   'client/widgets.lua',
   'client/animation.lua',
   'client/ui/ui.lua',
+  'client/apps/music.lua',
   'client/apps/community.lua',
+  'modules/housing/client.lua',
   'client/apps/camera.lua',
   'client/apps/framez.lua',
   'client/apps/message.lua',
   'client/apps/bills.lua',
+  'client/apps/sparkd.lua',
   'modules/voice/client.lua',
   'client/apps/phone.lua',
   'client/apps/photos.lua',
+  'modules/garage/client.lua',
   'client/apps/valet.lua',
 }
 
@@ -46,9 +53,9 @@ server_scripts {
   'modules/Frameworks/qbcore/server.lua',
   'modules/Frameworks/qbox/server.lua',
   'modules/Frameworks/common.lua',
-  'modules/inventory/server.lua',
   'modules/garage/server.lua',
   'server/functions.lua',
+  'modules/inventory/server.lua',
   'server/sound.lua',
   'server/gif.lua',
   'server/browser.lua',
@@ -59,6 +66,13 @@ server_scripts {
   'server/apps/framez.lua',
   'server/apps/message.lua',
   'server/apps/bills.lua',
+  'modules/jobby/server.lua',
+  'server/apps/music.lua',
+  'server/apps/jobby.lua',
+  'server/apps/sparkd.lua',
+  'server/apps/chirp.lua',
+  'server/apps/shade.lua',
+  'modules/housing/server.lua',
   'server/apps/billingTaxes.lua',
   'server/apps/mail.lua',
   'server/apps/services.lua',
@@ -67,6 +81,8 @@ server_scripts {
   'server/apps/phone.lua',
   'server/apps/photos.lua',
   'server/apps/valet.lua',
+  'modules/voice/server.lua',
+  'modules/exports/server.lua',
 }
 
 files {

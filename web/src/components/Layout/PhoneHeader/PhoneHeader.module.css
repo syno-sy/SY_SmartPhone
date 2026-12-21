@@ -103,3 +103,7 @@
   backdrop-filter: blur(10px);
   z-index: 9999999999;
 }
+
+:global(body:has([data-music-expanded])) .phoneHeader {
+  visibility: hidden;
+}

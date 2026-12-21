@@ -42,7 +42,7 @@ export type Request = {
   job?: string;
   id?: number;
   team?: boolean;
-  key?: 'available' | 'calls';
+  key?: 'duty' | 'available' | 'calls';
   value?: boolean;
   body?: string;
   stars?: number;

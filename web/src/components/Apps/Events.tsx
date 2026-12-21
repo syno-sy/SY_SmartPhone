@@ -141,7 +141,7 @@ const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: '2-digit', min
 type Screen = 'home' | 'mine' | 'detail' | 'search' | 'editor';
 export default function Events() {
   const { t } = useLocales();
-  useAppStatusBar('light');
+  useAppStatusBar();
   const nav = useStackNav<Screen>('home'),
     screen = nav.current;
   const { openConfirmModal } = usePhoneModal();
@@ -241,7 +241,7 @@ export default function Events() {
         onClick={onClick}
       >
         <Stack className={css.stub} gap={0} align="center" justify="center">
-          <Text c={accent} tt="uppercase" fz={u(13)} fw={600}>
+          <Text c="var(--event-link)" tt="uppercase" fz={u(13)} fw={600}>
             {d ? month(d) : '---'}
           </Text>
           <Text fz={u(40)} fw={700} lh={1.1}>
@@ -253,10 +253,15 @@ export default function Events() {
         <Stack gap={u(6)} p={u(18)} miw={0} justify="center" pos="relative">
           {e.cover && <Box component="img" src={e.cover} className={css.cover} />}
           {e.chip && <span className={css.chip}>{e.chip}</span>}
-          <Text fw={600} fz={u(24)} lineClamp={2} c={e.placeholder ? '#ffffff70' : undefined}>
+          <Text
+            fw={600}
+            fz={u(24)}
+            lineClamp={2}
+            c={e.placeholder ? 'var(--event-muted)' : undefined}
+          >
             {e.title || t('events.titlePlaceholder')}
           </Text>
-          <Group gap={u(6)} wrap="nowrap" c="#ffffff99">
+          <Group gap={u(6)} wrap="nowrap" c="var(--event-muted)">
             <Icon icon="solar:map-point-bold" width="1em" />
             <Text truncate fz={u(15)}>
               {e.place || t('events.location')}
@@ -270,7 +275,7 @@ export default function Events() {
               </Text>
             </Group>
             {!!e.guests && (
-              <Text c={accent} fz={u(13)}>
+              <Text c="var(--event-link)" fz={u(13)}>
                 {e.guests} {t('events.going')}
               </Text>
             )}
@@ -295,11 +300,11 @@ export default function Events() {
         <Text fz={u(14)} fw={500}>
           {t(label)}
         </Text>
-        <Text fz={u(17)} truncate c={value ? 'white' : '#ffffff80'}>
+        <Text fz={u(17)} truncate c={value ? 'var(--event-ink)' : 'var(--event-muted)'}>
           {value || t(empty)}
         </Text>
       </Stack>
-      <Icon icon="solar:alt-arrow-right-bold" width="1.2em" color="#ffffff80" />
+      <Icon icon="solar:alt-arrow-right-bold" width="1.2em" color="var(--event-muted)" />
     </UnstyledButton>
   );
   const rail = useRef<HTMLDivElement>(null);
@@ -355,7 +360,7 @@ export default function Events() {
   }
   return (
     <PhoneAppPage
-      background="#0d0e11"
+      background="var(--event-bg)"
       inlinePadding={16}
       className={css.page}
       footer={
@@ -465,7 +470,7 @@ export default function Events() {
       <Stack gap={u(14)} pb={u(editor || screen === 'detail' ? 110 : 76)}>
         <Group justify="space-between" wrap="nowrap">
           {home ? (
-            <Text c={accent} fw={600} fz={u(15)}>
+            <Text c="var(--event-link)" fw={600} fz={u(15)}>
               {days[0].toLocaleDateString(undefined, {
                 weekday: 'long',
                 month: 'long',
@@ -565,7 +570,7 @@ export default function Events() {
         {screen !== 'detail' && !editor && (
           <>
             {!visible.length && (
-              <Stack align="center" mt={u(80)} c="#ffffff95">
+              <Stack align="center" mt={u(80)} c="var(--event-muted)">
                 <Icon icon="solar:ticket-bold" width="4em" />
                 <Text>{t('events.empty')}</Text>
               </Stack>
@@ -680,7 +685,7 @@ export default function Events() {
                   </>
                 ) : (
                   <Stack gap={0} align="center">
-                    <Text c={accent} tt="uppercase" fw={600} fz={u(15)}>
+                    <Text c="var(--event-link)" tt="uppercase" fw={600} fz={u(15)}>
                       {when.toLocaleDateString(undefined, { month: 'long' })}
                     </Text>
                     <Text fz={u(76)} fw={700} lh={1}>
@@ -702,7 +707,7 @@ export default function Events() {
                   {event.title}
                 </Text>
                 {event.place && (
-                  <Group gap={u(6)} wrap="nowrap" c="#ffffff99">
+                  <Group gap={u(6)} wrap="nowrap" c="var(--event-muted)">
                     <Icon icon="solar:map-point-bold" width="1em" />
                     <Text truncate fz={u(15)}>
                       {event.place}
@@ -724,7 +729,7 @@ export default function Events() {
                       day: 'numeric',
                     })}
                   </Text>
-                  <Text fz={u(14)} c="#ffffff80">
+                  <Text fz={u(14)} c="var(--event-muted)">
                     {time(when)}
                   </Text>
                 </Stack>
@@ -737,7 +742,7 @@ export default function Events() {
                   <Text fw={600} fz={u(16)} truncate>
                     {event.place || t('events.location')}
                   </Text>
-                  <Text fz={u(14)} c="#ffffff80">
+                  <Text fz={u(14)} c="var(--event-muted)">
                     {t('events.location')}
                   </Text>
                 </Stack>
@@ -795,7 +800,7 @@ export default function Events() {
                   <Text fw={600} fz={u(16)} truncate>
                     {host(event)}
                   </Text>
-                  <Text fz={u(14)} c="#ffffff80">
+                  <Text fz={u(14)} c="var(--event-muted)">
                     {t('events.host')}
                   </Text>
                 </Stack>

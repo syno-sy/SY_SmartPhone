@@ -882,22 +882,13 @@ RegisterNetEvent('SY_SmartPhone:server:CallMute', function(callId, muted)
     pushMembers(key, call)
 end)
 
--- SaltyChat joins calls on the server (modules/voice/client.lua asks). Only a member may join.
----@param callId integer|string
----@param joining boolean
-RegisterNetEvent('SY_SmartPhone:server:voiceCall', function(callId, joining)
-    local src = source
-    if GetResourceState('saltychat') ~= 'started' then return end
-    local key = toCallIdKey(tonumber(callId))
-    if not key then return end
-    if joining == true then
-        local call = activeCalls[key]
-        if not call or not call.members[src] then return end
-        exports.saltychat:AddPlayerToCall(tostring(callId), src)
-    else
-        exports.saltychat:RemovePlayerFromCall(tostring(callId), src)
-    end
-end)
+---@param src integer
+---@param key string
+---@return boolean
+function SySmartPhone.IsCallMember(src, key)
+    local call = activeCalls[key]
+    return call ~= nil and not not call.members[src]
+end
 
 -- Relays who is talking for the call pill's wave; a muted member reads as silent.
 ---@param callId integer|string
@@ -952,38 +943,6 @@ lib.callback.register('SY_SmartPhone:server:GetCallState', function(source, cont
     end
 
     return true, true
-end)
-
----@param source integer Server player ID.
----@param ownerOnly? boolean Require a phone belonging to this player.
----@return boolean
----@return string? itemName The phone item found, which picks the case colour.
-function SySmartPhone.HasPhone(source, ownerOnly)
-    if not Config.ItemRequired then return true end
-    local identifier = SySmartPhone.GetPlayerIdentifier(source)
-    if not identifier then return false end
-    for _, item in ipairs(PhoneInventory.items(source)) do
-        if IsPhoneItem(item.name) then
-            if not Config.UniquePhone then return true, item.name end
-            local metadata = item.metadata
-            local owner = metadata.phoneOwner or metadata.owner
-            if not owner then
-                -- The first player to use a phone owns it. An inventory without metadata
-                -- cannot keep an owner, so every phone there counts as the player's own.
-                metadata.phoneOwner = identifier
-                PhoneInventory.setMetadata(source, item, metadata)
-                return true, item.name
-            end
-            if owner == identifier or (not ownerOnly and Config.AllowStolenPhones) then return true, item.name end
-        end
-    end
-    return false
-end
-
----@param source integer
----@return boolean
-lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
-    return SySmartPhone.HasPhone(source, false)
 end)
 
 ---@param source integer
@@ -1324,8 +1283,8 @@ CreateThread(function()
     ensureVoicemailTable()
 end)
 
-AddEventHandler('playerDropped', function()
-    local src = source
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
     callStates[src] = nil
 
     leaveAllCalls(src)

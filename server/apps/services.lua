@@ -37,7 +37,8 @@ local function employee(src)
     return pref
 end
 
-AddEventHandler('playerDropped', function() preferences[source] = nil end)
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded', function(src) preferences[src] = nil end)
 
 --- Visit available employees, optionally restricted to one service.
 ---@param job? string
@@ -131,6 +132,9 @@ lib.callback.register('sy_smartphone:services', function(src, data)
     end
 
     if TooSoon(src, action == 'create' and 'servicesCreate' or 'servicesWrite', action == 'create' and 3000 or 300) then return { error = 'slow' } end
+    if action == 'preferences' and member and data.key == 'duty' and type(data.value) == 'boolean' then
+        return Framework.SetDuty(src, data.value) and {ok=true} or failed
+    end
     if action == 'preferences' and member and (data.key == 'available' or data.key == 'calls')
         and type(data.value) == 'boolean' then
         staff[data.key] = data.value

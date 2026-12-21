@@ -1,0 +1,162 @@
+.root {
+  --music-bg: light-dark(#fff, #08080a);
+  --app-accent: #fa385d;
+  --pill-accent: var(--app-accent);
+  color: light-dark(#131316, #fafafa);
+}
+.page {
+  padding: 0 calc(20 * var(--u));
+  overflow-wrap: anywhere;
+}
+.tile,
+.info,
+.row {
+  min-width: 0;
+}
+.tile {
+  position: relative;
+  display: block;
+}
+.info,
+.row {
+  flex: 1;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  width: 100%;
+}
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  flex: none;
+  overflow: hidden;
+  border-radius: 18%;
+  color: #fff9;
+}
+.art svg {
+  width: 52%;
+  height: 52%;
+}
+.art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rank {
+  position: absolute;
+  top: calc(10 * var(--u));
+  left: calc(12 * var(--u));
+  color: white;
+  font-weight: 900;
+  font-size: calc(28 * var(--u));
+  text-shadow: 0 2px 10px #0006;
+}
+/* Now Playing: artwork (or the video) edge to edge on top, the controls below it. */
+.player {
+  /* Dark in both themes, like the artwork it sits under. */
+  --music-bg: #08080a;
+  position: absolute;
+  inset: 0;
+  color: #fafafa;
+  background: var(--music-bg);
+  display: flex;
+  flex-direction: column;
+  --hero-height: 47%;
+}
+.hero {
+  position: relative;
+  flex: none;
+  height: var(--hero-height);
+  overflow: hidden;
+  background: #111;
+}
+.hero .art {
+  width: 100% !important;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.heroFade {
+  --music-bg: #08080a;
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  height: 34%;
+  background: linear-gradient(transparent, var(--music-bg));
+  pointer-events: none;
+}
+.collapse {
+  position: absolute;
+  z-index: 4;
+  /* Also used by MusicVideo, which sits outside the app page. */
+  top: var(--phone-safe-top, calc(53.137 * var(--u)));
+  left: calc(16 * var(--u));
+}
+.deck {
+  flex: 1;
+  min-height: 0;
+  padding: calc(6 * var(--u)) calc(24 * var(--u)) calc(var(--page-safe-bottom) + 10 * var(--u));
+}
+.dim {
+  flex: none;
+  opacity: 0.6;
+}
+/*
+ * The YouTube player (MusicVideo) lives in PhoneLayout, not in the app, so it outlives the
+ * app's page. Hidden it keeps the 200px size YouTube needs to play; shown it covers the
+ * Now Playing artwork, above the app and below the status bar (z-index 1000).
+ */
+.video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  background: #000;
+}
+.video[data-shown] {
+  z-index: 900;
+  width: 100%;
+  height: 47%;
+  opacity: 1;
+  pointer-events: auto;
+}
+.videoFrame {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.mini {
+  position: absolute;
+  bottom: calc(108 * var(--u));
+  left: 4%;
+  width: 92%;
+  padding: calc(10 * var(--u));
+  border-radius: calc(22 * var(--u));
+  background: light-dark(#f2f2f6ed, #252529ed);
+  box-shadow: 0 4px 24px #0002;
+  backdrop-filter: blur(16px);
+  z-index: 3;
+}
+
+/* Cover the box like the artwork does: as tall as the box, cropped at the sides. */
+.videoFrame iframe {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * 16 / 9));
+  height: max(100cqh, calc(100cqw * 9 / 16));
+  border: 0;
+  translate: -50% 0;
+}

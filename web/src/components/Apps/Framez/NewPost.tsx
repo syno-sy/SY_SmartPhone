@@ -121,7 +121,7 @@ export default function NewPost({
           <MediaPreview item={selected} />
         ) : (
           <Stack align="center" gap={u(18)}>
-            <ThemeIcon size={u(76)} radius={u(24)} bg="white" c="black">
+            <ThemeIcon size={u(76)} radius={u(24)} bg="var(--fz-ink)" c="var(--fz-bg)">
               <Icon icon="solar:camera-bold" fontSize={u(32)} />
             </ThemeIcon>
             <Text fw={650} fz={u(16)}>
@@ -136,7 +136,7 @@ export default function NewPost({
           <Text truncate fw={650} fz={u(14)}>
             {me?.username}
           </Text>
-          <Text ml="auto" c="#ffffff60" fz={u(12)}>
+          <Text ml="auto" c="var(--fz-muted)" fz={u(12)}>
             {caption.length}/500
           </Text>
         </Group>
@@ -155,14 +155,14 @@ export default function NewPost({
         submit
       ) : (
         <Group wrap="nowrap" gap={u(12)} p={u(13)} className={classes.composeCard}>
-          <ThemeIcon bg="#242424" c="#aaa" size={u(40)} radius={u(13)}>
+          <ThemeIcon bg="var(--fz-tile)" c="var(--fz-muted)" size={u(40)} radius={u(13)}>
             <Icon icon="solar:map-point-bold" fontSize={u(20)} />
           </ThemeIcon>
           <Stack flex={1} gap={0}>
             <Text fw={600} fz={u(15)}>
               {t('framez.location')}
             </Text>
-            <Text c="#ffffff80" fz={u(12)}>
+            <Text c="var(--fz-muted)" fz={u(12)}>
               {t('framez.streetHint')}
             </Text>
           </Stack>

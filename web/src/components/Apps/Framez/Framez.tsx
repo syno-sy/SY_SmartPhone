@@ -32,10 +32,10 @@ type Screen =
   | { kind: 'story'; items: Story[]; start: number }
   | { kind: 'live'; id?: number };
 const root = {
-  background: '#000',
-  color: 'white',
-  '--app-accent': 'white',
-  '--pill-accent': 'white',
+  background: 'var(--fz-bg)',
+  color: 'var(--fz-ink)',
+  '--app-accent': 'var(--fz-ink)',
+  '--pill-accent': 'var(--fz-ink)',
 };
 function Tab({
   title,
@@ -66,7 +66,7 @@ export default function Framez() {
   const [authenticated, setAuthenticated] = useState(false);
   const enter = useCallback(() => setAuthenticated(true), []);
   const exit = useCallback(() => setAuthenticated(false), []);
-  useAppStatusBar('light');
+  useAppStatusBar();
   if (!authenticated)
     return (
       <PhoneAppPage inlinePadding={0} styles={{ root }}>
@@ -301,7 +301,7 @@ function Session({
     <AppTemplate
       tabs={tabs}
       persistKey="framez"
-      statusBar="light"
+      statusBar={current.kind === 'live' || photo ? 'light' : undefined}
       subpage={subpage}
       onExitSubpage={reset}
       onTabChange={setSection}
@@ -314,7 +314,10 @@ function Session({
         bottomInset: 0,
         styles: {
           root: profilePage
-            ? { ...root, background: 'linear-gradient(#443a33,black ' + u(370) + ')' }
+            ? {
+                ...root,
+                background: 'linear-gradient(var(--fz-banner),var(--fz-bg) ' + u(370) + ')',
+              }
             : root,
           content: { padding: 0, paddingTop: fullBleed ? 0 : 'var(--page-safe-top)' },
         },

@@ -16,6 +16,7 @@ import {
 } from '../../../stores/clock';
 import { setIslandPill } from '../../../stores/islandFlash';
 import { stopwatchText, timerText } from '../../Apps/Clock/parts';
+import { MusicBar } from '../MusicBar';
 import classes from './ClockIsland.module.css';
 
 const RING = 2 * Math.PI * 19;
@@ -112,9 +113,10 @@ export function ClockIsland({ ringOnly }: { ringOnly: boolean }) {
       </div>
     );
   }
-  if (appOpen || ringOnly) return null;
+  if (ringOnly) return null;
+  if (appOpen) return <MusicBar island />;
   if (!timer) {
-    if (!running) return null;
+    if (!running) return <MusicBar island />;
     return (
       <button
         key="stopwatch"

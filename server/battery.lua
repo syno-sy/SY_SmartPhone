@@ -230,10 +230,11 @@ exports('SetBattery', function(source, level)
     return true
 end)
 
-AddEventHandler('playerDropped', function()
-    local state = batteries[source]
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
+    local state = batteries[src]
     if state then save(state) end
-    batteries[source] = nil
+    batteries[src] = nil
 end)
 
 ---@param resource string

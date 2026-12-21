@@ -5,7 +5,7 @@ import classes from './CallWave.module.css';
 type Talk = { id: 'me' | number; talking: boolean };
 
 // Each bar bounces at its own speed and phase, so the row reads as a waveform.
-const BARS = Array.from({ length: 12 }, (_, i) => ({
+export const WAVE_BARS = Array.from({ length: 12 }, (_, i) => ({
   animationDuration: `${0.5 + ((i * 7) % 5) * 0.11}s`,
   animationDelay: `${-((i * 3) % 7) * 0.09}s`,
 }));
@@ -42,7 +42,7 @@ export function CallWave() {
       data-peer={peers.length > 0 || undefined}
       aria-hidden="true"
     >
-      {BARS.map((style, i) => (
+      {WAVE_BARS.map((style, i) => (
         <i key={i} style={style} />
       ))}
     </span>

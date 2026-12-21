@@ -98,9 +98,9 @@ end
 -- Usable items (the phone power bank).
 --- Bind the item action to the player using it.
 ---@param name string
----@param onUse fun(src: integer)
+---@param onUse fun(src: integer, item?:table)
 function adapter.RegisterUsableItem(name, onUse)
-    QBCore.Functions.CreateUseableItem(name, function(src) onUse(src) end)
+    QBCore.Functions.CreateUseableItem(name, function(src,item) onUse(src,item) end)
 end
 
 --- Remove the requested quantity from the active inventory.

@@ -75,7 +75,7 @@ export default function PostCard({
       height: '80%',
       withCloseButton: false,
       styles: {
-        content: { background: '#121212', color: 'white' },
+        content: { background: 'var(--fz-sheet)', color: 'var(--fz-ink)' },
         title: { flex: 1, textAlign: 'center', width: '100%' },
       },
       children: (
@@ -106,12 +106,12 @@ export default function PostCard({
             <Stack gap={0}>
               <Name person={post} />
               {post.street && (
-                <Text fz={u(12)} c="#ffffff95" truncate maw={u(165)}>
+                <Text fz={u(12)} c="var(--fz-muted)" truncate maw={u(165)}>
                   {post.street}
                 </Text>
               )}
             </Stack>
-            <Text fz={u(12)} c="#ffffff95">
+            <Text fz={u(12)} c="var(--fz-muted)">
               {dayLabel(post.date, t)}
             </Text>
           </Group>

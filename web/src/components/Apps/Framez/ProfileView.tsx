@@ -8,7 +8,7 @@ import { MediaGrid } from '../../MediaGrid/MediaGrid';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { BackButton } from '../../PillButton/PillButton';
 import MessageAvatar from '../Message/MessageAvatar';
-import { AccountSheet, darkSheet } from './Account';
+import { AccountSheet, accountSheet } from './Account';
 import { usePosts, type Person, type Post, type Profile } from './api';
 import { Follow, Name, type Mode } from './People';
 import type { StoryRing } from './Stories';
@@ -60,7 +60,7 @@ function ProfileBody({
     openDrawer({
       title: '',
       withCloseButton: false,
-      styles: darkSheet,
+      styles: accountSheet,
       children: (
         <AccountSheet
           initial={initial}
@@ -111,7 +111,7 @@ function ProfileBody({
             <Text fz={u(30)} fw={700} lh={1.2}>
               {profile.displayName || profile.username}
             </Text>
-            <Box c="#ffffff90">
+            <Box c="var(--fz-muted)">
               <Name person={{ ...profile, username: '@' + profile.username }} />
             </Box>
           </Stack>
@@ -131,7 +131,7 @@ function ProfileBody({
                 <Text fw={650} lh={1.1} fz={u(26)}>
                   {profile[key]}
                 </Text>
-                <Text c="#ffffff94" fz={u(13)}>
+                <Text c="var(--fz-muted)" fz={u(13)}>
                   {t('framez.' + key)}
                 </Text>
               </UnstyledButton>
@@ -142,8 +142,8 @@ function ProfileBody({
               fullWidth
               h={u(45)}
               radius="xl"
-              bg="white"
-              c="black"
+              bg="var(--fz-ink)"
+              c="var(--fz-bg)"
               onClick={() => account('edit')}
             >
               {t('framez.editProfile')}

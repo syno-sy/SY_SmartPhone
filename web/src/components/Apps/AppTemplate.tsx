@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Box, Tabs, useMantineColorScheme, type MantineStyleProp } from '@mantine/core';
+import { Box, Tabs, type MantineStyleProp } from '@mantine/core';
 import { lpx } from '../../theme/theme';
 import {
   GlassDock,
@@ -116,9 +116,7 @@ export default function AppTemplate({
   pageProps,
   children,
 }: AppTemplateProps) {
-  const { colorScheme } = useMantineColorScheme();
-
-  useAppStatusBar(statusBar ?? (colorScheme === 'dark' ? 'light' : 'dark'));
+  useAppStatusBar(statusBar);
 
   const allowedValues = useMemo(
     () => new Set(tabs.filter((t) => !t.onPress).map((t) => t.value)),

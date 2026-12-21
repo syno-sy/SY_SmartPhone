@@ -24,14 +24,14 @@ end
 ---@param source integer Server player ID.
 ---@param range number
 ---@return integer[]
-local function playersNear(source, range)
+function SySmartPhone.SoundListeners(source, range)
     local ped = GetPlayerPed(source)
     if not ped or ped == 0 then return {} end
     local origin = GetEntityCoords(ped)
     local result = {}
     for _, playerId in ipairs(GetPlayers()) do
         local target = tonumber(playerId)
-        if target and target ~= source then
+        if target and target ~= source and GetPlayerRoutingBucket(source) == GetPlayerRoutingBucket(target) then
             local targetPed = GetPlayerPed(target)
             if targetPed and targetPed ~= 0 and #(origin - GetEntityCoords(targetPed)) <= range then
                 result[#result + 1] = target
@@ -68,7 +68,7 @@ local function playNearby(source, id, name, volume, loop)
     if not options.Enabled then return false end
     local nearbyVolume = math.min(clampVolume(volume) * options.NearbyVolumeMultiplier, options.NearbyVolumeCap)
     local range = maxDistance()
-    local targets = playersNear(source, loop and range * LOOP_REACH or range)
+    local targets = SySmartPhone.SoundListeners(source, loop and range * LOOP_REACH or range)
     -- Config.CustomMp3: nearby players hear the ringtone the player picked.
     local url = name == 'phone_ringtone' and #targets > 0 and PhoneRingtoneUrl(source) or nil
     for _, target in ipairs(targets) do
@@ -97,8 +97,8 @@ RegisterNetEvent('SY_SmartPhone:server:sound:stopNearby', function(id)
     if validId(id) then stopFor(source, id) end
 end)
 
-AddEventHandler('playerDropped', function()
-    local src = source
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
     local bySource = listeners[src]
     if bySource then
         for id in pairs(bySource) do stopFor(src, id) end

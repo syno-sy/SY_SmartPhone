@@ -16,13 +16,14 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
+import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useStackNav } from '../../../hooks/useStackNav';
+import { useStaffCall } from '../../../hooks/useStaffCall';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { CALL_GRADIENT, MESSAGE_GRADIENT, phoneLength as u } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
-import { digitsOnly } from '../../../utils/phoneNumber';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
 import { BackButton, PillButton } from '../../PillButton/PillButton';
 import { PillSwitch } from '../../Switch/PillSwitch';
@@ -72,6 +73,7 @@ export default function Services() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [version, refresh] = useState(0);
+  useNuiEvent('job:refresh', () => refresh((v) => v + 1));
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [body, setBody] = useState('');
@@ -168,27 +170,11 @@ export default function Services() {
     ).catch(() => null);
     notifyAction('services', title, tr(r?.ok ? 'marked' : 'failed'));
   }
+  const callStaff = useStaffCall('services', title);
   async function call(b: Business, worker?: Business['workers'][number]) {
     const target = worker ?? array(b.workers).find((w) => w.phone);
     if (!target?.phone) return;
-    const r = await fetchNui(
-      'CallContact',
-      { ContactData: { name: target.name, number: digitsOnly(target.phone) }, Anonymous: false },
-      { CanCall: true, IsOnline: true, InCall: false }
-    ).catch(() => null);
-    if (!r?.CanCall || !r.IsOnline || r.InCall)
-      notifyAction(
-        'services',
-        title,
-        t(
-          r?.InCall
-            ? 'phone.alreadyInCall'
-            : !r?.IsOnline
-              ? 'phone.numberOffline'
-              : 'phone.unableToCall'
-        )
-      );
-    else if (import.meta.env.DEV) notifyAction('services', title, target.name);
+    await callStaff(target);
   }
   const state = (key: string, on?: boolean) => (
     <span className={css.state} data-status={key} data-on={on || undefined}>
@@ -214,7 +200,7 @@ export default function Services() {
             </Text>
           </Box>
         </Group>
-        {(['available', 'calls'] as const).map((key) => (
+        {(['duty', 'available', 'calls'] as const).map((key) => (
           <Group key={key} className={css.row} justify="space-between" wrap="nowrap">
             <Text size="sm" fw={500}>
               {tr(key)}
@@ -223,7 +209,7 @@ export default function Services() {
               aria-label={tr(key)}
               showIndicators={false}
               checked={s.duty && s[key]}
-              disabled={busy || !s.duty}
+              disabled={busy || (key !== 'duty' && !s.duty)}
               onChange={() => write({ action: 'preferences', job: s.job, key, value: !s[key] })}
             />
           </Group>

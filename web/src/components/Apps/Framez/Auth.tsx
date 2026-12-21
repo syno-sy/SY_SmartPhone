@@ -115,7 +115,7 @@ export default function Auth({ enter }: { enter: () => void }) {
   if (loading)
     return (
       <Center h={u(610)}>
-        <Loader color="white" size="sm" />
+        <Loader color="var(--fz-ink)" size="sm" />
       </Center>
     );
   const visibilityToggleButtonProps = { 'aria-label': t('framez.showPassword') };
@@ -213,8 +213,8 @@ export default function Auth({ enter }: { enter: () => void }) {
           radius="xl"
           mt={u(8)}
           h={u(54)}
-          bg="white"
-          c="black"
+          bg="var(--fz-ink)"
+          c="var(--fz-bg)"
           fz={u(16)}
           loading={busy}
           disabled={mismatch}

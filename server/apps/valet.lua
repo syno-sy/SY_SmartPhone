@@ -36,7 +36,7 @@ end)
 local function validSpawn(src, spawn)
   if type(spawn) ~= 'table' then return nil end
   local x, y, z, h = tonumber(spawn.x), tonumber(spawn.y), tonumber(spawn.z), tonumber(spawn.h)
-  if not x or not y or not z then return nil end
+  if not x or not y or not z or not (math.abs(x)<100000 and math.abs(y)<100000 and math.abs(z)<100000 and math.abs(h or 0)<=360) then return nil end
   local coords = vector3(x, y, z)
   if #(coords - GetEntityCoords(GetPlayerPed(src))) > MAX_SPAWN_DISTANCE then return nil end
   return coords, h or 0.0
@@ -75,7 +75,7 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
 
   local result = { ok = true, plate = plate, props = props, x = coords.x, y = coords.y, z = coords.z, h = heading }
   if Config.Valet.ServerSideSpawn then
-    result.netId, result.driverNetId = PhoneGarage.spawn(props, plate, coords, heading, Config.Valet.ValetDrive)
+    result.netId, result.driverNetId = PhoneGarage.spawn(props, plate, coords, heading, Config.Valet.ValetDrive, GetPlayerRoutingBucket(src),src)
     if not result.netId then
       PhoneGarage.restore(reservation, plate)
       Framework.RefundBank(src, reservation.owner, TOTAL_COST, 'Valet refund')

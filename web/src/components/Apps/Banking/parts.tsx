@@ -45,19 +45,26 @@ export function week(history: NamedTransaction[]) {
   });
 }
 
-/** Money in above the line, money out below it. */
-export function FlowChart({ days }: { days: ReturnType<typeof week> }) {
+/** Money in above the line, money out below it. `compact` is the Wallet widget's size. */
+export function FlowChart({
+  days,
+  compact = false,
+}: {
+  days: ReturnType<typeof week>;
+  compact?: boolean;
+}) {
+  const k = compact ? 0.62 : 1;
   const peak = Math.max(1, ...days.map((day) => Math.max(day.in, day.out)));
   const bar = (value: number, color: string) => (
-    <Box w={u(20)} h={`${(value / peak) * 100}%`} mih={u(3)} bg={color} bdrs={u(5)} />
+    <Box w={u(20 * k)} h={`${(value / peak) * 100}%`} mih={u(3 * k)} bg={color} bdrs={u(5 * k)} />
   );
 
   return (
-    <Flex gap={u(10)} mt={u(12)} aria-hidden>
+    <Flex gap={u(10 * k)} mt={u(12 * k)} aria-hidden>
       {days.map((day) => (
         <Stack key={day.key} flex={1} align="center" gap={0}>
           <Flex
-            h={u(54)}
+            h={u(54 * k)}
             w="100%"
             justify="center"
             align="flex-end"
@@ -65,10 +72,10 @@ export function FlowChart({ days }: { days: ReturnType<typeof week> }) {
           >
             {bar(day.in, GREEN)}
           </Flex>
-          <Flex h={u(38)} w="100%" justify="center">
+          <Flex h={u(38 * k)} w="100%" justify="center">
             {bar(day.out, '#ffffff47')}
           </Flex>
-          <Text fz={u(12)} c="dimmed" mt={u(6)}>
+          <Text fz={u(compact ? 9 : 12)} c={compact ? '#ffffffb3' : 'dimmed'} mt={u(6 * k)}>
             {day.letter}
           </Text>
         </Stack>

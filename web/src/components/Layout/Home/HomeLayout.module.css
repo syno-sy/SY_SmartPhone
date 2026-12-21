@@ -35,6 +35,8 @@
   height: 100%;
   display: flex;
   transition: transform 220ms ease;
+  /* Its own layer: the slide no longer repaints every icon each frame (it stalled in game). */
+  will-change: transform;
 }
 
 .pageSlide {

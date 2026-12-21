@@ -1,5 +1,26 @@
 [
-   {
+  {
+    "enable": true,
+    "name": "chirp",
+    "category": "apps",
+    "description": "store.chirp",
+    "developer": "SY"
+  },
+  {
+    "enable": true,
+    "name": "sparkd",
+    "category": "apps",
+    "description": "store.sparkd",
+    "developer": "SY"
+  },
+  {
+    "enable": true,
+    "name": "shade",
+    "category": "apps",
+    "description": "store.shade",
+    "developer": "SY"
+  },
+  {
     "enable": true,
     "name": "framez",
     "category": "apps",

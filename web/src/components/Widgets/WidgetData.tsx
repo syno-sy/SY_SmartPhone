@@ -1,31 +1,27 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
 import { networkBlock, useSignalLevel } from '../../stores/signal';
 import { fetchNui } from '../../utils/fetchNui';
-import { isEnvBrowser } from '../../utils/misc';
 
-type Weather = {
+export type Weather = {
+  nextGameMinutes?: number;
+  minute?: number;
   condition: string;
   zone?: string;
   region?: string;
   nextCondition?: string;
+  progress?: number;
   nextInMinutes?: number;
   wind?: number;
   rain?: number;
   hour?: number;
 };
-type Radio = { inVehicle: boolean; canTune: boolean; station?: string };
-export type RadioAction = 'previous' | 'toggle' | 'next';
+type World = { weather?: Weather };
+type WidgetData = World & { balance: number | null };
 
-type World = { weather?: Weather; radio?: Radio };
-type WidgetData = World & {
-  balance: number | null;
-  tune: (action: RadioAction) => Promise<boolean>;
-};
+const WidgetContext = createContext<WidgetData>({ balance: null });
 
-const WidgetContext = createContext<WidgetData>({ balance: null, tune: async () => false });
-
-const STATIONS = ['Los Santos Rock Radio', 'Radio Mirror Park', 'Non-Stop-Pop FM'];
 const BALANCE_EVENT = 'message:getBalance';
 
 function useReading<T>(load: (() => Promise<T>) | null, interval: number, revision = 0) {
@@ -55,7 +51,6 @@ function useReading<T>(load: (() => Promise<T>) | null, interval: number, revisi
 
 function readWorld(value: World | undefined): World {
   const weather = value?.weather;
-  const radio = value?.radio;
   return {
     weather:
       weather && typeof weather.condition === 'string'
@@ -65,14 +60,6 @@ function readWorld(value: World | undefined): World {
             region: typeof weather.region === 'string' ? weather.region : undefined,
             nextInMinutes:
               typeof weather.nextInMinutes === 'number' ? weather.nextInMinutes : undefined,
-          }
-        : undefined,
-    radio:
-      radio && typeof radio.inVehicle === 'boolean' && typeof radio.canTune === 'boolean'
-        ? {
-            inVehicle: radio.inVehicle,
-            canTune: radio.canTune,
-            station: typeof radio.station === 'string' ? radio.station : undefined,
           }
         : undefined,
   };
@@ -115,57 +102,19 @@ export function useWeather() {
 
 export function WidgetDataProvider({ active, children }: { active: boolean; children: ReactNode }) {
   const { widgets, quickControls } = usePhoneUiConfigStore();
-  const { weather, music } = widgets;
   useSignalLevel();
-  const [stationIndex, setStationIndex] = useState(0);
-  const [radioOn, setRadioOn] = useState(true);
-  const [revision, setRevision] = useState(0);
-
-  const loadWorld = useCallback(async () => {
-    const value = await fetchNui<World>(
-      'widgets:read',
-      { weather, music },
-      {
-        weather: weather ? previewWeather : undefined,
-        radio: music
-          ? {
-              inVehicle: true,
-              canTune: true,
-              station: radioOn ? STATIONS[stationIndex] : undefined,
-            }
-          : undefined,
-      }
-    );
-    return readWorld(value);
-  }, [weather, music, stationIndex, radioOn]);
-
   const walletOnline = !quickControls.airplaneMode && !networkBlock(BALANCE_EVENT);
-  const world = useReading(active && (weather || music) ? loadWorld : null, 3500, revision);
-  const balance = useReading(active && widgets.wallet && walletOnline ? readBalance : null, 45000);
-
-  const tune = async (action: RadioAction) => {
-    const response = await fetchNui<{ ok?: boolean }>(
-      'widgets:radio',
-      { action },
-      { ok: true }
-    ).catch(() => null);
-    if (response?.ok !== true) return false;
-
-    if (isEnvBrowser()) {
-      if (action === 'toggle') setRadioOn((value) => !value);
-      else {
-        setStationIndex(
-          (value) => (value + STATIONS.length + (action === 'next' ? 1 : -1)) % STATIONS.length
-        );
-        setRadioOn(true);
-      }
-    }
-    setRevision((value) => value + 1);
-    return true;
-  };
+  const world = useReading(active && widgets.weather ? loadWeather : null, 3500);
+  const [bankRevision, setBankRevision] = useState(0);
+  useNuiEvent('bank:refresh', () => setBankRevision((v) => v + 1));
+  const balance = useReading(
+    active && widgets.wallet && walletOnline ? readBalance : null,
+    45000,
+    bankRevision
+  );
 
   return (
-    <WidgetContext value={{ ...world, balance: walletOnline ? balance : null, tune }}>
+    <WidgetContext value={{ ...world, balance: walletOnline ? balance : null }}>
       {children}
     </WidgetContext>
   );

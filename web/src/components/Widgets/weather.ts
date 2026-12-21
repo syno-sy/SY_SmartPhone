@@ -2,6 +2,7 @@ import { useLocalStorage } from '@mantine/hooks';
 import { usePhoneTime } from '../../hooks/usePhoneTime';
 import { settings as phoneSettings } from '../../publicConfig';
 import { usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
+import type { Weather } from './WidgetData';
 
 const WEATHER = {
   clear: { icon: 'solar:sun-bold', label: 'widgets.weatherClear' },
@@ -30,7 +31,7 @@ export const night = (hour: number) =>
   hour < phoneSettings.weather.Sunrise.hour ||
   hour >= phoneSettings.weather.Sunset.hour + phoneSettings.weather.Sunset.minute / 60;
 
-export function useForecast(weather?: { condition: string; hour?: number }) {
+export function useForecast(weather?: Weather) {
   const { hours } = usePhoneTime();
   const { timeFormat } = usePhoneUiConfigStore();
   // The player's own choice wins; Config.Weather.Units is the default.
@@ -47,8 +48,16 @@ export function useForecast(weather?: { condition: string; hour?: number }) {
     timeFormat === '12'
       ? (h % 12 || 12) + (h < 12 ? ' AM' : ' PM')
       : String(h).padStart(2, '0') + ':00';
-  const { high, low } = profile;
-  const degrees = (h: number) =>
-    low + ((high - low) * (1 + Math.cos(((h - 15) * Math.PI) / 12))) / 2;
-  return { hour, profile, imperial, temp, clock, degrees, unit, setUnit };
+  const conditionAt = (h: number) => {
+    const delta = ((h - hour + 24) % 24) * 60 - (weather.minute ?? 0);
+    const change = weather.nextGameMinutes ?? (weather.progress ? 0 : Infinity);
+    return delta > 0 && delta >= change && weather.nextCondition
+      ? weather.nextCondition
+      : weather.condition;
+  };
+  const degrees = (h: number) => {
+    const { high, low } = climate.get(conditionAt(h)) ?? profile;
+    return low + ((high - low) * (1 + Math.cos(((h - 15) * Math.PI) / 12))) / 2;
+  };
+  return { hour, conditionAt, profile, imperial, temp, clock, degrees, unit, setUnit };
 }

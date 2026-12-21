@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { fetchNui } from '../../../utils/fetchNui';
 import { useAppActive } from '../appActive';
 import { mockContacts } from '../Phone/phone.mock';
@@ -46,6 +47,9 @@ export function useBank() {
     setContacts(normalizeContacts(list));
   }, []);
 
+  useNuiEvent('bank:refresh', () => {
+    if (active) void reload();
+  });
   useEffect(() => {
     if (active) void reload();
   }, [active, reload]);

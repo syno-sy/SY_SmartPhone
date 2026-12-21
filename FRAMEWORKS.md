@@ -27,6 +27,12 @@ pnpm run dev
 
 Stop the dev server when done. Browser mocks cover the UI only. For a disposable production check run `pnpm exec vite build --outDir "$env:TEMP/sy-phone-check"` after typechecking. For an intentional game build, `pnpm run build` writes the manifest's web/build assets. `pnpm run start:game` watches and rewrites those assets. Test startup, character selection, reconnect and a phone-only restart on a development server. Check the server console, client F8 and NUI console independently.
 
+## Jobby
+
+[Jobby](server/apps/jobby.lua) uses the active character job, grade, salary and duty from [the framework adapter](modules/Frameworks/common.lua). Offline directory entries come from ESX `users` or QB/Qbox `players`. Hiring requires an online unemployed target and uses the lowest configured grade. With `Config.Jobby.AllowOfflineManagement` enabled, bosses can promote, demote or fire lower-ranking offline employees. The server resolves each selection from the boss’s roster and checks the current job and grade again before writing. Bosses can manage lower ranks without granting their own rank. The default vault shares the [Bills ledger](server/apps/bills.lua). Selecting the society provider changes Jobby only.
+
+Check ESX `xPlayer.setJob`, QBCore `SetJob` and `SetJobDuty`, and [Qbox job exports](https://docs.qbox.re/resources/qbx_core/exports/server) for hire, rank changes and removal. Verify that rank changes preserve duty, removing the active Qbox job clears its membership, and former bosses cannot transfer funds. Check `Config.Jobby` for optional actions.
+
 ## ESX
 
 **Selector** `esx` · **Resource** `es_extended` · [Phone adapter](modules/Frameworks/esx/server.lua)
@@ -108,7 +114,7 @@ Existing QB phone profile storage still uses license keys. Multiple characters o
 
 ### Providers and money
 
-- Bills uses configured framework bank methods. SocietyAvailable and CreditSociety support esx_addonaccount for ESX and a running [qb-banking job account](https://docs.qbcore.org/qbcore-documentation/qbcore-resources/qb-banking) for QB installations. Other society providers need a dedicated adapter. The internal vault functions independently.
+- Bills uses configured framework bank methods. SocietyAvailable and CreditSociety support esx_addonaccount for ESX and a running [qb-banking job account](https://docs.qbcore.org/qbcore-documentation/qbcore-resources/qb-banking) for QB installations. Renewed-Banking is also supported. The internal vault functions independently.
 - GetPhoneBySource returns nil for missing numbers. Duplicate online matches are rejected. Offline credits normalize stored numbers and require exactly one matching row. RefundBank checks the character again if the original source has changed.
 - The default offline path updates the framework's saved JSON. Concurrent login or save operations can still race a direct update. Test custom banking providers and disconnects separately. Framework debits and database writes cannot share a single SQL transaction.
 - Garage restoration uses the original character and parked value. Qbox applies vehicle properties through lib.setVehicleProperties. Verify vehicle mods, fuel and spawn ownership with the installed garage and routing buckets.
@@ -129,3 +135,41 @@ For each affected resource, record one row per tested framework. Use **source ch
 | YYYY-MM-DD / SHA | resource / core | inventory, voice or garage | action and expected outcome | sanitized log or test reference | unverified |
 
 Revisit the linked API and installed source on upgrades. Update this index alongside changes to adapters, dependencies or database assumptions.
+
+## Homes
+
+[Config.Home](config/Config.lua) selects the first started provider in [server order](modules/housing/server.lua). Set provider to the exact resource name to pin one. The [client bridge](modules/housing/client.lua) handles source-bound events. Restart the phone after changing configuration. Match provider versions and database schemas before enabling live writes.
+
+| Provider | Integration |
+| --- | --- |
+| qb-houses, qs-housing | player_houses and houselocations using citizenid. Door and key events are asynchronous. |
+| ps-housing | properties owner, has_access and door_data. Check provider cache and door synchronization in game after changes. |
+| bcs_housing | GetOwnedHomes, GetKeyHolders and provider lock/key exports. Only homes returned by GetOwnedHomes are listed. |
+| rtx_housing | houses owneridentifier and housekeys with SetPropertyLockStatus. Permission grants are read-only. |
+| origen_housing | The client supplies listings and door state. Key management and owner billing require server-side `origen_housing.id` and `citizenid` columns. Other schemas remain read-only for keys. The provider must enforce client export authorization. |
+| codem-housing | GetPlayerHouses, HasKey, SetLocked and owner-checked AddKey/RemoveKey. |
+
+Use Framework.GetCharacterId for ESX character identifiers or QB/Qbox citizen IDs. Keys do not confer ownership. Property tax follows Config.Billing.DefaultTaxes.PropertyTax for server-backed providers. Disable it before starting a provider if automatic charges are unwanted. Test with two characters, reconnect after granting and revoking access, and verify the owner alone receives the bill.
+
+## Client and server modules
+
+The [client framework bridge](modules/Frameworks/client.lua) binds login, logout, resource restart and vehicle properties for ESX, QBCore and Qbox. [Garage delivery](modules/garage/client.lua) handles vehicles while Valet owns the NUI callbacks. [Jobby](modules/jobby/server.lua) applies approved job changes. Inventory changes trigger a debounced server possession check while the phone is open. Voice uses [shared detection](shared/voice.lua) and verifies call membership before SaltyChat joins.
+
+[Client exports](modules/exports/client.lua) provide GetConfig() and GetCellTowers(). [Server exports](modules/exports/server.lua) provide GetPhoneNumberByIdentifier(characterId), GetPhoneNumberBySource(serverId), GetSourceFromNumber(number), HasAirplaneMode(number) and GetGallery(serverId). Use an ESX character identifier or QB/Qbox citizen ID for offline lookup. GetGallery uses the same player scope as Photos and returns the original media URL as the thumbnail fallback. Keep gallery access in trusted server resources.
+
+### Module configuration and checks
+
+- `Config.Jobby.VaultProvider` defaults to `billing`. Choose `society` for external balances, deposits and withdrawals. Set `SocietyResource` to `esx_addonaccount`, `qb-banking` or `Renewed-Banking` to pin the backend. Auto tries the framework default before Renewed. Existing Bills funds and history remain in the ledger. Test failure compensation with disposable accounts before enabling real transfers.
+- `Config.FrameworkAdmin` defaults to false per ACE. Enabling a key also accepts framework admins for that specific operation. Services duty uses ESX job.onDuty and setJob, QBCore SetJobDuty or Qbox SetJobDuty. Jobs managed by a separate duty resource need provider-specific testing.
+- Inventory ownership requires slot metadata and separate nonstackable handsets. `Config.ItemRequired` stays false by default. When active, an unbound item is assigned the character’s existing number. Using an item selects its slot and token. Changing handsets does not transfer profile, bank or messaging ownership. Stock ESX inventory has no persistent per-slot metadata.
+- Server exports include `GetInventoryItem(src,name,slot)`, `AddInventoryItem(src,name,count,metadata,slot)`, `RemoveInventoryItem(src,name,count,slot)`, and `SetPhoneMetadata(src,slot,number,token)`. Omit the number to clear the phone fields. Client `GetPhoneItems(number)` returns display data for the local player. Server `GetPhoneItems(src,number)` returns the full items. Server lookups include `CountPlayersByJob(job)`, `GetSourceByIdentifier(characterId)` and `GetOfflinePlayerByIdentifier(characterId)`.
+- Garage auto detection includes Qbox garages, mGarage, tgiann-realparking, Loaf and garages v2. Loaf and realparking require compatible framework vehicle storage columns. Verify parked, impounded, shared and already-spawned vehicles in the relevant routing bucket. V2 uses a short in-memory reservation and provider-managed storage.
+- Run `lua tests/clientModules.lua` and `lua tests/frameworks.lua` separately from the resource root. These mock the client lifecycle, health, weather, inventory, jobs, billing, Homes and garage paths. Test login switching, locks, keys, bank events, metadata persistence, garage delivery and actual provider writes on a staging server.
+
+## Music
+
+[Music](server/apps/music.lua) uses GetOwnPhoneKey and GetPhoneProfiles for ESX, Qbox and QBCore. The player’s active phone number owns the library. Playlists are public. Likes are personal and survive a reconnect. oxmysql creates sy_music_lists, sy_music_likes and sy_music_tracks on first start. No separate audio resource is required.
+
+Use Search to paste an HTTPS audio URL or YouTube video link. Direct files play in the background. YouTube songs keep playing with the app minimised or the phone put away, and need a provider that permits playback in the NUI. On Speaker, nearby players hear YouTube songs too while Config.Music.SpeakerYouTube is on, at a volume set by distance and windows (no panning or muffling). Add only trusted audio domains with CORS enabled to Config.Music.SpeakerHosts for nearby sound with the full spatial effects. Other URLs stay private. Avoid signed or private links in public playlists.
+
+On each framework, create a playlist and change characters to verify separate libraries. Check the same phone again after reconnecting. Test two clients in the same routing bucket within 8 metres, then outside the radius, inside a vehicle, on headphones and in a different bucket. Verify silence after disconnect, a call, airplane mode and battery depletion.

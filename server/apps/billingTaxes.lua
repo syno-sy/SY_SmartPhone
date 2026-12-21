@@ -47,7 +47,7 @@ end
 ---@return boolean|function|nil
 local function enabled(kind)
     return defaults[kind .. 'Tax'] and (kind ~= 'Property' or
-        Config.Home.enable and HousingService and HousingService.getHomes)
+        Config.Home.enable and HousingService and HousingService.available())
 end
 
 ---@param kind string

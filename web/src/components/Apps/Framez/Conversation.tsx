@@ -337,7 +337,7 @@ export function Chat({ peer, back, open }: { peer: Person; back: () => void; ope
             <MessageAvatar name={peer.username} src={peer.avatar} size={40} />
             <Stack gap={0} miw={0}>
               <Name person={peer} />
-              <Text truncate fz={u(12)} c="#ffffff94">
+              <Text truncate fz={u(12)} c="var(--fz-muted)">
                 {peer.displayName || peer.username}
               </Text>
             </Stack>
@@ -398,8 +398,8 @@ export function Chat({ peer, back, open }: { peer: Person; back: () => void; ope
                           <Name person={{ username: m.username, badge: m.badge }} />
                         </Group>
                       </Box>
-                      <Text fz={u(14)} c="#ffffffaa" px={u(10)} pb={u(7)}>
-                        <Text component="span" inherit c="white" fw={650}>
+                      <Text fz={u(14)} c="var(--fz-muted)" px={u(10)} pb={u(7)}>
+                        <Text component="span" inherit c="var(--fz-ink)" fw={650}>
                           {m.username}
                         </Text>{' '}
                         {m.caption}

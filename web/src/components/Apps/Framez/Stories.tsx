@@ -7,7 +7,8 @@ import { phoneLength as u } from '../../../theme/theme';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { useAppActive } from '../appActive';
 import MessageAvatar from '../Message/MessageAvatar';
-import { darkSheet } from './Account';
+import { WallpaperCollections } from '../Settings/modules/Wallpaper/WallpaperData';
+import { accountSheet } from './Account';
 import { framez, samplePeople, type Person } from './api';
 import NewPost from './NewPost';
 import { Row } from './People';
@@ -72,7 +73,6 @@ export function Stories({
   const [hosts, setHosts] = useState<Person[]>([]);
   const [revision, reload] = useState(0);
   const seen = seenBy(me.id);
-  const drag = useRef<{ x: number; left: number; dragged: boolean } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (stories.length && viewport.current) viewport.current.scrollLeft = offset.current;
@@ -94,7 +94,7 @@ export function Stories({
               storyId: p.id * 10 + i,
               date: Math.floor(Date.now() / 1000) - 3600 * (i + 1),
               caption: ['Morning coffee', 'Workshop day', 'Back at it', 'Sunset drive'][i],
-              src: i ? './img/backgrounds/b' + (i + 16) + '.png' : p.avatar!,
+              src: i ? WallpaperCollections[i].src : p.avatar!,
               kind: 'image',
             }))
           ),
@@ -128,7 +128,7 @@ export function Stories({
   function menu() {
     openDrawer({
       title: '',
-      styles: darkSheet,
+      styles: accountSheet,
       withCloseButton: false,
       children: (
         <Stack gap={u(12)} pb={u(12)}>
@@ -148,8 +148,8 @@ export function Stories({
               >
                 <ActionIcon
                   component="span"
-                  bg="white"
-                  c="black"
+                  bg="var(--fz-ink)"
+                  c="var(--fz-bg)"
                   radius="md"
                   size={u(44)}
                   mb={u(22)}
@@ -190,7 +190,7 @@ export function Stories({
   function openStory() {
     openDrawer({
       title: t('framez.addStory'),
-      styles: darkSheet,
+      styles: accountSheet,
       height: '80%',
       children: (
         <NewPost
@@ -206,37 +206,12 @@ export function Stories({
   }
   return (
     <PhoneScrollArea
-      scrollbars="x"
+      drag
       className={classes.rail}
       viewportRef={viewport}
       viewportProps={{
         onScroll: (e) => {
           offset.current = e.currentTarget.scrollLeft;
-        },
-        onPointerDown: (e) => {
-          drag.current =
-            e.pointerType === 'mouse' && e.button === 0
-              ? { x: e.clientX, left: e.currentTarget.scrollLeft, dragged: false }
-              : null;
-        },
-        onPointerMove: (e) => {
-          const state = drag.current;
-          if (!state || !(e.buttons & 1)) return;
-          const dx = e.clientX - state.x;
-          if (!state.dragged && Math.abs(dx) < 5) return;
-          if (!state.dragged) e.currentTarget.setPointerCapture(e.pointerId);
-          state.dragged = true;
-          e.currentTarget.scrollLeft = state.left - dx;
-        },
-        onPointerCancel: () => {
-          drag.current = null;
-        },
-        onClickCapture: (e) => {
-          if (e.detail && drag.current?.dragged) e.stopPropagation();
-          drag.current = null;
-        },
-        onWheel: (e) => {
-          if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
         },
       }}
     >

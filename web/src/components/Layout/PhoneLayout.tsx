@@ -17,6 +17,7 @@ import { PhoneDrawerProvider } from '../../providers/PhoneDrawerProvider';
 import { PhoneModalProvider } from '../../providers/PhoneModalProvider';
 import { useVisibility } from '../../providers/VisibilityProvider';
 import { settings as phoneSettings } from '../../publicConfig';
+import { useBattery } from '../../stores/battery';
 import { useBrightnessStore } from '../../stores/brightness';
 import { subscribeLockScreen } from '../../stores/lockScreen';
 import { setMessageUnreadFromChannels, setMessageUnreadTotal } from '../../stores/messageUnread';
@@ -29,6 +30,7 @@ import {
   usePhonePositionEditing,
   usePhoneUiConfigStore,
 } from '../../stores/phoneUiConfig';
+import { networkBlock, useSignalLevel } from '../../stores/signal';
 import { setStatusBarWallpaper } from '../../stores/statusBar';
 import { useWallpaperStore } from '../../stores/wallpaper';
 import { PHONE_LAYOUT_HEIGHT, PHONE_REFERENCE_HEIGHT } from '../../theme/theme';
@@ -51,6 +53,7 @@ import { ActionButtonRunner, SideButtons, VolumeIndicator } from './SideButtons/
 import classes from './PhoneLayout.module.css';
 
 const SetupFlow = lazy(() => import('../Setup/SetupFlow'));
+const MusicVideo = lazy(() => import('../Apps/Music/MusicVideo'));
 
 type DragPosition = {
   x: number;
@@ -387,6 +390,11 @@ function DraggablePhone({
                     )}
                   </div>
                 )}
+                {!needsSetup && (
+                  <Suspense fallback={null}>
+                    <MusicVideo />
+                  </Suspense>
+                )}
               </PhoneDrawerProvider>
             </PhoneModalProvider>
             {voicemail ||
@@ -456,6 +464,19 @@ export default function PhoneLayout() {
   const pinLength = requiredPassword.length > 0 ? requiredPassword.length : 6;
   const needsSetup = !setupFinished;
   const isLocked = !needsSetup && !isUnlocked;
+  const { level: musicBattery } = useBattery();
+  const signal = useSignalLevel();
+  const airplane = usePhoneUiConfigStore().quickControls.airplaneMode;
+  useEffect(() => {
+    void import('../Apps/Music/player').then(({ interrupt }) =>
+      interrupt(
+        musicBattery <= 0 || airplane || liveCall.mode !== 'idle' || !!networkBlock('music:request')
+      )
+    );
+  }, [musicBattery, airplane, liveCall.mode, signal]);
+  useNuiEvent<import('../Apps/Music/nearby').Nearby>('music:nearby', (data) => {
+    void import('../Apps/Music/nearby').then(({ mix }) => mix(data));
+  });
 
   useEffect(() => {
     setPhonePosition({

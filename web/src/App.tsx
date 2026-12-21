@@ -5,6 +5,7 @@ import PhoneLayout from './components/Layout/PhoneLayout';
 import SoundPlayer from './components/Sound/SoundPlayer';
 import { useNuiEvent } from './hooks/useNuiEvent';
 import { useVisibility } from './providers/VisibilityProvider';
+import { useDarkOnly } from './stores/darkOnly';
 import { loadMissedCalls, setMissedCalls } from './stores/missedCalls';
 import { loadPhoneNotifications } from './stores/notifications';
 import { setPhoneCase } from './stores/phoneCase';
@@ -30,6 +31,7 @@ const App: React.FC = () => {
     loadPhoneNotifications();
   });
 
+  useNuiEvent('phone:logout', () => window.location.reload());
   useNuiEvent('phone:missedCalls', setMissedCalls);
   useNuiEvent('phone:case', setPhoneCase);
 
@@ -42,7 +44,8 @@ const App: React.FC = () => {
   useEffect(() => {
     void fetchNui('community:apps', { health, events }, {}).catch(console.error);
   }, [health, events]);
-  const scheme = darkMode ? 'dark' : 'light';
+  const darkOnly = useDarkOnly();
+  const scheme = darkMode || darkOnly ? 'dark' : 'light';
   useEffect(() => {
     if (ready && colorScheme !== scheme) setColorScheme(scheme);
   }, [ready, scheme, colorScheme, setColorScheme]);
@@ -70,10 +73,8 @@ const App: React.FC = () => {
     const init = async () => {
       try {
         await hydratePhoneUiConfigFromLua();
+        // The theme follows once ready (the scheme effect above).
         if (cancelled) return;
-
-        const { darkMode } = getPhoneUiConfigSnapshot();
-        setColorScheme(darkMode ? 'dark' : 'light');
       } finally {
         if (!cancelled) {
           loadPhoneNotifications();
@@ -87,7 +88,7 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [setColorScheme]);
+  }, []);
 
   if (!ready) return <SoundPlayer />;
   return (

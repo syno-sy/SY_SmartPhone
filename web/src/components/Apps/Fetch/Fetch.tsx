@@ -556,7 +556,7 @@ export default function Fetch() {
                 {canCall && (
                   <Button
                     h={u(52)}
-                    radius="xl  "
+                    radius="xl"
                     variant="gradient"
                     gradient={CALL_GRADIENT}
                     leftSection={<Icon icon="solar:phone-bold" />}
@@ -631,12 +631,7 @@ export default function Fetch() {
           </div>
           <div className={css.group}>
             <Text className={css.label}>{t('fetch.description')}</Text>
-            <Text
-              fz={u(15)}
-              lh={1.55}
-              c="rgba(255,255,255,0.82)"
-              style={{ whiteSpace: 'pre-wrap' }}
-            >
+            <Text fz={u(15)} lh={1.55} c="var(--fetch-body)" style={{ whiteSpace: 'pre-wrap' }}>
               {item.description}
             </Text>
           </div>
@@ -735,7 +730,7 @@ export default function Fetch() {
                 >
                   <Icon icon="solar:gallery-add-bold" width={u(30)} />
                 </ThemeIcon>
-                <Text fw={650} fz={u(16)} c="#fff">
+                <Text fw={650} fz={u(16)} c="inherit">
                   {t('fetch.addPhotos')}
                 </Text>
                 <Text c="dimmed" fz={u(13)}>
@@ -821,7 +816,6 @@ export default function Fetch() {
   return (
     <div className={css.root}>
       <AppTemplate
-        statusBar="light"
         subpage={subpage}
         hideDock={!!subpage}
         onExitSubpage={nav.back}
@@ -849,7 +843,7 @@ export default function Fetch() {
         }}
         pageProps={{
           inlinePadding: 0,
-          background: '#0e0b14',
+          background: 'var(--fetch-bg)',
           styles: subpage ? { root: { paddingTop: 0 }, content: { padding: 0 } } : undefined,
         }}
       />

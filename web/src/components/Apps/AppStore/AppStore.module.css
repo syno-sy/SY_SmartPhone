@@ -35,6 +35,21 @@
   height: 190px;
   color: inherit;
 }
+/* The app's hero picture fills the slide; a shade keeps the kicker readable. */
+.slideHero {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.slideHero + .kicker {
+  text-shadow: 0 1px 6px #0008;
+}
+.slideHero ~ .art {
+  display: none;
+}
 .kicker {
   position: absolute;
   top: 18px;
@@ -86,10 +101,10 @@
   opacity: 0.6;
 }
 .busy {
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   flex: none;
-  margin-inline: 19px;
+  margin-inline: 24px;
 }
 .ring {
   width: 100%;
@@ -115,6 +130,44 @@
 .overview[data-game='true'] {
   --tint: #236d98;
 }
+/* The hero sits above the app's name; without one, the name gets the space under the header. */
+.detailHero {
+  display: block;
+  width: 100%;
+  margin-bottom: -28px;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  mask-image: linear-gradient(#000 70%, transparent);
+  pointer-events: none;
+}
+.detailBody {
+  position: relative;
+  padding-top: calc(var(--page-safe-top) + 80px);
+}
+.detailHero + .detailBody {
+  padding-top: 0;
+}
+
+/* Screenshots */
+.shotsScroll {
+  --phone-scroll-end: 0px;
+  margin-inline: -20px;
+}
+.shots {
+  display: flex;
+  gap: 12px;
+  padding-inline: 20px;
+}
+.shot {
+  width: calc(196 * var(--u));
+  aspect-ratio: 372 / 806;
+  flex: none;
+  border-radius: 22px;
+  object-fit: cover;
+  background: light-dark(#f3f4f8, #151519);
+  box-shadow: 0 0 0 1px light-dark(#0001, #fff1);
+  user-select: none;
+}
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -133,9 +186,12 @@
   border-left: 1px solid light-dark(#0001, #fff2);
 }
 .stats b {
-  font-size: 15px;
+  font-size: 13px;
 }
-.stats span,
+.stats span {
+  font-size: 10.5px;
+  opacity: 0.6;
+}
 .facts span {
   font-size: 12px;
   opacity: 0.6;

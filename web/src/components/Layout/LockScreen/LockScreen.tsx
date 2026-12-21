@@ -11,6 +11,7 @@ import {
   usePhoneNotifications,
   type PhoneNotificationEntry,
 } from '../../../stores/notifications';
+import { useMusicActive } from '../../../stores/nowPlaying';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { useHomeBarStyle } from '../../../stores/statusBar';
 import { toggleTorch, useTorch } from '../../../stores/torch';
@@ -18,6 +19,7 @@ import { fetchNui } from '../../../utils/fetchNui';
 import { lockClockStyle } from '../../../utils/lockClock';
 import { NotificationCard, notificationTime } from '../../Notifications/NotificationCard';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
+import { MusicBar } from '../MusicBar';
 import classes from './LockScreen.module.css';
 
 const DEFAULT_PIN_LENGTH = 6;
@@ -107,6 +109,7 @@ export default function LockScreen({
   const [pendingNotificationIntent, setPendingNotificationIntent] =
     useState<NotificationOpenIntent | null>(null);
   const { t } = useLocales();
+  const musicActive = useMusicActive();
   const homeBarStyle = useHomeBarStyle();
   const torchEnabled = useTorch();
   const notifications = usePhoneNotifications();
@@ -357,20 +360,23 @@ export default function LockScreen({
         )}
       </div>
 
-      {!showPasscodeView && notifications.length > 0 && (
+      {!showPasscodeView && (musicActive || notifications.length > 0) && (
         <section className={classes.nc} aria-label={t('lockScreen.notificationCenter')}>
-          <div className={classes.ncHead}>
-            <Text className={classes.ncTitle}>{t('lockScreen.notificationCenter')}</Text>
-            <UnstyledButton
-              className={classes.ncClear}
-              data-armed={clearArmed || undefined}
-              aria-label={t('lockScreen.clearAll')}
-              onClick={pressClear}
-            >
-              <Icon icon="lucide:x" className={classes.ncX} />
-              <span className={classes.ncClearLabel}>{t('lockScreen.clear')}</span>
-            </UnstyledButton>
-          </div>
+          {musicActive && <MusicBar />}
+          {!!notifications.length && (
+            <div className={classes.ncHead}>
+              <Text className={classes.ncTitle}>{t('lockScreen.notificationCenter')}</Text>
+              <UnstyledButton
+                className={classes.ncClear}
+                data-armed={clearArmed || undefined}
+                aria-label={t('lockScreen.clearAll')}
+                onClick={pressClear}
+              >
+                <Icon icon="lucide:x" className={classes.ncX} />
+                <span className={classes.ncClearLabel}>{t('lockScreen.clear')}</span>
+              </UnstyledButton>
+            </div>
+          )}
           <PhoneScrollArea
             className={classes.ncScroll}
             viewportRef={ncViewport}

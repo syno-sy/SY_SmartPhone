@@ -16,7 +16,7 @@ import { Glass } from '../../Glass';
 import { PhoneDrawer } from '../../PhoneDrawer/PhoneDrawer';
 import { useAppActive } from '../appActive';
 import MessageAvatar from '../Message/MessageAvatar';
-import { darkSheet } from './Account';
+import { accountSheet } from './Account';
 import { framez, samplePeople, type Person } from './api';
 import { sendDm } from './Conversation';
 import { Name, Row } from './People';
@@ -280,7 +280,7 @@ function Slide({
         opened={sheet}
         onClose={() => setSheet(false)}
         title={t('framez.viewers')}
-        styles={darkSheet}
+        styles={accountSheet}
       >
         <Stack gap={u(12)} pb={u(12)}>
           {watchers?.map((p) => (

@@ -3,6 +3,9 @@
 ---@alias SYNuiReply fun(response: any)
 
 ---@class SYCharacter
+---@field grade number
+---@field role string
+---@field salary number
 ---@field identifier string Character key used by vehicles and invoices.
 ---@field name string
 ---@field job string Active job key.
@@ -21,6 +24,7 @@
 ---@field admin boolean
 
 ---@class SYGarageReservation
+---@field system? table
 ---@field owner string Original character to restore on failure.
 ---@field parked string|number Previous state or garage name.
 
@@ -47,6 +51,7 @@
 ---@field dirty boolean
 
 ---@class SYPhoneState
+---@field phoneCase? string
 ---@field Messages? table
 ---@field isOpen boolean
 ---@field isCameraOpen boolean
@@ -127,6 +132,14 @@ end
 function ToStrictString(value, maxLen)
     if type(value) ~= 'string' then return nil end
     return ToOptionalString(value, maxLen)
+end
+
+--- A whole number of at least 1 (an id from the UI), or nil.
+---@param value any
+---@return integer?
+function ToPositiveInt(value)
+    local id = math.tointeger(tonumber(value))
+    if id and id >= 1 then return id end
 end
 
 --- A boolean, a number (not 0) or 'true'/'false'/'1'/'0'; anything else gives `fallback`.

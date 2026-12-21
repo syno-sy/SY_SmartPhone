@@ -123,6 +123,19 @@ function PhoneTextBlocked(app, text)
     return false
 end
 
+--- Trimmed, filtered text of at most `limit` characters; nil when empty, too long or blocked.
+---@param app string Config.FilterText key.
+---@param value any
+---@param limit integer Characters.
+---@return string?
+function PhoneText(app, value, limit)
+    if type(value) ~= 'string' or #value > limit * 4 then return nil end
+    local text = ToCleanString(value) or ''
+    local length = utf8.len(text)
+    if text == '' or not length or length > limit or PhoneTextBlocked(app, text) then return nil end
+    return text
+end
+
 -- Calendar entries stay on the phone, so the phone asks before saving one.
 ---@param source integer
 ---@param text string
@@ -1444,7 +1457,7 @@ end)
 ---@param source integer
 ---@return boolean
 lib.callback.register('sy_smartphone:canBypassLock', function(source)
-    return Config.AdminBypassLock == true and IsPlayerAceAllowed(source, 'sy_phone.admin')
+    return Config.AdminBypassLock == true and Framework.IsAdmin(source, 'sy_phone.admin')
 end)
 
 ---@param source integer
@@ -1788,8 +1801,22 @@ end)
 
 ---@class SYSmartPhoneAPI
 SySmartPhone = SySmartPhone or {}
+SySmartPhone.DecodeJsonTable = decodeJsonTable
 SySmartPhone.GetPlayerIdentifier = getPlayerIdentifier
 SySmartPhone.AccountByOwner = selectRowByOwner
+
+---@param number string
+---@return boolean
+function SySmartPhone.HasAirplaneMode(number)
+    if not ToPhoneKey(number) then return false end
+    local src, ambiguous = GetSourceByPhoneNumber(number)
+    if ambiguous then return false end
+    if src then return PhoneQuick(src, 'airplaneMode') end
+    local row = selectRowByPhoneNumber(number)
+    if not row then return false end
+    return buildConfigFromRow(row, BASE_DEFAULT_CONFIG).quickControls.airplaneMode == true
+end
+
 SySmartPhone.AccountByEmail = selectRowByEmail
 SySmartPhone.GetPlayerName = getPlayerName
 SySmartPhone.GetPhoneBySource = getPhoneBySource
@@ -1813,9 +1840,14 @@ function TooSoon(source, action, ms)
     return false
 end
 
-AddEventHandler('playerDropped', function()
-    lastAction[source] = nil
-    sdropOffers[source] = nil
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
+    if GetPlayerName(src) then Player(src).state:set('phoneQuick',nil,true) end
+    lastAction[src] = nil
+    sdropOffers[src] = nil
+    for recipient,offer in pairs(sdropOffers) do
+        if offer.from==src then sdropOffers[recipient]=nil end
+    end
 end)
 
 --- Adds each missing column (name -> SQL definition) to a table made by an older release.
@@ -1880,4 +1912,33 @@ end
 function IsCaptureUrl(url)
     return type(url) == 'string' and #url <= 2048
         and url:match('^https://r2%.fivemanage%.com/[^%s"<>]+$') ~= nil
+end
+
+--- The camera upload behind one of the player's own gallery items, by its id.
+---@param source integer Server player ID.
+---@param id any Gallery item id from the client.
+---@param video? boolean Allow a video as well as a photo.
+---@return string? url, string? kind
+function PhoneCapture(source, id, video)
+    id = tonumber(id)
+    if not id or id < 1 or id % 1 ~= 0 then return end
+    local row = MySQL.single.await('SELECT src, type FROM sy_smartphone_media WHERE id = ? AND identifier = ?',
+        { id, SySmartPhone.GetPlayerIdentifier(source) })
+    if row and IsCaptureUrl(row.src) and (row.type == 'image' or (video and row.type == 'video')) then
+        return row.src, row.type
+    end
+end
+
+--- A chat attachment: a GIPHY or Tenor GIF link, else the player's gallery item `data.photoId`.
+---@param source integer Server player ID.
+---@param data {gif?: any, photoId?: any}
+---@param video? boolean Allow a video as well as a photo.
+---@return string? url, string? kind Kind is nil for a GIF.
+function PhoneAttachment(source, data, video)
+    local gif = data.gif
+    if type(gif) == 'string' and #gif <= 2048
+        and (gif:match('^https://media%d*%.giphy%.com/') or gif:match('^https://media%d*%.tenor%.com/')) then
+        return gif -- no kind: callers store a GIF as an image
+    end
+    return PhoneCapture(source, data.photoId, video)
 end

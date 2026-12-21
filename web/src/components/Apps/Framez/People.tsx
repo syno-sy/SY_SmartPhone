@@ -41,7 +41,7 @@ export function Row({
           <MessageAvatar name={person.username} src={person.avatar} size={54} />
           <Stack gap={0} miw={0}>
             <Name person={person} />
-            <Text truncate fz={u(14)} c="#ffffff90">
+            <Text truncate fz={u(14)} c="var(--fz-muted)">
               {detail ?? person.displayName ?? person.bio}
             </Text>
           </Stack>
@@ -126,8 +126,8 @@ export function Follow({ person, refresh }: { person: Person; refresh: () => voi
       h={u(37)}
       miw={u(100)}
       fz={u(14)}
-      bg={following ? '#1b1b1b' : 'white'}
-      c={following ? 'white' : 'black'}
+      bg={following ? 'var(--fz-follow)' : 'var(--fz-ink)'}
+      c={following ? 'var(--fz-ink)' : 'var(--fz-bg)'}
       loading={busy}
       onClick={toggle}
     >

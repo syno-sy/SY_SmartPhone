@@ -126,7 +126,7 @@ end
 
 ---@param source integer
 ---@return table[]
-lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
+function SySmartPhone.GetMedia(source)
     local identifier = getPlayerIdentifier(source)
     if not identifier then return {} end
 
@@ -147,7 +147,9 @@ lib.callback.register('SY_SmartPhone:server:photos:GetMedia', function(source)
         }
     end
     return media
-end)
+end
+
+lib.callback.register('SY_SmartPhone:server:photos:GetMedia', SySmartPhone.GetMedia)
 
 ---@param source integer
 ---@return table[]

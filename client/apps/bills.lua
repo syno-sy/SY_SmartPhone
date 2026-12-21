@@ -1,5 +1,4 @@
-for _, action in ipairs({ 'list', 'pay', 'manage' }) do
-    local name = 'bills:' .. action
+for _, name in ipairs({ 'bills:list', 'bills:pay', 'bills:manage', 'jobby:request', 'sparkd:request', 'chirp:request', 'shade:request' }) do
     ---@param data table
     ---@param cb SYNuiReply
     RegisterNUICallback(name, function(data, cb)

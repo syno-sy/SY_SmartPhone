@@ -85,7 +85,8 @@ end
 --- Read a saved ESX number from the first supported column.
 ---@param identifier string Persistent owner key.
 ---@return string?
-local function readPhoneFromDatabase(identifier)
+function adapter.GetPhoneByIdentifier(identifier)
+    if not ToStrictString(identifier) then return nil end
     if disableDbPhoneLookup then return nil end
     for _, col in ipairs(getPhoneColumnCandidates()) do
         if not invalidPhoneColumns[col] then
@@ -156,10 +157,15 @@ local function ensurePhoneInUsers(identifier)
     local changed = MySQL.update.await(([[UPDATE users SET `%s` = ? WHERE identifier = ?
         AND (`%s` IS NULL OR TRIM(`%s`) = '')]]):format(col, col, col), { newPhone, identifier })
     if changed == 1 then return newPhone end
-    return readPhoneFromDatabase(identifier)
+    return adapter.GetPhoneByIdentifier(identifier)
 end
 
 local dbPhoneByIdentifier = {}
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded',function(src)
+    local id=adapter.GetPlayerIdentifier(src)
+    if id then dbPhoneByIdentifier[id]=nil end
+end)
 
 ---@param src integer Server player ID.
 ---@param xPlayer? table
@@ -182,7 +188,7 @@ local function readPhoneFromPlayer(src, xPlayer)
     -- query. shortcut: a number another resource changes in `users` mid-session shows once this
     -- resource restarts; clear the entry from that resource's event if one ever does.
     if dbPhoneByIdentifier[identifier] then return dbPhoneByIdentifier[identifier] end
-    local phone = readPhoneFromDatabase(identifier) or ensurePhoneInUsers(identifier)
+    local phone = adapter.GetPhoneByIdentifier(identifier) or ensurePhoneInUsers(identifier)
     dbPhoneByIdentifier[identifier] = phone
     return phone
 end
@@ -230,9 +236,9 @@ end
 -- Usable items (the phone power bank).
 --- Bind the item action to the player using it.
 ---@param name string
----@param onUse fun(src: integer)
+---@param onUse fun(src: integer, item?:table)
 function adapter.RegisterUsableItem(name, onUse)
-    ESX.RegisterUsableItem(name, function(src) onUse(src) end)
+    ESX.RegisterUsableItem(name, function(src,_,item) onUse(src,item) end)
 end
 
 --- Remove the requested quantity from the active inventory.

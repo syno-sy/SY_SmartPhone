@@ -163,28 +163,7 @@ local function validUsername(value)
     if name and #name >= 3 and name:match('^[a-z0-9_.]+$') then return name end
 end
 
----@param source integer Server player ID.
----@param id integer
----@param video? boolean
----@return string? url, string? kind
-local function capture(source, id, video)
-    if not toId(id) then return end
-    local row = MySQL.single.await('SELECT src, type FROM sy_smartphone_media WHERE id = ? AND identifier = ?',
-        { id, SySmartPhone.GetPlayerIdentifier(source) })
-    if row and IsCaptureUrl(row.src) and (row.type == 'image' or (video and row.type == 'video')) then
-        return row.src, row.type
-    end
-end
-
----@param source integer Server player ID.
----@param data table
----@param video? boolean
----@return string? url, string? kind
-local function attachment(source,data,video)
-    local gif = data.gif
-    if type(gif)=='string' and #gif<=2048 and (gif:match('^https://media%d*%.giphy%.com/') or gif:match('^https://media%d*%.tenor%.com/')) then return gif end
-    return capture(source,data.photoId,video)
-end
+local capture, attachment = PhoneCapture, PhoneAttachment
 
 --- Read profile details in the context of the signed-in account.
 ---@param me integer
@@ -708,9 +687,10 @@ leave = function(source)
     end
 end
 
-AddEventHandler('playerDropped',function()
-    leave(source)
-    selected[source]=nil
+---@param src integer
+AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
+    leave(src)
+    selected[src]=nil
 
 end)
 

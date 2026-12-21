@@ -31,6 +31,20 @@
   }
 }
 
+:global([data-mantine-color-scheme='light']) .app {
+  --vm-bg: #f6f6f9;
+  --vm-card: #fff;
+  --vm-text: #19191c;
+  --vm-muted: #62626a;
+  --vm-dim: #686870;
+  --vm-red: #d52520;
+  --vm-accent: #c9362a;
+  --vm-wave: #27273538;
+  --vm-pill-text: #ad3029;
+  --vm-head: #242428;
+  --vm-tray: #fff;
+}
+
 .sheet {
   animation: pageIn 0.42s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 }
@@ -124,7 +138,7 @@
   -webkit-touch-callout: none;
 
   &:active {
-    background: #ffffff0a;
+    background: color-mix(in srgb, var(--vm-text) 4%, transparent);
   }
 }
 
@@ -413,7 +427,7 @@
   width: calc(52 * var(--u));
   height: calc(52 * var(--u));
   font-size: calc(26 * var(--u));
-  color: #000;
+  color: var(--vm-bg);
   background: var(--vm-text);
 
   &:hover:not(:disabled) {

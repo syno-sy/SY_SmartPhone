@@ -99,7 +99,7 @@ local function access(src)
     local boss = p.boss
     local rights = MySQL.query.await('SELECT scope FROM sy_bill_access WHERE owner = ?', { p.identifier })
     local a = { player = p, owner = p.identifier, job = p.job, label = p.label,
-        boss = boss, company = boss, admin = IsPlayerAceAllowed(src, 'sy_phone.billing.admin') }
+        boss = boss, company = boss, admin = Framework.IsAdmin(src, 'sy_phone.billing.admin') }
     for _, right in ipairs(rights) do
         if right.scope == 'individual' then a.individual = true end
         if right.scope == 'job:' .. p.job and p.job ~= 'unemployed' then a.company = true end
@@ -144,6 +144,32 @@ local function balance(id, company)
     local movement = MySQL.scalar.await('SELECT SUM(amount) FROM sy_bill_movements WHERE wallet = ?',
         { (company and 'job:' or 'staff:') .. id })
     return credit + (tonumber(movement) or 0)
+end
+
+---@param src integer
+---@param a SYBillingAccess
+---@param kind string
+---@param amount integer
+---@return boolean?
+local function societyTransfer(src,a,kind,amount)
+    if not a.job or not integer(amount,2000000000) then return end
+    local job = a.job
+    local funds = Framework.SocietyBalance(job)
+    if not funds or not currentPlayer(src,a) then return end
+    if kind == 'deposit' then
+        if (Framework.GetBankBalance(src) or 0) < amount or not Framework.RemoveBankMoney(src,amount,'Job deposit') then return end
+        local ok,credited = pcall(Framework.ChangeSociety,job,amount)
+        if ok and credited then return true end
+        if not Framework.RefundBank(src,a.owner,amount,'Job deposit reversal') then
+            print('[Jobby] Deposit reversal failed for '..job..' amount '..amount)
+        end
+    elseif kind == 'withdraw' and amount <= funds and Framework.ChangeSociety(job,-amount) then
+        local ok,credited = pcall(Framework.RefundBank,src,a.owner,amount,'Job withdrawal')
+        if ok and credited then return true end
+        if not Framework.ChangeSociety(job,amount) then
+            print('[Jobby] Withdrawal reversal failed for '..job..' amount '..amount)
+        end
+    end
 end
 
 ---@param src integer Server player ID.
@@ -286,6 +312,15 @@ local function issue(a, d, company)
     return MySQL.transaction.await(statements)
 end
 
+--- Read the shared business ledger after checking boss access.
+---@param job string
+---@param out table
+function SySmartPhone.ReadJobVault(job, out)
+    out.balance = balance(job, true)
+    out.activity = MySQL.query.await([[SELECT actor, amount, kind, created FROM sy_bill_movements
+        WHERE wallet=? ORDER BY id DESC LIMIT 100]], { 'job:' .. job })
+end
+
 ---@param a SYBillingAccess
 ---@param mode string
 ---@return table
@@ -329,10 +364,8 @@ local function dashboard(a, mode)
         bill.creator = nil
     end
     if company and a.boss then
-        out.balance = balance(a.job, true)
+        SySmartPhone.ReadJobVault(a.job, out)
         out.taxes = list('job:' .. a.job)
-        out.activity = MySQL.query.await([[SELECT actor, amount, kind, created FROM sy_bill_movements
-            WHERE wallet=? ORDER BY id DESC LIMIT 100]], { 'job:' .. a.job })
         out.society = Framework.SocietyAvailable()
     end
     return out
@@ -369,6 +402,10 @@ local function manage(src, a, d)
         end
     end
     if company and a.boss and (action == 'deposit' or action == 'withdraw' or action == 'society') then
+        if d.job and (d.job ~= a.job or not Config.Jobby.AllowVault or Config.Jobby.DisabledJobs[a.job]) then return end
+        if d.job and Config.Jobby.VaultProvider == 'society' then
+            return locked('job:' .. a.job, societyTransfer, src,a,action,d.amount)
+        end
         return locked('job:' .. a.job, transfer, src,a,action,d.amount)
     end
     if mode ~= 'admin' then return end

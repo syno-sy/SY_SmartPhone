@@ -198,7 +198,10 @@ export default function HomeLayout({
   const homeRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef(0);
-  const swipeRef = useRef<{ startX: number; startY: number; moved: boolean } | null>(null);
+  const pagesInnerRef = useRef<HTMLDivElement | null>(null);
+  const swipeRef = useRef<{ startX: number; startY: number; at: number; moved: boolean } | null>(
+    null
+  );
   const blockOpenUntilRef = useRef(0);
   const lastAutoPageTurnRef = useRef(0);
 
@@ -233,9 +236,18 @@ export default function HomeLayout({
     pageRef.current = page;
   }, [page]);
 
+  // Empty pages at the end only show while editing, so an icon can be dragged onto one.
+  const shownPages = isEditMode
+    ? state.pages
+    : 1 +
+      Math.max(
+        0,
+        ...state.placements.map((p) => (p.container === 'page' ? (p.pageIndex ?? 0) : 0))
+      );
+
   useEffect(() => {
-    setPage((prev) => Math.min(prev, Math.max(0, state.pages - 1)));
-  }, [state.pages]);
+    setPage((prev) => Math.min(prev, shownPages - 1));
+  }, [shownPages]);
 
   useEffect(() => {
     if (!isEditMode && dragging) finishDrag();
@@ -391,47 +403,66 @@ export default function HomeLayout({
 
   function onPointerDown(ev: React.PointerEvent) {
     if (dragging || hasAppOverlay) return;
-    swipeRef.current = { startX: ev.clientX, startY: ev.clientY, moved: false };
+    swipeRef.current = { startX: ev.clientX, startY: ev.clientY, at: ev.timeStamp, moved: false };
+  }
+
+  /** The pages' size on screen over their CSS size: the phone is scaled. */
+  function screenScale() {
+    const el = pagesRef.current;
+    return el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+  }
+
+  /** Slides the pages straight to `page`, offset by `px` (CSS px); no transition while dragging. */
+  function placePages(page: number, px = 0, follow = false) {
+    const el = pagesInnerRef.current;
+    if (!el) return;
+    el.style.transition = follow ? 'none' : '';
+    el.style.transform = `translateX(calc(-${page * 100}% + ${px}px))`;
   }
 
   function onPointerMove(ev: React.PointerEvent) {
     if (dragging || hasAppOverlay) return;
-    if (!swipeRef.current) return;
+    const swipe = swipeRef.current;
+    if (!swipe) return;
 
-    const dx = ev.clientX - swipeRef.current.startX;
-    const dy = ev.clientY - swipeRef.current.startY;
+    const dx = ev.clientX - swipe.startX;
+    const dy = ev.clientY - swipe.startY;
 
-    if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) {
-      swipeRef.current = null;
-      return;
+    if (!swipe.moved) {
+      if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) {
+        swipeRef.current = null;
+        return;
+      }
+      if (Math.abs(dx) <= 12) return;
+      swipe.moved = true;
+      // Keep the moves (and the release) on the pages, not the icon under the finger.
+      ev.currentTarget.setPointerCapture(ev.pointerId);
     }
 
-    if (Math.abs(dx) > 12) swipeRef.current.moved = true;
+    let px = dx / screenScale();
+    const p = pageRef.current;
+    // Past the first or last page the drag gives way, then springs back.
+    if ((px > 0 && p === 0) || (px < 0 && p === shownPages - 1)) px /= 3;
+    placePages(p, px, true);
   }
 
   function onPointerUp(ev: React.PointerEvent) {
     if (dragging || hasAppOverlay) return;
-    if (!swipeRef.current) return;
-
-    const dx = ev.clientX - swipeRef.current.startX;
-    const moved = swipeRef.current.moved;
+    const swipe = swipeRef.current;
+    if (!swipe) return;
     swipeRef.current = null;
-    if (!moved) return;
+    if (!swipe.moved) return;
+    blockOpenUntilRef.current = performance.now() + 250;
 
-    const threshold = 60;
-    if (dx <= -threshold) {
-      setPage((p) => {
-        const next = Math.min(p + 1, state.pages - 1);
-        pageRef.current = next;
-        return next;
-      });
-    } else if (dx >= threshold) {
-      setPage((p) => {
-        const next = Math.max(p - 1, 0);
-        pageRef.current = next;
-        return next;
-      });
-    }
+    const dx = ev.clientX - swipe.startX;
+    const width = pagesRef.current?.getBoundingClientRect().width ?? 1;
+    // A page turns past a fifth of the width, or on a quick flick.
+    const flick = Math.abs(dx) / Math.max(1, ev.timeStamp - swipe.at) > 0.5 && Math.abs(dx) > 30;
+    const step = Math.abs(dx) > width / 5 || flick ? -Math.sign(dx) : 0;
+    const next = Math.min(Math.max(pageRef.current + step, 0), shownPages - 1);
+    pageRef.current = next;
+    placePages(next);
+    setPage(next);
   }
 
   const translateX = `translateX(-${page * 100}%)`;
@@ -501,12 +532,14 @@ export default function HomeLayout({
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
           >
             <Box
+              ref={pagesInnerRef}
               className={`${classes.pagesInner} ${dragging ? classes.pagesInnerDragging : ''}`}
               style={{ transform: translateX }}
             >
-              {Array.from({ length: state.pages }).map((_, i) => (
+              {Array.from({ length: shownPages }).map((_, i) => (
                 <div key={i} className={classes.pageSlide}>
                   <PageGrid
                     state={state}
@@ -521,7 +554,7 @@ export default function HomeLayout({
               ))}
             </Box>
 
-            <HomePager page={page} pages={state.pages} onChange={setPage} />
+            <HomePager page={page} pages={shownPages} onChange={setPage} />
           </Box>
 
           <Dock

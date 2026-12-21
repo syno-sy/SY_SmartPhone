@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "prettier": "prettier --check \"**/*.{ts,tsx}\"",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "store-shots": "node scripts/store-shots.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

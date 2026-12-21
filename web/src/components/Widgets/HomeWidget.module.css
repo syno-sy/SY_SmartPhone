@@ -1,51 +1,37 @@
+/* iOS "Clear" widgets: frosted glass over the wallpaper, white text in both themes. */
 .card {
-  position: relative;
+  --widget-glass: linear-gradient(180deg, #ffffff2e, #ffffff14);
+  --widget-edge: inset 0 1px 1px #ffffff59, inset 0 0 0 1px #ffffff2e;
+  /* The same radius the home tile clips widgets to (HomeLayout .widgetTile). */
+  --glass-radius: 22px;
+  --glass-blur: calc(22 * var(--u));
+  --glass-bg: var(--widget-glass);
+  --glass-shadow: var(--widget-edge);
+  --glass-color: #fff;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  padding: calc(15 * var(--u));
-  color: var(--widget-text, #f5f8ff);
-  background: var(--widget-surface);
-  border: 1px solid var(--widget-border, #ffffff29);
-  box-shadow:
-    inset 0 1px 1px #ffffff20,
-    inset 0 -1px 1px #00000020;
+  padding: calc(14 * var(--u));
+  text-shadow: 0 1px 3px #0000002e;
+
+  @mixin light {
+    --glass-bg: var(--widget-glass);
+    --glass-shadow: var(--widget-edge);
+    --glass-color: #fff;
+  }
 }
 
 .card[data-widget='weather'] {
   container-type: size;
   padding: 0;
-  --widget-surface: linear-gradient(155deg, #174d9d, #257ace 50%, #8fc6ec);
 }
 
 .card[data-widget='clock'] {
-  --widget-surface: linear-gradient(150deg, #fafbff, #c9d1e3);
-  --widget-text: #202545;
-  padding: calc(8 * var(--u));
-}
-
-.card[data-widget='calendar'] {
-  --widget-surface: linear-gradient(145deg, #fbfaff, #e1e5fa);
-  --widget-text: #222644;
-}
-
-.card[data-widget='music'] {
-  --widget-surface: radial-gradient(ellipse at top right, #674697, transparent 72%), #241a45;
-}
-
-.card[data-widget='wallet'] {
-  --widget-surface:
-    radial-gradient(ellipse at top right, #287d64, transparent 74%),
-    linear-gradient(135deg, #17483e, #0c252b);
-}
-
-.card[data-widget='battery'] {
-  --widget-surface: linear-gradient(145deg, #263f43, #102c30);
-  padding: calc(8 * var(--u));
+  padding: calc(7 * var(--u));
 }
 
 .heading {
-  font-size: calc(14 * var(--u));
+  font-size: calc(13 * var(--u));
   font-weight: 650;
 }
 
@@ -53,64 +39,68 @@
   flex: none;
 }
 
+.title {
+  font-size: calc(15 * var(--u));
+  line-height: 1.2;
+}
+
 .metric {
-  font-size: calc(30 * var(--u));
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.025em;
+  font-size: calc(28 * var(--u));
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .secondary {
-  opacity: 0.8;
-  font-size: calc(13 * var(--u));
+  color: #ffffffb3;
+  font-size: calc(12 * var(--u));
 }
 
-.weatherCopy {
-  position: relative;
+/* Weather */
+.weather {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
   height: 100%;
-  padding: 4cqh 6cqw 5cqh;
-  font-size: 7.5cqh;
-  line-height: 1.15;
-  font-weight: 500;
-  color: white;
-  text-shadow: 0 1px 4px #0a417655;
-  background:
-    radial-gradient(ellipse 40% 25% at 96% 57%, #fff9, transparent),
-    radial-gradient(ellipse 22% 13% at 78% 60%, #fff6, transparent),
-    radial-gradient(ellipse 60% 30% at 95% 3%, #fff5, transparent);
+  padding: 7cqh 6cqw 6cqh;
+  color: inherit;
+  font-size: 7.4cqh;
+  line-height: 1.2;
+  font-weight: 550;
 }
-.weatherCopy[data-night] {
-  background: linear-gradient(150deg, #0b1741, #40548e);
+.place svg {
+  flex: none;
+  font-size: 0.8em;
 }
 .temperature {
-  font-size: 24cqh;
+  font-size: 30cqh;
   line-height: 1;
-  font-weight: 500;
-  letter-spacing: -0.04em;
+  font-weight: 350;
+  letter-spacing: -0.03em;
 }
-.weatherIcon {
-  position: absolute;
-  right: 8%;
-  top: 9%;
-  font-size: 50cqh;
-  filter: drop-shadow(0 4px 8px #09357440);
+.sky {
+  font-size: 6.8cqh;
+  text-align: end;
+}
+.sky svg {
+  font-size: 16cqh;
+  margin-bottom: 1.5cqh;
 }
 .forecast {
-  margin: 2cqh -3.5cqw 0;
-  background: #07386d40;
-  border-radius: 8cqh;
-  padding: 3cqh 0;
-  box-shadow: inset 0 1px 1px #ffffff30;
+  font-size: 6.4cqh;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
 .forecast svg {
   font-size: 12cqh;
 }
+
+/* Clock */
 .clockButton {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(4 * var(--u));
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
   color: inherit;
@@ -118,124 +108,290 @@
 
 .dial {
   position: relative;
-  height: 78%;
+  width: 100%;
+  max-height: 100%;
   aspect-ratio: 1;
-  max-width: 100%;
   border-radius: 50%;
-  background: #f7f8ff;
-  border: 1px solid #ffffffb3;
-  box-shadow:
-    inset 0 1px 6px #2b315a15,
-    0 4px 10px #282f5426;
+  background: #ffffff1f;
+  box-shadow: inset 0 0 0 1px #ffffff2e;
 }
 
-.tick {
+/* 60 minute marks round the rim. */
+.ticks {
   position: absolute;
-  top: 6%;
-  bottom: 6%;
-  left: 50%;
-  width: calc(2 * var(--u));
-  translate: -50% 0;
+  inset: 3%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#ffffff73 0 0.6deg, transparent 0.6deg 6deg);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4 * var(--u)), #000 0);
 }
 
-.tick::before {
-  content: '';
-  display: block;
-  height: 6%;
-  border-radius: 1px;
-  background: #747d9c;
-}
-
-.tick:nth-child(3n + 1)::before {
-  height: 10%;
-  background: #252b4b;
+.numeral {
+  position: absolute;
+  translate: -50% -50%;
+  font-size: calc(15 * var(--u));
+  font-weight: 600;
+  line-height: 1;
 }
 
 .hand {
   position: absolute;
   bottom: 50%;
   left: 50%;
-  width: calc(2 * var(--u));
-  height: 39%;
-  background: #38355d;
+  width: calc(3 * var(--u));
+  height: 36%;
+  background: #fff;
   border-radius: 2px;
   transform-origin: bottom center;
   translate: -50% 0;
+  box-shadow: 0 0 3px #0000004d;
 }
 
 .hand[data-hour] {
-  height: 27%;
-  width: calc(4 * var(--u));
-  background: #161b34;
+  height: 24%;
+  width: calc(4.5 * var(--u));
 }
 
 .pin {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(8 * var(--u));
+  width: calc(7 * var(--u));
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #7044d9;
+  background: #ff9f0a;
+  box-shadow: 0 0 0 calc(1.5 * var(--u)) #fff;
   translate: -50% -50%;
 }
 
-.clockTime {
-  font-size: calc(13 * var(--u));
-  font-weight: 650;
+/* Calendar: today on the left, up next on the right */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-align: start;
+}
+.calendarTop {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: calc(12 * var(--u));
+}
+.today {
+  flex: none;
+  width: 34%;
+}
+.weekday {
+  display: block;
+  font-size: calc(12 * var(--u));
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ff453a;
+}
+.date {
+  display: block;
+  font-size: calc(58 * var(--u));
+  font-weight: 350;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.week {
+  padding-top: calc(7 * var(--u));
+  border-top: 1px solid #ffffff26;
+  font-size: calc(10 * var(--u));
+  font-weight: 600;
+  line-height: 1.2;
+  color: #ffffffb3;
   font-variant-numeric: tabular-nums;
 }
-
-.day {
+.weekDay {
+  display: grid;
+  place-items: center;
+  width: calc(22 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fff;
+  font-size: calc(12 * var(--u));
+}
+.weekDay[aria-current='date'] {
+  background: #ff453a;
+}
+.dot {
+  width: calc(4 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.dot[data-on] {
+  background: #ffffffb3;
+}
+.month {
+  display: block;
+  margin-top: calc(2 * var(--u));
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+  color: #ffffffb3;
+}
+.events {
+  flex: 1;
   min-width: 0;
-  padding: calc(6 * var(--u)) 0;
-  border-radius: var(--mantine-radius-md);
+  text-align: start;
+  font-size: calc(13 * var(--u));
+  line-height: 1.25;
+}
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  text-align: center;
+}
+.empty svg {
+  font-size: calc(26 * var(--u));
+  color: #ffffff80;
+}
+.event {
+  padding: calc(6 * var(--u)) calc(9 * var(--u));
+  border-inline-start: calc(3 * var(--u)) solid var(--event, #ff453a);
+  border-radius: calc(8 * var(--u));
+  background: color-mix(in srgb, var(--event, #ff453a) 30%, transparent);
 }
 
-.day[aria-current='date'] {
-  color: white;
-  background: #6744b4;
+/* Music: Now Playing */
+.nowPlaying {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-width: 0;
+  color: inherit;
+  text-align: start;
 }
-
-.radioArtwork {
+.artwork {
   display: grid;
   place-items: center;
   flex: none;
-  width: calc(49 * var(--u));
+  width: calc(54 * var(--u));
   aspect-ratio: 1;
-  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  border-radius: calc(12 * var(--u));
   background:
-    radial-gradient(ellipse at 65% 25%, #e0a7ff, transparent 55%),
-    linear-gradient(148deg, #9359c3, #493c91);
-  font-size: calc(25 * var(--u));
+    radial-gradient(ellipse at 65% 25%, #ffb3d1, transparent 60%),
+    linear-gradient(148deg, #fa2d48, #a12cc4);
+  font-size: calc(26 * var(--u));
+  box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) #0000003d;
+}
+.artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.progressTrack {
+  display: block;
+  height: calc(4 * var(--u));
+  overflow: hidden;
+  border-radius: 99px;
+  background: #ffffff38;
+}
+.progressTrack > span {
+  display: block;
+  height: 100%;
+  background: #ffffffe6;
+}
+.times {
+  margin-top: calc(3 * var(--u));
+  font-size: calc(10 * var(--u));
+  font-weight: 600;
+  color: #ffffffb3;
+  font-variant-numeric: tabular-nums;
 }
 
-.walletCopy {
-  padding: calc(9 * var(--u)) calc(11 * var(--u));
-  background: #00000028;
-  border-radius: var(--mantine-radius-inset);
+.controls button:disabled {
+  background: transparent;
+  color: #fff;
+  opacity: 0.4;
 }
 
+.controls svg {
+  width: 70%;
+  height: 70%;
+}
+
+/* Wallet */
+.wallet {
+  display: flex;
+  gap: calc(12 * var(--u));
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-align: start;
+}
+
+.walletBalance {
+  flex: none;
+  width: 44%;
+}
+.recent {
+  flex: 1;
+  min-width: 0;
+}
+.payment {
+  font-size: calc(13 * var(--u));
+  padding: calc(5 * var(--u)) calc(8 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: #ffffff1a;
+}
+
+/* Battery: the iOS Batteries ring */
 .ring {
-  --ring-accent: #66ed91;
-  --ring-track: #59877f;
+  --ring-accent: #30d158;
+  --ring-track: #ffffff2e;
+  position: relative;
   display: grid;
   place-items: center;
-  height: 73%;
+  height: 66%;
   max-width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
-  color: var(--ring-accent);
+}
+
+/* The ring alone, so the glass shows through its centre. */
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-accent) var(--level), var(--ring-track) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9 * var(--u)), #000 0);
 }
 
 .ring[data-low] {
-  --ring-accent: #ff8b85;
+  --ring-accent: #ff453a;
+}
+
+.ringHole {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: calc(32 * var(--u));
+}
+
+.bolt {
+  position: absolute;
+  top: 8%;
+  right: 8%;
+  font-size: calc(16 * var(--u));
+  color: var(--ring-accent);
 }
 
 .batteryValue {
-  justify-content: center;
-  width: 87%;
-  height: 87%;
-  border-radius: 50%;
-  background: #193337;
+  font-size: calc(20 * var(--u));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }

@@ -45,8 +45,10 @@ export default function Weather() {
   const { high, low, humidity, visibility } = profile;
   const uv = Math.round(profile.uv * Math.max(0, Math.sin(((hour - 6) * Math.PI) / 13)));
   const current = weatherCondition(weather.condition);
-  const icon = (h: number) =>
-    night(h) && weather.condition === 'clear' ? 'solar:moon-bold' : current.icon;
+  const icon = (h: number) => {
+    const condition = forecast.conditionAt(h);
+    return night(h) && condition === 'clear' ? 'solar:moon-bold' : weatherCondition(condition).icon;
+  };
   const next = weatherCondition(weather.nextCondition);
   const rain = Math.round(Math.max(0, Math.min(1, weather.rain ?? 0)) * 100);
   const wind = weather.wind ?? 0;
@@ -58,7 +60,9 @@ export default function Weather() {
       ? t('weather.inMinutes', { count: weather.nextInMinutes })
       : weather.nextCondition === weather.condition
         ? t('weather.stable')
-        : undefined;
+        : weather.progress && weather.progress > 0 && weather.progress < 1
+          ? t('weather.transition', { percent: Math.round(weather.progress * 100) })
+          : undefined;
   const cards = [
     {
       id: 'feels',

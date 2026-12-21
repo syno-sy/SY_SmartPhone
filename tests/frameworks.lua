@@ -8,6 +8,14 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     local esx = core == 'esx'
     local cash, committed, handlers = 500, true, {}
     local job = { name='mechanic', label='Mechanic', grade_name=esx and 'boss' or nil, isboss=not esx }
+    local recruit
+    ---@param name string
+    ---@param grade number
+    ---@return boolean
+    local function setRecruit(name,grade)
+        recruit={name=name, grade=grade, grade_label='Staff'}
+        return true
+    end
     local jobs = {mechanic={}, police={}, unemployed={}}
     ---@param n integer
     ---@return boolean
@@ -19,22 +27,37 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     ---@return table?
     local function player(src)
         if src ~= 1 and src ~= 2 then return nil end
+        local job = src==2 and recruit or job
         local name = 'Person ' .. src
         if esx then
-            return {identifier='char'..src, phone_number='555-000'..src, getJob=function() return job end,
+            return {setJob=function(name,grade,onDuty)
+                if src==1 then job.onDuty,job.onduty=onDuty,onDuty else setRecruit(name,grade) end
+            end,identifier='char'..src, phone_number='555-000'..src, getJob=function() return job end,
                 ---@return string
                 getName=function() return name end, getAccount=function() return {money=cash} end,
                 addAccountMoney=credit, removeAccountMoney=debit}
         end
         return {PlayerData={citizenid='char'..src, license='sameLicense', job=job,
             money={bank=cash}, charinfo={firstname='Person', lastname=tostring(src), phone='555-000'..src}},
-            Functions={AddMoney=credit, RemoveMoney=debit}}
+            Functions={SetJobDuty=function(v) job.onduty,job.onDuty=v,v end,SetJob=setRecruit,AddMoney=credit, RemoveMoney=debit}}
     end
     local qb = {Shared={Jobs=jobs},Functions={GetPlayer=player}}
     exports=setmetatable({
         es_extended={getSharedObject=function() return {GetPlayerFromId=player,GetJobs=function() return jobs end} end},
         ['qb-core']={GetCoreObject=function() return qb end},
-        qbx_core={GetPlayer=function(_,src) return player(src) end, GetJobs=function() return jobs end,
+        qbx_core={
+            SetJobDuty=function(_,_,v) job.onduty,job.onDuty=v,v end,
+            ---@param src integer
+            ---@param name string
+            ---@param grade number
+            SetJob=function(_,src,name,grade) assert(src==2) setRecruit(name,grade) end,
+            ---@param id string
+            ---@param name string
+            ---@param grade number
+            AddPlayerToJob=function(_,id,name,grade) assert(id=='char2') setRecruit(name,grade) end,
+            ---@param id string
+            RemovePlayerFromJob=function(_,id) assert(id=='char2') setRecruit('unemployed',0) end,
+            GetPlayer=function(_,src) return player(src) end, GetJobs=function() return jobs end,
             ---@param src integer
             ---@param key string
             ---@param n integer
@@ -58,6 +81,7 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     function IsPlayerAceAllowed() return false end
     function EnsureColumns() end
     function AddEventHandler() end
+    function TriggerClientEvent() end
     function CreateThread() end
     --- Find one online owner. Duplicate numbers yield no routable source.
     ---@return nil, boolean?
@@ -170,12 +194,136 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     assert(service(1,{action='preferences',job='mechanic',key='available',value=false}).ok)
     assert(service(1,team).error)
     assert(service(1,{action='tickets',job='mechanic'}).tickets)
+    Config.Jobby={AllowRecruit=true, AllowManagement=true, AllowVault=true, AllowQuit=true, DisabledJobs={}}
+    jobs.mechanic.grades={[0]={name='trainee'}, [1]={name='staff'}, [2]={name='boss',isboss=true}}
+    job.isboss,job.grade_name,job.grade=not esx,esx and 'boss' or nil,2
+    recruit={name='unemployed',grade=0}
+    dofile('modules/jobby/server.lua')
+    dofile('server/apps/jobby.lua')
+    local portal=handlers['SY_SmartPhone:server:jobby:request']
+    local hire={action='hire',job='mechanic',target=2}
+    assert(portal(2,{action='view'}).unemployed)
+    assert(portal(1,hire).ok and recruit.name=='mechanic')
+    assert(portal(1,hire).error)
+    local roster=portal(1,{action='view'})
+    assert(roster.boss and roster.balance==0 and #roster.team==2)
+    assert(not portal(2,{action='view'}).balance)
+    assert(portal(2,{action='post',job='mechanic',title='test',body='test'}).error)
+    assert(portal(1,{action='post',job='mechanic',title='test',body='test'}).ok)
+    local edit={action='promote',job='mechanic',target=2,name=roster.team[2].name,grade=0}
+    assert(portal(1,edit).ok and recruit.grade==1)
+    assert(Framework.FindCharacter('char1')==1 and not Framework.FindCharacter('char3'))
+    assert(Framework.CountJob('mechanic')==2)
+    assert(not Framework.IsAdmin(1,'sy_phone.admin'))
+    local function duty(value)
+        job.onDuty,job.onduty=value,value
+    end
+    duty(true)
+    local toggle={action='preferences',job='mechanic',key='duty',value=false}
+    assert(service(1,toggle).ok and not Framework.GetCharacter(1).duty)
+    toggle.value=true
+    assert(service(1,toggle).ok and Framework.GetCharacter(1).duty)
+
+    local original, originalQuery, originalUpdate = MySQL.single.await,MySQL.query.await,MySQL.update.await
+    local storedGrade=0
+    Config.Jobby.AllowOfflineManagement=true
+    function joaat() return 42 end
+    MySQL.query.await=function(sql,args)
+        if sql:find(' AS owner, CONCAT_WS') then
+            return {{owner='char3',name='Offline',grade=storedGrade}}
+        end
+        return originalQuery(sql,args)
+    end
+    MySQL.single.await=function() return {identifier='char3',name='Offline',job='mechanic',grade=storedGrade} end
+    MySQL.update.await=function(_,args)
+        if esx then assert(args[3]=='char3') storedGrade=args[2]
+        else assert(args[2]=='char3') storedGrade=1 end
+        return 1
+    end
+    local oldAdd=exports.qbx_core.AddPlayerToJob
+    exports.qbx_core.AddPlayerToJob=function(_,id,name,grade)
+        assert(id=='char3' and name=='mechanic')
+        storedGrade=grade
+        return true
+    end
+    local beforeEncode=json.encode
+    json.encode=function() return '{}' end
+    local employee=portal(1,{action='view'}).team[3]
+    assert(employee.offline and not employee.id)
+    local promote={action='promote',job='mechanic',name='Offline',offline=employee.offline,grade=0}
+    assert(portal(2,promote).error)
+    assert(portal(1,promote).ok and storedGrade==1)
+    assert(portal(1,promote).error)
+    MySQL.single.await,MySQL.query.await,MySQL.update.await=original,originalQuery,originalUpdate
+    exports.qbx_core.AddPlayerToJob=oldAdd
+    json.encode=beforeEncode
+
+    local initial, funds, reject=cash,80,false
+    local previous=TriggerEvent
+    local bank=exports['qb-banking']
+    bank.GetAccountBalance=function() return funds end
+    bank.AddMoney=function(_,_,n) if reject then return false end funds=funds+n return true end
+    bank.RemoveMoney=function(_,_,n) funds=funds-n return true end
+    TriggerEvent=function(_,_,cb)
+        cb({money=funds,addMoney=function(n) return bank:AddMoney('mechanic',n) end,
+            removeMoney=function(n) return bank:RemoveMoney('mechanic',n) end})
+    end
+    Config.Jobby.VaultProvider='society'
+    local move=handlers[prefix..'manage']
+    local transfer={action='deposit',mode='company',job='mechanic',amount=10}
+    assert(move(1,transfer).ok and cash==initial-10 and funds==90)
+    reject=true
+    assert(not move(1,transfer).ok and cash==initial-10 and funds==90)
+    reject=false
+    transfer.action='withdraw'
+    assert(move(1,transfer).ok and cash==initial and funds==80)
+    transfer.amount=100
+    assert(not move(1,transfer).ok and funds==80)
+    Config.Jobby.VaultProvider='billing'
+    TriggerEvent=previous
+    edit.grade=1
+    assert(portal(1,edit).error)
+    edit.action='demote'
+    assert(portal(1,edit).ok and recruit.grade==0)
+    edit.action,edit.grade='fire',0
+    assert(portal(1,edit).ok and recruit.name=='unemployed')
+    assert(portal(1,hire).ok)
+    assert(portal(2,{action='quit',job='mechanic'}).ok and recruit.name=='unemployed')
+    recruit=nil
+    job.isboss,job.grade_name,job.grade=false,'worker',nil
     local schedules, charged = {}, {}
     for i,kind in ipairs({'citizen','business','Vehicle','Property'}) do
         schedules[i]={kind=kind,id=i,next_run=100,minutes=60}
     end
-    Config.Home={enable=true}
-    HousingService={getHomes=function() return {{owner='char1'},{owner='char2'}} end}
+    Config.Home={enable=true,provider='codem-housing'}
+    local house={id=10,owner='char1',keyholders={},locked=false}
+    ---@return number
+    function joaat() return 42 end
+    exports['codem-housing']={
+        GetPlayerHouses=function() return {house} end,
+        GetHouseOwner=function() return house.owner end,
+        HasKey=function() return true end,
+        SetLocked=function(_,_,state) house.locked=state return true end,
+        AddKey=function(_,_,id) house.keyholders={id} return true end,
+        RemoveKey=function(_,_,id) assert(id=='char2') house.keyholders={} return true end,
+    }
+    dofile('modules/housing/server.lua')
+    local homes=handlers['SY_SmartPhone:server:homes']
+    local homeId='codem-housing:10'
+    assert(#homes(2,{action='list'}).homes==0)
+    assert(homes(2,{action='lock',id=homeId,locked=true}).error=='denied')
+    assert(homes(1,{action='add',id=homeId,target=99}).error=='offline')
+    local give={action='add',id=homeId,target=2}
+    assert(#homes(1,give).homes[1].residents==2)
+    assert(homes(1,give).error=='duplicate')
+    assert(homes(2,{action='lock',id=homeId,locked=true}).homes[1].locked)
+    local remove={action='remove',id=homeId,key='42'}
+    assert(homes(2,remove).error=='denied')
+    assert(#homes(1,remove).homes[1].residents==1)
+    Config.Home.enable=false
+    assert(homes(1,{action='list'}).error=='disabled')
+    Config.Home.enable=true
+    HousingService={available=function() return true end,getHomes=function() return {{owner='char1'},{owner='char2'}} end}
     for _,kind in ipairs({'Vehicle','Property'}) do
         local cfg=Config.Billing.DefaultTaxes
         cfg[kind..'Tax']=true
@@ -215,5 +363,33 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     dofile('server/apps/billingTaxes.lua')
     assert(coroutine.resume(scheduler))
     assert(charged[1]=='char1' and charged[2]=='job:mechanic' and charged[3]=='char1' and charged[4]=='char1')
-    print(core..' adapter, garage, tax, Services, banking and billing checks passed')
+    Config.Inventory,Config.ItemName='ox_inventory','phone'
+    Config.ItemRequired,Config.UniquePhone,Config.AllowStolenPhones=true,true,false
+    local devices={
+        {name='phone',slot=1,count=1,metadata={phoneOwner='other',phoneNumber='555-0002'}},
+        {name='phone',slot=2,count=1,metadata={color='blue'}},
+    }
+    exports.ox_inventory={
+        GetInventoryItems=function() return devices end,
+        SetMetadata=function(_,_,slot,meta) devices[slot].metadata=meta end,
+        AddItem=function(_,src,name,count) return src==1 and name=='phone' and count==1 end
+    }
+    lib.string={random=function() return 'item-token' end}
+    SySmartPhone.GetPlayerIdentifier=Framework.GetPlayerIdentifier
+    dofile('modules/inventory/server.lua')
+    assert(PhoneInventory.add(1,'phone',1) and not PhoneInventory.add(1,'phone',-1))
+    assert(PhoneInventory.find(1,'phone',2).slot==2)
+    assert(SySmartPhone.HasPhone(1,true))
+    assert(devices[2].metadata.color=='blue' and devices[2].metadata.phoneOwner=='char1')
+    assert(PhoneInventory.phones(1,'5550001')[1].metadata.phoneToken=='item-token')
+    local entries=handlers['SY_SmartPhone:server:phoneItems'](1,'5550001')
+    assert(#entries==1 and entries[1].slot==2 and not entries[1].metadata)
+    assert(PhoneInventory.bind(1,2,nil))
+    assert(devices[2].metadata.color=='blue' and not devices[2].metadata.phoneNumber)
+    devices[2]=nil
+    assert(not SySmartPhone.HasPhone(1,false))
+    Config.AllowStolenPhones=true
+    assert(SySmartPhone.HasPhone(1,false) and not SySmartPhone.HasPhone(1,true))
+    assert(not PhoneInventory.bind(1,99,'5550003'))
+    print(core..' adapter, inventory, garage, Homes, tax, Jobby, Services, banking and billing checks passed')
 end
