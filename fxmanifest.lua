@@ -57,6 +57,7 @@ server_scripts {
   'modules/garage/server.lua',
   'server/functions.lua',
   'modules/inventory/server.lua',
+  'modules/inventory/devices.lua',
   'server/sound.lua',
   'server/gif.lua',
   'server/browser.lua',

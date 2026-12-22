@@ -1,6 +1,83 @@
+local borrowed, ready = false, true
+
+RegisterNUICallback('device:ready', function(_, cb)
+    ready = true
+    cb({})
+end)
+
+--- Discard cached app stores before displaying a different phone.
 ---@return boolean
-function HasPhoneItem()
-    local ok, allowed, itemName = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false)
+local function resetDevice()
+    local data = EnsurePhoneData()
+    data.Contacts, data.RecentCalls = {}, {}
+    data.PlayerData.charinfo.phone = ''
+    data.PlayerData.name = nil
+    ready = false
+    SendNUIMessage({ action = 'phone:logout' })
+    local deadline = GetGameTimer() + 8000
+    while not ready and GetGameTimer() < deadline do
+        Wait(25)
+    end
+    return ready
+end
+
+function ReleaseHandset()
+    if not borrowed then
+        return
+    end
+    borrowed = false
+    TriggerServerEvent('SY_SmartPhone:devices:close')
+    CreateThread(function()
+        resetDevice()
+        SyncSelfPhoneData()
+    end)
+end
+
+RegisterNetEvent('SY_SmartPhone:deviceLost', function()
+    if borrowed then
+        if PhoneData.isOpen then
+            ClosePhone()
+        else
+            ReleaseHandset()
+        end
+    end
+end)
+
+---@param slot? integer|boolean
+---@return boolean, string?
+function HasPhoneItem(slot)
+    if not ready then
+        return false
+    end
+    local ok, allowed, itemName, serial = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false, slot)
+    if ok and serial and slot ~= nil then
+        local input = lib.inputDialog(
+            Locale.t('phone.devicePin') .. ' · ' .. serial,
+            {
+                {
+                    type = 'input',
+                    password = true,
+                    label = Locale.t('settings.passcode'),
+                    min = 4,
+                    max = 4,
+                    required = true,
+                },
+            }
+        )
+        if not input then
+            return false, 'cancel'
+        end
+        local success, granted = pcall(lib.callback.await, 'SY_SmartPhone:devices:unlock', false, serial, input[1])
+        if not success or not granted then
+            return false, 'phone.deviceDenied'
+        end
+        borrowed = true
+        if not resetDevice() or not borrowed then
+            ReleaseHandset()
+            return false
+        end
+        allowed = true
+    end
     -- The case colour of the phone in use: the frame on screen and the prop in the player's hand.
     local phoneCase = ok and GetPhoneCase(itemName) or nil
     if phoneCase ~= PhoneData.phoneCase then
@@ -47,3 +124,7 @@ end
 exports('GetPhoneItems', function(number)
     return lib.callback.await('SY_SmartPhone:server:phoneItems', false, number) or {}
 end)
+
+if TransferablePhones() and GetResourceState('ox_inventory') == 'started' then
+    exports.ox_inventory:displayMetadata('phoneSerial', 'SN')
+end

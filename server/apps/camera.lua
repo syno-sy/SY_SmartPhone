@@ -13,7 +13,7 @@ lib.callback.register('SY_SmartPhone:server:camera:UploadTarget', function(playe
         return { error = 'tooLarge' }
     end
 
-    local identifier = SySmartPhone.GetPlayerIdentifier(player)
+    local identifier = SySmartPhone.PhoneOwner(player)
     if not identifier or TooSoon(player, 'cameraUpload', upload.cooldownMs) then return {} end
     local token = Secrets.uploadToken
     if token == '' then return { error = 'notConfigured' } end
@@ -29,7 +29,7 @@ lib.callback.register('SY_SmartPhone:server:camera:UploadTarget', function(playe
     end)
 
     local response = Citizen.Await(pending)
-    if response.status ~= 200 or SySmartPhone.GetPlayerIdentifier(player) ~= identifier then return {} end
+    if response.status ~= 200 or SySmartPhone.PhoneOwner(player) ~= identifier then return {} end
     local ok, decoded = pcall(json.decode, response.body or '')
     local data = ok and type(decoded) == 'table' and decoded.data
     local url = type(data) == 'table' and data.presignedUrl

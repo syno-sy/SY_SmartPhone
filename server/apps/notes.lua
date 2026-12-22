@@ -8,7 +8,7 @@ local ready = false
 ---@return string?
 local function writableOwner(player, data)
     if not ready or type(data) ~= 'table' or TooSoon(player, 'notesWrite', 200) then return end
-    return SySmartPhone.GetPlayerIdentifier(player)
+    return SySmartPhone.PhoneOwner(player)
 end
 
 ---@param value any
@@ -50,14 +50,14 @@ end)
 ---@param player integer
 ---@return table
 lib.callback.register('sy_smartphone:notes:list', function(player)
-    local identifier = ready and SySmartPhone.GetPlayerIdentifier(player)
+    local identifier = ready and SySmartPhone.PhoneOwner(player)
     if not identifier then return { ok = false } end
 
     local notes = MySQL.query.await([[
         SELECT `id`, `title`, `body`, `updatedAt` FROM `sy_smartphone_notes`
         WHERE `identifier` = ? ORDER BY `updatedAt` DESC, `id` DESC LIMIT ?
     ]], { identifier, MAX_NOTES })
-    if not notes or SySmartPhone.GetPlayerIdentifier(player) ~= identifier then return { ok = false } end
+    if not notes or SySmartPhone.PhoneOwner(player) ~= identifier then return { ok = false } end
 
     for _, note in ipairs(notes) do
         note.updatedAt = tonumber(note.updatedAt)
@@ -93,7 +93,7 @@ lib.callback.register('sy_smartphone:notes:save', function(player, data)
         if affected ~= 1 then return { ok = false } end
     end
 
-    if SySmartPhone.GetPlayerIdentifier(player) ~= identifier then return { ok = false } end
+    if SySmartPhone.PhoneOwner(player) ~= identifier then return { ok = false } end
     return { ok = true, note = { id = id, title = title, body = body, updatedAt = updatedAt } }
 end)
 
@@ -129,7 +129,7 @@ lib.callback.register('sy_smartphone:notes:share', function(player, data)
     if not note then return { ok = false } end
 
     local offered = OfferSDrop(player, target, 'note', { title = note.title }, function()
-        local owner = SySmartPhone.GetPlayerIdentifier(target)
+        local owner = SySmartPhone.PhoneOwner(target)
         if not owner then return end
         insertNote(owner, note.title, note.body, os.time() * 1000)
     end)

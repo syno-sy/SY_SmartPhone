@@ -5,7 +5,7 @@ local ALBUM_PHOTOS_TABLE = 'sy_smartphone_album_photos'
 ---@param src integer Server player ID.
 ---@return string?
 local function getPlayerIdentifier(src)
-    return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
+    return SySmartPhone and SySmartPhone.PhoneOwner(src) or nil
 end
 
 local toCleanString = ToCleanString

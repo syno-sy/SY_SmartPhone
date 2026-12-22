@@ -181,3 +181,13 @@ The [client framework bridge](modules/Frameworks/client.lua) binds login, logout
 Use Search to paste an HTTPS audio URL or YouTube video link. Direct files play in the background. YouTube songs keep playing with the app minimised or the phone put away, and need a provider that permits playback in the NUI. On Speaker, nearby players hear YouTube songs too while Config.Music.SpeakerYouTube is on, at a volume set by distance and windows (no panning or muffling). Add only trusted audio domains with CORS enabled to Config.Music.SpeakerHosts for nearby sound with the full spatial effects. Other URLs stay private. Avoid signed or private links in public playlists.
 
 On each framework, create a playlist and change characters to verify separate libraries. Check the same phone again after reconnecting. Test two clients in the same routing bucket within 8 metres, then outside the radius, inside a vehicle, on headphones and in a different bucket. Verify silence after disconnect, a call, airplane mode and battery depletion.
+
+## Transferable handsets
+
+[Device access](modules/inventory/devices.lua) requires UniquePhone, ItemRequired and AllowStolenPhones together. A single non-stackable item carries phoneSerial, phoneOwner, phoneNumber and phoneToken. Set up the phone with a four-digit passcode before transferring it. An unconfigured phone cannot be unlocked by another character. In ox_inventory use the desired slot when carrying multiple phones. Dropping or giving the item preserves its metadata. Existing stacks must be separated into single items before use.
+
+For ox_inventory set stack to false, consume to 0 and client.event to SY_SmartPhone:useSlot for each configured phone item. Restart ox_inventory before SY_SmartPhone after changing item definitions. Other inventory bridges need persistent slot metadata and must supply the used slot.
+
+PhoneOwner follows an unlocked phone for personal data. Framework character, employment and bank ownership stay with the player. Borrowers cannot change account settings or use FacePass. Closing the phone ends borrowed access. Each handset has a distinct serial, with the existing account and number shared by devices issued to the same character.
+
+Run tests/devices.lua and tests/frameworks.lua. With two connected characters, verify wrong and correct codes, then transfer the open phone again and verify the previous holder loses access. Repeat after reconnect and confirm the serial and phone number persist.

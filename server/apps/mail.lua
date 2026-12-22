@@ -28,7 +28,7 @@ local function callback(action, handler)
     ---@return table
     lib.callback.register('sy_smartphone:mail:' .. action, function(source, data)
         if not ready or type(data) ~= 'table' then return { error = 'failed' } end
-        local owner = SySmartPhone.GetPlayerIdentifier(source)
+        local owner = SySmartPhone.PhoneOwner(source)
         local me = owner and SySmartPhone.AccountByOwner(owner)
         if not me or not ToCleanString(me.email) then return { error = 'account' } end
         return handler(source, me, data)

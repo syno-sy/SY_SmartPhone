@@ -165,6 +165,7 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     ---@return nil, boolean?
     function GetSourceByPhoneNumber() return nil,ambiguous end
     dofile('shared/messages.lua')
+    SySmartPhone.PhoneOwner=Framework.GetPlayerIdentifier
     dofile('server/apps/message.lua')
     assert(not handlers['SY_SmartPhone:server:message:GetChannels'](99,{}).ok)
     local transfer=handlers['SY_SmartPhone:server:bank:Transfer']

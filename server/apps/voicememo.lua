@@ -26,7 +26,7 @@ end)
 ---@return string?
 local function owner(player, key)
     if not ready or TooSoon(player, key, 200) then return end
-    return SySmartPhone.GetPlayerIdentifier(player)
+    return SySmartPhone.PhoneOwner(player)
 end
 
 ---@param value any
@@ -47,7 +47,7 @@ end
 ---@param player integer
 ---@return table
 lib.callback.register('sy_smartphone:voicememo:list', function(player)
-    local identifier = ready and SySmartPhone.GetPlayerIdentifier(player)
+    local identifier = ready and SySmartPhone.PhoneOwner(player)
     if not identifier then return { ok = false } end
     local memos = MySQL.query.await([[
         SELECT `id`, `name`, `url`, `duration`, `location`, `createdAt` FROM `sy_smartphone_voicememos`

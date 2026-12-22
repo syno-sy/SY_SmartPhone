@@ -270,3 +270,9 @@ function GetPhoneItemNames()
     end
     return list
 end
+
+--- Physical handset access requires all three switches.
+---@return boolean
+function TransferablePhones()
+    return Config.UniquePhone == true and Config.ItemRequired == true and Config.AllowStolenPhones == true
+end

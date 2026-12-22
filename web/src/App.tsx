@@ -90,6 +90,9 @@ const App: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    if (ready && !isEnvBrowser()) void fetchNui('device:ready').catch(console.error);
+  }, [ready]);
   if (!ready) return <SoundPlayer />;
   return (
     <>

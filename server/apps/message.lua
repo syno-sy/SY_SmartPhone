@@ -28,7 +28,7 @@ local normalizeTimestamp = NormalizeTimestamp
 ---@param src integer Server player ID.
 ---@return string?
 local function getPlayerIdentifier(src)
-    return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
+    return SySmartPhone and SySmartPhone.PhoneOwner(src) or nil
 end
 
 local getPhoneBySource = SySmartPhone.GetPhoneBySource
@@ -982,8 +982,8 @@ end
 ---@param phone SYPhoneNumber
 ---@return boolean, string?
 local function performTransfer(fromSrc, toPhone, amount, reason, sender, phone)
-    local toSrc, ambiguous = getSourceByPhoneNumber(toPhone)
-    if ambiguous or toSrc == fromSrc or Framework.GetCharacterId(fromSrc) ~= sender or GetOwnPhoneKey(fromSrc) ~= phone then
+    local toSrc, ambiguous = getSourceByPhoneNumber(toPhone,true)
+    if ambiguous or toSrc == fromSrc or Framework.GetCharacterId(fromSrc) ~= sender or ToPhoneKey(Framework.GetPhoneBySource(fromSrc)) ~= phone then
         return false, 'The recipient is not available.'
     end
     if not toSrc and not Framework.AddOfflineBankMoney then return false, 'The recipient is not available.' end
@@ -1024,7 +1024,7 @@ local transferring = {}
 ---@param reason string Transaction description.
 ---@return boolean, string?
 local function transferBank(fromSrc, toPhone, amount, reason)
-    local phone = GetOwnPhoneKey(fromSrc)
+    local phone = ToPhoneKey(Framework.GetPhoneBySource(fromSrc))
     local sender = Framework.GetCharacterId(fromSrc)
     if not sender or not phone or transferring[phone] then return false, 'Bank is unavailable.' end
     transferring[phone] = true
@@ -1042,7 +1042,7 @@ local function transferBank(fromSrc, toPhone, amount, reason)
                 end
             end
         end
-        if GetOwnPhoneKey(fromSrc) ~= phone then return false, 'Bank is unavailable.' end
+        if ToPhoneKey(Framework.GetPhoneBySource(fromSrc)) ~= phone then return false, 'Bank is unavailable.' end
         return performTransfer(fromSrc, toPhone, amount, reason, sender, phone)
     end)
     transferring[phone] = nil
@@ -1099,7 +1099,7 @@ end)
 lib.callback.register('SY_SmartPhone:server:bank:GetData', function(source)
     local balance = getBankBalance(source)
     if not balance then return { ok = false } end
-    local phone = GetOwnPhoneKey(source)
+    local phone = ToPhoneKey(Framework.GetPhoneBySource(source))
     -- Balance is available before phone setup. Transfers require a real number.
     if not phone then return { ok = true, balance = balance, history = {} } end
 
@@ -1136,7 +1136,7 @@ lib.callback.register('SY_SmartPhone:server:bank:Transfer', function(source, pay
 
     local target = type(data.target) == 'string' and data.target:gsub('%D', '') or ''
     if #target < 3 or #target > 20 then return { ok = false, error = 'The recipient is not available.' } end
-    if target == toPhoneKey(getPhoneBySource(source)) then
+    if target == toPhoneKey(Framework.GetPhoneBySource(source)) then
         return { ok = false, error = 'The recipient is not available.' }
     end
 
@@ -1150,6 +1150,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('SY_SmartPhone:server:message:SendMoney', function(source, payload)
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'Bank is unavailable.' } end
     local data = type(payload) == 'table' and payload or {}
     local kind = data.kind == 'request' and 'request' or 'send'
     local amount = normalizeAmount(data.amount)
@@ -1193,6 +1194,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('SY_SmartPhone:server:message:PayRequest', function(source, payload)
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'Bank is unavailable.' } end
     local data = type(payload) == 'table' and payload or {}
     local row = fetchMessageById(data.messageId)
     if not row or row.type ~= 'money' or row.is_deleted == 1 then

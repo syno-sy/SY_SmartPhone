@@ -264,6 +264,7 @@ function PhoneInventory.image(name)
 end
 
 local selected = {}
+PhoneInventory.selected = selected
 
 ---@param src integer
 AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
@@ -362,6 +363,9 @@ function PhoneInventory.bind(src, slot, number, token)
             meta.phoneNumber = number
             meta.phoneOwner = number and owner or nil
             meta.phoneToken = number and (ToStrictString(token) or lib.string.random('AAAAAAAAAAAAAAAA')) or nil
+            if PhoneInventory.stamp then
+                PhoneInventory.stamp(meta)
+            end
             if not PhoneInventory.setMetadata(src, item, meta) then
                 return false
             end
@@ -382,6 +386,10 @@ CreateThread(function()
         ---@param src integer
         ---@param item? table
         Framework.RegisterUsableItem(name, function(src, item)
+            if PhoneInventory.openDevice then
+                TriggerClientEvent('SY_SmartPhone:client:use_phone',src,type(item)=='table' and item.slot or nil)
+                return
+            end
             selected[src] = { name = name, slot = type(item) == 'table' and item.slot or nil }
             TriggerClientEvent('SY_SmartPhone:client:use_phone', src)
         end)
@@ -392,6 +400,7 @@ end)
 ---@param ownerOnly? boolean
 ---@return boolean, string?
 function SySmartPhone.HasPhone(source, ownerOnly)
+    if PhoneInventory.checkDevice then return PhoneInventory.checkDevice(source,ownerOnly) end
     local choice = selected[source]
     if not Config.ItemRequired and not choice then
         return true
@@ -437,7 +446,8 @@ end
 
 ---@param source integer
 ---@return boolean
-lib.callback.register('SY_SmartPhone:server:has_phone', function(source)
+lib.callback.register('SY_SmartPhone:server:has_phone', function(source, slot)
+    if PhoneInventory.openDevice and slot ~= nil then return PhoneInventory.openDevice(source,slot) end
     return SySmartPhone.HasPhone(source, false)
 end)
 
@@ -463,6 +473,7 @@ lib.callback.register('SY_SmartPhone:server:phoneItems', function(src, number)
             items[#items + 1] = {
                 name = item.name,
                 slot = item.slot,
+                serial = meta.phoneSerial,
                 number = own and meta.phoneNumber or nil,
                 image = PhoneInventory.image(item.name),
             }

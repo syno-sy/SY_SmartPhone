@@ -11,7 +11,7 @@ local CONTACT_PHONE_MAX_LENGTH = 50
 ---@param src integer Server player ID.
 ---@return string?
 local function getPlayerIdentifier(src)
-    return SySmartPhone and SySmartPhone.GetPlayerIdentifier(src) or nil
+    return SySmartPhone and SySmartPhone.PhoneOwner(src) or nil
 end
 
 ---@param src integer Server player ID.

@@ -170,10 +170,20 @@ end
 ---@param src integer Server player ID.
 ---@return string?
 local function getPhoneBySource(src)
+    local device = PhoneInventory.borrowed(src)
+    if device then return device.number end
     if Framework and Framework.GetPhoneBySource then
         return Framework.GetPhoneBySource(src)
     end
     return nil
+end
+--- Personal apps follow the unlocked device. Framework identity stays with the holder.
+---@param src integer
+---@return string?
+local function phoneOwner(src)
+    local device = PhoneInventory.borrowed(src)
+    if device then return device.owner end
+    return getPlayerIdentifier(src)
 end
 local TABLE_NAME = 'sy_smartphone_data'
 local DEFAULT_NOTIFICATION_TABLE_NAME = 'sy_smartphone_notifications'
@@ -1122,6 +1132,15 @@ end
 ---@param source integer Server player ID.
 ---@return SYPhoneSettings? settings, SYPhoneRow? account, string? owner
 local function getOrCreatePhoneData(source)
+    local device = PhoneInventory.borrowed(source)
+    if device then
+        local row=selectRowByPhoneNumber(device.number)
+        if not row or row.owner~=device.owner or PhoneInventory.borrowed(source)~=device then return nil end
+        local config=buildConfigFromRow(row,BASE_DEFAULT_CONFIG)
+        config.homePassword=''
+        config.facePass=false
+        return config,row,device.owner
+    end
     local identifier = getPlayerIdentifier(source)
     local owner = toOptionalString(identifier, 100)
     if not owner then
@@ -1476,6 +1495,7 @@ end)
 ---@param patch table
 ---@return boolean
 lib.callback.register('sy_smartphone:updatePhoneUiConfig', function(source, patch)
+    if PhoneInventory.borrowed(source) then return false end
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
         return false
@@ -1497,6 +1517,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupCreateAccount', function(source, payload)
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
     local parsed, parseError = parseCreateAccountPayload(payload)
     if not parsed then
         return { ok = false, error = parseError }
@@ -1538,6 +1559,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
     local parsed, parseError = parseLoginPayload(payload)
     if not parsed then
         return { ok = false, error = parseError }
@@ -1582,6 +1604,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupResetPassword', function(source, payload)
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
     if TooSoon(source, 'setupResetPassword', 3000) then
         return { ok = false, error = 'Try again in a moment' }
     end
@@ -1619,6 +1642,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
         return { ok = false, error = 'Failed to load phone data' }
@@ -1665,7 +1689,7 @@ end)
 ---@param source integer
 ---@return table
 lib.callback.register('sy_smartphone:notifications:list', function(source)
-    local identifier = getPlayerIdentifier(source)
+    local identifier = phoneOwner(source)
     if not identifier then return { ok = false } end
     local items = MySQL.query.await(([=[
         SELECT notification_id AS id, app_id AS appId, title, message, icon_url AS iconUrl,
@@ -1679,7 +1703,7 @@ end)
 ---@param data table
 ---@return table
 lib.callback.register('sy_smartphone:notifications:dismiss', function(source, data)
-    local identifier = getPlayerIdentifier(source)
+    local identifier = phoneOwner(source)
     if not identifier or type(data) ~= 'table' then return { ok = false } end
     local query = ('DELETE FROM `%s` WHERE identifier = ?'):format(NOTIFICATION_TABLE_NAME)
     local params = { identifier }
@@ -1697,7 +1721,7 @@ end)
 ---@param payload table
 ---@return string|false
 lib.callback.register('sy_smartphone:saveNotification', function(source, payload)
-    local identifier = getPlayerIdentifier(source)
+    local identifier = phoneOwner(source)
     if not identifier then
         return false
     end
@@ -1721,14 +1745,19 @@ end
 --- The online player whose phone number matches (digits compared), or nil.
 ---@param phoneNumber SYPhoneNumber
 ---@return integer? source, boolean? ambiguous
-function GetSourceByPhoneNumber(phoneNumber)
+---@param accountOnly? boolean Resolve the actual bank account holder for payments.
+function GetSourceByPhoneNumber(phoneNumber, accountOnly)
     local targetKey = ToPhoneKey(phoneNumber)
     if not targetKey then return nil end
 
     local match
+    if not accountOnly and PhoneInventory.holder then
+        local holder=PhoneInventory.holder(targetKey)
+        if holder then return holder end
+    end
     for _, playerId in ipairs(GetPlayers()) do
         local src = tonumber(playerId)
-        if src and GetOwnPhoneKey(src) == targetKey then
+        if src and ToPhoneKey(Framework.GetPhoneBySource(src)) == targetKey then
             if match then return nil, true end
             match = src
         end
@@ -1803,6 +1832,17 @@ end)
 SySmartPhone = SySmartPhone or {}
 SySmartPhone.DecodeJsonTable = decodeJsonTable
 SySmartPhone.GetPlayerIdentifier = getPlayerIdentifier
+SySmartPhone.PhoneOwner = phoneOwner
+
+---@param number string
+---@return string?, string?
+function SySmartPhone.DeviceLock(number)
+    local row=selectRowByPhoneNumber(number)
+    if not row then return nil end
+    local config=buildConfigFromRow(row,BASE_DEFAULT_CONFIG)
+    if not config.setupFinished then return nil end
+    return row.owner,config.homePassword
+end
 SySmartPhone.AccountByOwner = selectRowByOwner
 
 ---@param number string
@@ -1923,7 +1963,7 @@ function PhoneCapture(source, id, video)
     id = tonumber(id)
     if not id or id < 1 or id % 1 ~= 0 then return end
     local row = MySQL.single.await('SELECT src, type FROM sy_smartphone_media WHERE id = ? AND identifier = ?',
-        { id, SySmartPhone.GetPlayerIdentifier(source) })
+        { id, phoneOwner(source) })
     if row and IsCaptureUrl(row.src) and (row.type == 'image' or (video and row.type == 'video')) then
         return row.src, row.type
     end

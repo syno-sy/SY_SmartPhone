@@ -139,6 +139,8 @@
   "events.leave": "Not Going",
   "events.join": "Going",
   "events.guests": "Guest list",
+  "phone.deviceDenied": "Unlock failed. Check the passcode or try again later.",
+  "phone.devicePin": "Unlock phone",
   "phone.itemRequired": "You need an available phone to use this.",
   "apps.health": "Health",
   "apps.events": "Events",

@@ -75,6 +75,7 @@ local function initPhoneSystem()
   local generation = session
   Wait(500)
   if generation ~= session then return end
+  if TransferablePhones() then lib.callback.await('SY_SmartPhone:devices:sync',false) end
   SyncSelfPhoneData()
   if generation ~= session then return end
   pushPhoneUiConfigToWeb()
@@ -107,6 +108,7 @@ local function openNui(open)
   PhoneData.isOpen = shouldOpen
   peekFocusUntil = 0
   if wasOpen and not shouldOpen then
+    ReleaseHandset()
     blockPauseUntil = GetGameTimer() + 500
   end
 
@@ -221,21 +223,28 @@ end
 RegisterKeyMapping('openPhone', 'Open Phone', 'keyboard', Config.OpenPhoneKey or 'f1')
 
 --- Open the phone for the local player.
-local function openPhone()
+local opening = false
+---@param slot? integer
+local function openPhone(slot)
   if PhoneData.isOpen or PhoneData.IsDead or IsPauseMenuActive() or not PhoneFramework.canOpen() then return end
   local generation = session
-  if not HasPhoneItem() then
-    notifyUnavailable(Locale.t('phone.itemRequired'))
+  if opening then return end
+  opening = true
+  local ok, allowed, reason = pcall(HasPhoneItem, slot or false)
+  opening = false
+  if not ok or not allowed then
+    if reason ~= 'cancel' then notifyUnavailable(Locale.t(reason or 'phone.itemRequired')) end
     return
   end
   if PhoneBattery.IsDead() then
+    ReleaseHandset()
     notifyUnavailable(Locale.t('battery.dead'))
     return
   end
 
-  if generation ~= session then return end
+  if generation ~= session then ReleaseHandset() return end
   SyncSelfPhoneData()
-  if generation == session and PhoneFramework.canOpen() then openNui(true) end
+  if generation == session and PhoneFramework.canOpen() then openNui(true) else ReleaseHandset() end
 end
 
 RegisterCommand('openPhone', function()
@@ -248,6 +257,9 @@ RegisterCommand('openPhone', function()
 end, false)
 
 RegisterNetEvent('SY_SmartPhone:client:use_phone', openPhone)
+AddEventHandler('SY_SmartPhone:useSlot',function(_,item)
+ if item and item.slot then openPhone(item.slot) end
+end)
 
 
 ---@param cb SYNuiReply
