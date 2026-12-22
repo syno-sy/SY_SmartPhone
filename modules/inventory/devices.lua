@@ -90,13 +90,13 @@ end)
 
 ---@param src integer
 ---@param ownerOnly? boolean
----@return boolean,string?
+---@return boolean,string?,string?
 function PhoneInventory.checkDevice(src, ownerOnly)
     local choice = selected[src]
     if not choice then
         for _, item in ipairs(PhoneInventory.phones(src)) do
             if item.count == 1 and own(src, item.metadata) then
-                return true, item.name
+                return true, item.name, item.metadata.phoneSerial
             end
         end
         return false
@@ -109,7 +109,7 @@ function PhoneInventory.checkDevice(src, ownerOnly)
             and item.metadata.phoneToken == choice.token
         then
             if own(src, item.metadata) or (borrowed and not ownerOnly and borrowed.serial == choice.serial) then
-                return true, item.name
+                return true, item.name, item.metadata.phoneSerial
             end
         end
     end
@@ -170,7 +170,7 @@ function PhoneInventory.openDevice(src, slot)
     }
     selected[src] = device
     if own(src, m) then
-        return true, pick.name
+        return true, pick.name, device.serial
     end
     if not device.holder or not device.character then
         return false

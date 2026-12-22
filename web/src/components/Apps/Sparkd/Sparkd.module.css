@@ -377,6 +377,12 @@
 .round[data-kind='like'] {
   color: var(--sp-lime);
 }
+.emptyIcon {
+  flex: none;
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  color: var(--sp-pink);
+}
 .empty {
   height: 100%;
   display: flex;

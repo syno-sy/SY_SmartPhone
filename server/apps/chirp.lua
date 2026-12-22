@@ -1,9 +1,9 @@
 -- Chirp: short public posts, replies, reposts, quotes, follows and direct messages.
 -- An account is a @handle with a password; it is owned by the phone that created it, which gets
 -- its notifications and password reset codes. Other players only ever see account ids and handles.
-local ACCOUNTS, SESSIONS, POSTS = 'sy_chirp_accounts', 'sy_chirp_sessions', 'sy_chirp_posts'
-local LIKES, REPOSTS, FOLLOWS = 'sy_chirp_likes', 'sy_chirp_reposts', 'sy_chirp_follows'
-local BLOCKS, TAGS, MESSAGES, ACTIVITY = 'sy_chirp_blocks', 'sy_chirp_tags', 'sy_chirp_messages', 'sy_chirp_activity'
+local ACCOUNTS, SESSIONS, POSTS = 'sy_phone_chirp_accounts', 'sy_phone_chirp_sessions', 'sy_phone_chirp_posts'
+local LIKES, REPOSTS, FOLLOWS = 'sy_phone_chirp_likes', 'sy_phone_chirp_reposts', 'sy_phone_chirp_follows'
+local BLOCKS, TAGS, MESSAGES, ACTIVITY = 'sy_phone_chirp_blocks', 'sy_phone_chirp_tags', 'sy_phone_chirp_messages', 'sy_phone_chirp_activity'
 local options = Config.Chirp
 local PAGE, BIO_LIMIT, NAME_LIMIT, DM_LIMIT = 20, 160, 40, 500
 local BADGES = { public = true, company = true, gov = true }

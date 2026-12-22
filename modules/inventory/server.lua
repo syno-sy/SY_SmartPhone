@@ -398,7 +398,7 @@ end)
 
 ---@param source integer
 ---@param ownerOnly? boolean
----@return boolean, string?
+---@return boolean, string?, string?
 function SySmartPhone.HasPhone(source, ownerOnly)
     if PhoneInventory.checkDevice then return PhoneInventory.checkDevice(source,ownerOnly) end
     local choice = selected[source]
@@ -434,7 +434,7 @@ function SySmartPhone.HasPhone(source, ownerOnly)
                     end
                 end
                 selected[source] = { name = item.name, slot = item.slot, token = token }
-                return true, item.name
+                return true, item.name, meta.phoneSerial
             end
         end
     end
@@ -445,7 +445,8 @@ function SySmartPhone.HasPhone(source, ownerOnly)
 end
 
 ---@param source integer
----@return boolean
+---@param slot? integer|boolean
+---@return boolean, string?, string?
 lib.callback.register('SY_SmartPhone:server:has_phone', function(source, slot)
     if PhoneInventory.openDevice and slot ~= nil then return PhoneInventory.openDevice(source,slot) end
     return SySmartPhone.HasPhone(source, false)

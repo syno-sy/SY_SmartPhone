@@ -33,15 +33,15 @@ MySQL.ready(function()
         commission = 'INT UNSIGNED NOT NULL DEFAULT 0',
         cycle_key = 'VARCHAR(190) UNIQUE',
     })
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_bill_access (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_bill_access (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, scope VARCHAR(80), owner VARCHAR(100), display_name VARCHAR(100),
         UNIQUE(scope, owner)
     ) DEFAULT CHARSET=utf8mb4]])
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_bill_movements (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_bill_movements (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, wallet VARCHAR(120), amount BIGINT,
         actor VARCHAR(100), kind VARCHAR(24), created INT UNSIGNED, INDEX(wallet)
     ) DEFAULT CHARSET=utf8mb4]])
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_bill_schedules (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_bill_schedules (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(24) NOT NULL,
         reason VARCHAR(140), amount INT UNSIGNED, minutes INT UNSIGNED,
         next_run INT UNSIGNED, system_key VARCHAR(24) UNIQUE
@@ -97,7 +97,7 @@ local function access(src)
     local p = Framework.GetCharacter(src)
     if not p then return end
     local boss = p.boss
-    local rights = MySQL.query.await('SELECT scope FROM sy_bill_access WHERE owner = ?', { p.identifier })
+    local rights = MySQL.query.await('SELECT scope FROM sy_phone_bill_access WHERE owner = ?', { p.identifier })
     local a = { player = p, owner = p.identifier, job = p.job, label = p.label,
         boss = boss, company = boss, admin = Framework.IsAdmin(src, 'sy_phone.billing.admin') }
     for _, right in ipairs(rights) do
@@ -141,7 +141,7 @@ local function balance(id, company)
         FROM sy_phone_bills WHERE business = ? AND paid IS NOT NULL]]
         or [[SELECT SUM(commission) FROM sy_phone_bills WHERE creator = ? AND paid IS NOT NULL]]
     local credit = tonumber(MySQL.scalar.await(sql, { id })) or 0
-    local movement = MySQL.scalar.await('SELECT SUM(amount) FROM sy_bill_movements WHERE wallet = ?',
+    local movement = MySQL.scalar.await('SELECT SUM(amount) FROM sy_phone_bill_movements WHERE wallet = ?',
         { (company and 'job:' or 'staff:') .. id })
     return credit + (tonumber(movement) or 0)
 end
@@ -191,7 +191,7 @@ local function transfer(src, a, kind, amount)
         if (Framework.GetBankBalance(src) or 0) < amount then return end
         if not Framework.RemoveBankMoney(src, amount, 'Vault deposit') then return end
     end
-    local ok, entry = pcall(MySQL.insert.await, [[INSERT INTO sy_bill_movements
+    local ok, entry = pcall(MySQL.insert.await, [[INSERT INTO sy_phone_bill_movements
         (wallet, amount, actor, kind, created) VALUES (?, ?, ?, ?, UNIX_TIMESTAMP())]],
         { (personal and 'staff:' or 'job:') .. id, delta, p.name, kind })
     if not ok or not entry then
@@ -207,7 +207,7 @@ local function transfer(src, a, kind, amount)
             sent, result = pcall(Framework.AddBankMoney, src, amount, 'Billing payout')
         end
         if not sent or not result then
-            MySQL.update.await('DELETE FROM sy_bill_movements WHERE id = ?', { entry })
+            MySQL.update.await('DELETE FROM sy_phone_bill_movements WHERE id = ?', { entry })
             return
         end
     end
@@ -254,7 +254,7 @@ local function settle(src, a, data, owner)
     if vault then
         if balance(a.job, true) < total then return { ok=false, error='funds' } end
         updates[#updates+1] = {
-            query = "INSERT INTO sy_bill_movements (wallet, amount, actor, kind, created) VALUES (?, ?, ?, 'tax', ?)",
+            query = "INSERT INTO sy_phone_bill_movements (wallet, amount, actor, kind, created) VALUES (?, ?, ?, 'tax', ?)",
             values = { owner, -total, p.name, now }
         }
     end
@@ -317,7 +317,7 @@ end
 ---@param out table
 function SySmartPhone.ReadJobVault(job, out)
     out.balance = balance(job, true)
-    out.activity = MySQL.query.await([[SELECT actor, amount, kind, created FROM sy_bill_movements
+    out.activity = MySQL.query.await([[SELECT actor, amount, kind, created FROM sy_phone_bill_movements
         WHERE wallet=? ORDER BY id DESC LIMIT 100]], { 'job:' .. job })
 end
 
@@ -329,7 +329,7 @@ local function dashboard(a, mode)
     local out = { ok=true, people={}, title=company and a.label or a.player.name }
     local granted = {}
     if mode == 'admin' or company and a.boss then
-        out.access = MySQL.query.await('SELECT id, owner, display_name AS name FROM sy_bill_access WHERE scope=?',
+        out.access = MySQL.query.await('SELECT id, owner, display_name AS name FROM sy_phone_bill_access WHERE scope=?',
             { company and 'job:' .. a.job or 'individual' })
         for _, grant in ipairs(out.access) do
             granted[grant.owner] = true
@@ -351,7 +351,7 @@ local function dashboard(a, mode)
             SELECT SUM(vat + IF(tax=1,amount*(1+overdue),0))
             FROM sy_phone_bills WHERE paid IS NOT NULL
         ]])) or 0
-        out.templates = MySQL.query.await('SELECT * FROM sy_bill_schedules WHERE system_key IS NULL')
+        out.templates = MySQL.query.await('SELECT * FROM sy_phone_bill_schedules WHERE system_key IS NULL')
         return out
     end
     local condition = company and 'business=?' or 'business IS NULL AND creator=?'
@@ -395,10 +395,10 @@ local function manage(src, a, d)
         if action == 'grant' and integer(d.target,65535) then
             local p = Framework.GetCharacter(d.target)
             if not p or p.name ~= d.recipient or company and p.job ~= a.job then return end
-            return MySQL.update.await('INSERT IGNORE INTO sy_bill_access (scope,owner,display_name) VALUES (?,?,?)',
+            return MySQL.update.await('INSERT IGNORE INTO sy_phone_bill_access (scope,owner,display_name) VALUES (?,?,?)',
                 { scope,p.identifier,p.name }) == 1
         elseif action == 'revoke' and integer(d.id,4294967295) then
-            return MySQL.update.await('DELETE FROM sy_bill_access WHERE scope=? AND id=?',{scope,d.id}) == 1
+            return MySQL.update.await('DELETE FROM sy_phone_bill_access WHERE scope=? AND id=?',{scope,d.id}) == 1
         end
     end
     if company and a.boss and (action == 'deposit' or action == 'withdraw' or action == 'society') then
@@ -410,7 +410,7 @@ local function manage(src, a, d)
     end
     if mode ~= 'admin' then return end
     if action == 'delete' and integer(d.id,4294967295) then
-        return MySQL.update.await('DELETE FROM sy_bill_schedules WHERE id=? AND system_key IS NULL',{d.id}) == 1
+        return MySQL.update.await('DELETE FROM sy_phone_bill_schedules WHERE id=? AND system_key IS NULL',{d.id}) == 1
     end
     if action == 'template' then
         local reason = ToStrictString(d.reason,140)
@@ -419,10 +419,10 @@ local function manage(src, a, d)
         local params = { d.kind,reason,d.amount,d.minutes,os.time()+d.minutes*60 }
         if integer(d.id,4294967295) then
             params[6] = d.id
-            return MySQL.update.await([[UPDATE sy_bill_schedules SET kind=?,reason=?,amount=?,minutes=?,next_run=?
+            return MySQL.update.await([[UPDATE sy_phone_bill_schedules SET kind=?,reason=?,amount=?,minutes=?,next_run=?
                 WHERE id=? AND system_key IS NULL]],params)==1
         end
-        return MySQL.insert.await('INSERT INTO sy_bill_schedules (kind,reason,amount,minutes,next_run) VALUES (?,?,?,?,?)',params)
+        return MySQL.insert.await('INSERT INTO sy_phone_bill_schedules (kind,reason,amount,minutes,next_run) VALUES (?,?,?,?,?)',params)
     end
 end
 

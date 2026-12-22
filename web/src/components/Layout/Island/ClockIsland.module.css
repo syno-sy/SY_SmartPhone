@@ -359,3 +359,11 @@
   height: 100%;
   background: #fff;
 }
+/* The same music controls as a frosted card: lock screen and Control Center. */
+.musicCard {
+  padding: calc(14 * var(--u)) calc(18 * var(--u)) calc(6 * var(--u));
+  border-radius: calc(26 * var(--u));
+  background: #12121870;
+  backdrop-filter: blur(calc(30 * var(--u))) saturate(150%);
+  color: white;
+}

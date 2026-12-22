@@ -2,7 +2,7 @@ local ready = false
 
 MySQL.ready(function()
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS sy_smartphone_mail (
+        CREATE TABLE IF NOT EXISTS sy_phone_mail (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             sender INT NOT NULL, recipient INT NOT NULL,
             from_email VARCHAR(50) NOT NULL, to_email VARCHAR(50) NOT NULL,
@@ -61,7 +61,7 @@ callback('list', function(_, me, data)
         SELECT id, from_email AS sender, to_email AS recipient, subject, body, files,
             COALESCE(thread_id,id) AS thread, UNIX_TIMESTAMP(sent_at) AS stamp,
             seen, sender = ? AS outgoing
-        FROM sy_smartphone_mail WHERE ]] .. filter .. [[ AND id < ? ORDER BY id DESC LIMIT 51
+        FROM sy_phone_mail WHERE ]] .. filter .. [[ AND id < ? ORDER BY id DESC LIMIT 51
     ]], params)
     local more = #rows > 50
     if more then table.remove(rows) end
@@ -70,7 +70,7 @@ callback('list', function(_, me, data)
         row.outgoing = ToBoolean(row.outgoing)
         row.seen = ToBoolean(row.seen)
     end
-    local unread = MySQL.scalar.await('SELECT COUNT(*) FROM sy_smartphone_mail WHERE recipient = ? AND recipient_deleted = 0 AND seen = 0', { me.id })
+    local unread = MySQL.scalar.await('SELECT COUNT(*) FROM sy_phone_mail WHERE recipient = ? AND recipient_deleted = 0 AND seen = 0', { me.id })
     return { ok = true, email = me.email, items = rows, more = more, unread = unread }
 end)
 
@@ -83,7 +83,7 @@ callback('lookup', function(source, _, data)
         return { error = 'noEmail' }
     end
     local email = MySQL.scalar.await([[
-        SELECT email FROM sy_smartphone_data WHERE REGEXP_REPLACE(phone_number, '[^0-9]', '') = ? LIMIT 1
+        SELECT email FROM sy_phone_data WHERE REGEXP_REPLACE(phone_number, '[^0-9]', '') = ? LIMIT 1
     ]], { number })
     return email and { ok = true, email = email } or { error = 'noEmail' }
 end)
@@ -111,7 +111,7 @@ callback('send', function(source, me, data)
     end
     local parent
     if data.reply then
-        parent = MySQL.single.await('SELECT id, thread_id, sender, recipient FROM sy_smartphone_mail WHERE id = ? AND ' .. visible,
+        parent = MySQL.single.await('SELECT id, thread_id, sender, recipient FROM sy_phone_mail WHERE id = ? AND ' .. visible,
             { tonumber(data.reply) or 0, me.id, me.id })
         if not parent or #addresses ~= 1 then return { error = 'invalid' } end
     end
@@ -125,7 +125,7 @@ callback('send', function(source, me, data)
         elseif not used[target.id] then
             used[target.id] = true
             local id = MySQL.insert.await([[
-                INSERT INTO sy_smartphone_mail (sender, recipient, from_email, to_email, subject, body, files, thread_id)
+                INSERT INTO sy_phone_mail (sender, recipient, from_email, to_email, subject, body, files, thread_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0))
             ]], { me.id, target.id, sender, target.email, subject, body, json.encode(attachments),
                 parent and (parent.thread_id or parent.id) or 0 })
@@ -146,7 +146,7 @@ end)
 ---@return table
 callback('read', function(_, me, data)
     MySQL.update.await([[
-        UPDATE sy_smartphone_mail SET seen = 1 WHERE recipient = ? AND recipient_deleted = 0
+        UPDATE sy_phone_mail SET seen = 1 WHERE recipient = ? AND recipient_deleted = 0
         AND COALESCE(thread_id,id) = ?
     ]], { me.id, tonumber(data.thread) or 0 })
     return { ok = true }
@@ -161,7 +161,7 @@ callback('delete', function(_, me, data)
     for _, id in ipairs(data.ids) do params[#params + 1] = tonumber(id) or 0 end
     local marks = string.rep('?', #data.ids, ',')
     MySQL.update.await([[
-        UPDATE sy_smartphone_mail SET sender_deleted = IF(sender = ?, 1, sender_deleted),
+        UPDATE sy_phone_mail SET sender_deleted = IF(sender = ?, 1, sender_deleted),
         recipient_deleted = IF(recipient = ?, 1, recipient_deleted)
         WHERE ]] .. visible .. ' AND id IN (' .. marks .. ')', params)
     return { ok = true }

@@ -59,6 +59,7 @@ export function PhotoSlots({
           imagesOnly
           libraryOnly
           max={MAX_PHOTOS - photos.length}
+          exclude={photos.map((photo) => photo.src)}
           onClose={() => setPicking(false)}
           onAdd={(items) => {
             onChange(

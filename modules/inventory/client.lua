@@ -50,7 +50,7 @@ function HasPhoneItem(slot)
         return false
     end
     local ok, allowed, itemName, serial = pcall(lib.callback.await, 'SY_SmartPhone:server:has_phone', false, slot)
-    if ok and serial and slot ~= nil then
+    if ok and not allowed and serial and slot ~= nil then
         local input = lib.inputDialog(
             Locale.t('phone.devicePin') .. ' · ' .. serial,
             {
@@ -80,8 +80,8 @@ function HasPhoneItem(slot)
     end
     -- The case colour of the phone in use: the frame on screen and the prop in the player's hand.
     local phoneCase = ok and GetPhoneCase(itemName) or nil
-    if phoneCase ~= PhoneData.phoneCase then
-        SendNUIMessage({ action = 'phone:case', data = { case = phoneCase, choose = false } })
+    if ok and allowed and (slot ~= nil or phoneCase ~= PhoneData.phoneCase) then
+        SendNUIMessage({ action = 'phone:case', data = { case = phoneCase, choose = false, serial = serial } })
     end
     PhoneData.phoneCase = phoneCase
     return ok and allowed == true

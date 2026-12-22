@@ -1,8 +1,8 @@
-local DEFAULT_CHANNELS_TABLE = 'sy_smartphone_message_channels'
-local DEFAULT_MEMBERS_TABLE = 'sy_smartphone_message_members'
-local DEFAULT_MESSAGES_TABLE = 'sy_smartphone_messages'
+local DEFAULT_CHANNELS_TABLE = 'sy_phone_message_channels'
+local DEFAULT_MEMBERS_TABLE = 'sy_phone_message_members'
+local DEFAULT_MESSAGES_TABLE = 'sy_phone_messages'
 local MAX_MONEY_AMOUNT = 1000000
-local TRANSFERS_TABLE = 'sy_smartphone_bank_transactions'
+local TRANSFERS_TABLE = 'sy_phone_bank_transactions'
 
 local CHANNELS_TABLE = DEFAULT_CHANNELS_TABLE
 local MEMBERS_TABLE = DEFAULT_MEMBERS_TABLE

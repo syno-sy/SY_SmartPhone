@@ -710,6 +710,7 @@ export default function MessageThread({
       {pickerOpen && (
         <GalleryPicker
           max={MAX_PENDING_MEDIA - pending.length}
+          exclude={pending.map((item) => item.src)}
           onClose={() => setPickerOpen(false)}
           onAdd={(items) =>
             setPending((current) => [...current, ...items].slice(0, MAX_PENDING_MEDIA))

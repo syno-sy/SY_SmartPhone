@@ -1,7 +1,7 @@
 -- Sparkd: a dating app. Profiles are keyed by phone number, which never reaches another
 -- player's UI: people are shown by profile id and chats by match id.
-local PROFILES, SWIPES, MATCHES, MESSAGES = 'sy_sparkd_profiles', 'sy_sparkd_swipes', 'sy_sparkd_matches',
-    'sy_sparkd_messages'
+local PROFILES, SWIPES, MATCHES, MESSAGES = 'sy_phone_sparkd_profiles', 'sy_phone_sparkd_swipes', 'sy_phone_sparkd_matches',
+    'sy_phone_sparkd_messages'
 local GENDERS = { male = true, female = true }
 local INTERESTS = { male = true, female = true, both = true }
 local MAX_PHOTOS, MIN_PHOTOS = 6, 2

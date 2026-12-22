@@ -362,7 +362,7 @@ export default function LockScreen({
 
       {!showPasscodeView && (musicActive || notifications.length > 0) && (
         <section className={classes.nc} aria-label={t('lockScreen.notificationCenter')}>
-          {musicActive && <MusicBar />}
+          {musicActive && <MusicBar className={classes.music} />}
           {!!notifications.length && (
             <div className={classes.ncHead}>
               <Text className={classes.ncTitle}>{t('lockScreen.notificationCenter')}</Text>

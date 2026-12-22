@@ -97,8 +97,7 @@ export function Deck({
       <div className={css.empty}>
         <Icon
           icon="solar:hearts-bold-duotone"
-          width={u(52)}
-          style={{ color: 'var(--sp-pink)' }}
+          className={css.emptyIcon}
           aria-hidden="true"
         />
         <Text fw={700} fz={u(20)}>

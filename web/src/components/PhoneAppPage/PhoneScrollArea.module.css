@@ -22,6 +22,7 @@
 }
 
 .root > :global(.mantine-ScrollArea-viewport) {
+  overscroll-behavior-y: none;
   /* At 0 (not scrolled, or nothing to scroll) the mask is solid: no fade. */
   mask-image: linear-gradient(
     to bottom,

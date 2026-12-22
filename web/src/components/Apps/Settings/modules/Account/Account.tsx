@@ -1,10 +1,5 @@
 import { useLocales } from '../../../../../providers/LocaleProvider';
-import { usePhoneModal } from '../../../../../providers/PhoneModalProvider';
-import {
-  updatePhoneUiConfig,
-  usePhoneUiConfigStore,
-  type PhoneAccount,
-} from '../../../../../stores/phoneUiConfig';
+import { usePhoneUiConfigStore } from '../../../../../stores/phoneUiConfig';
 import { PhoneNumber } from '../../../../PhoneNumber';
 import {
   SettingsGlyph,
@@ -22,23 +17,9 @@ const FIELDS = [
   { key: 'number', labelKey: 'contacts.phoneNumber', icon: 'solar:phone-bold', color: '#30d158' },
 ] as const;
 
-/** The account page shows a profile card and one editable row per field. */
 function Account({ onBack, pickPhoto }: { onBack: () => void; pickPhoto: () => void }) {
   const { t } = useLocales();
-  const { openTextModal } = usePhoneModal();
-  const { phoneAccount, quickControls } = usePhoneUiConfigStore();
-
-  async function edit(key: keyof PhoneAccount, label: string) {
-    if (key === 'avatar') return pickPhoto();
-    const value = await openTextModal({
-      title: label,
-      initialValue: phoneAccount[key] ?? '',
-      placeholder: label,
-      confirmLabel: t('common.save'),
-    });
-    const next = value?.trim();
-    if (next) updatePhoneUiConfig({ phoneAccount: { [key]: next } });
-  }
+  const { phoneAccount } = usePhoneUiConfigStore();
 
   return (
     <SettingsPage title={t('settings.fruitId')} onBack={onBack}>
@@ -47,7 +28,7 @@ function Account({ onBack, pickPhoto }: { onBack: () => void; pickPhoto: () => v
         <button
           type="button"
           className={classes.idAvatar}
-          onClick={() => void edit('avatar', t('settings.profilePhoto'))}
+          onClick={pickPhoto}
           aria-label={t('settings.profilePhoto')}
         >
           <img src={phoneAccount.avatar} alt="" />
@@ -72,10 +53,7 @@ function Account({ onBack, pickPhoto }: { onBack: () => void; pickPhoto: () => v
                   phoneAccount[key]
                 )
               }
-              disabled={
-                key === 'number' && (quickControls.hideNumber || quickControls.streamerMode)
-              }
-              onClick={() => void edit(key, t(labelKey))}
+              onClick={key === 'avatar' ? pickPhoto : undefined}
             />
           ))}
           <SettingsItem

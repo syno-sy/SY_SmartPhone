@@ -1,29 +1,39 @@
 -- Shade: anonymous group chat rooms joined by invite code. A phone picks a @handle; other
 -- players only ever see handles, never the phone number behind them.
-local USERS, ROOMS, MEMBERS, MESSAGES = 'sy_shade_users', 'sy_shade_rooms', 'sy_shade_members', 'sy_shade_messages'
+local USERS, ROOMS, MEMBERS, MESSAGES = 'sy_phone_shade_users', 'sy_phone_shade_rooms', 'sy_phone_shade_members', 'sy_phone_shade_messages'
 local options = Config.Shade
 local NAME_LIMIT, CODE_LENGTH, PAGE = 30, 6, 100
 local CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 local ready = promise.new()
+-- One collation for every Shade table: the chat queries compare their phone columns.
+local COLLATION = 'utf8mb4_unicode_ci'
+local CHARSET = ' CHARACTER SET utf8mb4 COLLATE ' .. COLLATION
 
 MySQL.ready(function()
     MySQL.query.await(([[CREATE TABLE IF NOT EXISTS %s (
         phone VARCHAR(32) NOT NULL PRIMARY KEY, handle VARCHAR(20) NOT NULL UNIQUE,
         created INT UNSIGNED NOT NULL
-    )]]):format(USERS))
+    )]] .. CHARSET):format(USERS))
     MySQL.query.await(([[CREATE TABLE IF NOT EXISTS %s (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(30) NOT NULL,
         code VARCHAR(8) NOT NULL UNIQUE, owner VARCHAR(32) NOT NULL, created INT UNSIGNED NOT NULL
-    ) CHARACTER SET utf8mb4]]):format(ROOMS))
+    )]] .. CHARSET):format(ROOMS))
     MySQL.query.await(([[CREATE TABLE IF NOT EXISTS %s (
         room INT UNSIGNED NOT NULL, phone VARCHAR(32) NOT NULL, joined INT UNSIGNED NOT NULL,
         seen BIGINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (room, phone), INDEX (phone)
-    )]]):format(MEMBERS))
+    )]] .. CHARSET):format(MEMBERS))
     MySQL.query.await(([[CREATE TABLE IF NOT EXISTS %s (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, room INT UNSIGNED NOT NULL,
         sender VARCHAR(32) NOT NULL, handle VARCHAR(20) NOT NULL, kind VARCHAR(10) NOT NULL,
         body VARCHAR(2048) NOT NULL, created INT UNSIGNED NOT NULL, INDEX (room, id)
-    ) CHARACTER SET utf8mb4]]):format(MESSAGES))
+    )]] .. CHARSET):format(MESSAGES))
+    -- Older installs made these tables with mixed collations ("Illegal mix of collations").
+    local mixed = MySQL.query.await([[SELECT DISTINCT TABLE_NAME AS name FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?, ?, ?)
+        AND COLLATION_NAME IS NOT NULL AND COLLATION_NAME <> ?]], { USERS, ROOMS, MEMBERS, MESSAGES, COLLATION }) or {}
+    for _, row in ipairs(mixed) do
+        MySQL.query.await(('ALTER TABLE `%s` CONVERT TO' .. CHARSET):format(row.name))
+    end
     ready:resolve(true)
 end)
 

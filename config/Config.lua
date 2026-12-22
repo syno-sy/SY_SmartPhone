@@ -184,7 +184,7 @@ Config.CameraFilters      = {
 }
 
 -- Allow framework admins in addition to explicit ACE grants per permission.
-Config.FrameworkAdmin     = { ['sy_phone.events.create'] = false, ['sy_phone.billing.admin'] = false, ['sy_phone.admin'] = false }
+Config.FrameworkAdmin     = { ['sy_phone.events.create'] = true, ['sy_phone.billing.admin'] = true, ['sy_phone.admin'] = true }
 
 Config.UniquePhone        = true
 

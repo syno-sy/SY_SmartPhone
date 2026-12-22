@@ -127,9 +127,6 @@ local function isParked(system, row)
         return false
     end
     local value = row[system.column]
-    if system.impound and (tonumber(row[system.impound]) or 0) ~= 0 then
-        return false
-    end
     if system.parked == false then
         return value ~= nil and value ~= system.out
     end
@@ -138,10 +135,17 @@ end
 
 ---@param system table
 ---@param row table
+---@param outside integer?
 ---@return boolean
-local function isImpounded(system, row)
+local function isImpounded(system, row, outside)
+    if system.column == 'stored' and type(row.pound) == 'string' and row.pound ~= '' then
+        return true
+    end
+    if system.name == 'esx_garage' then
+        return not outside and not isParked(system, row)
+    end
     if system.impound then
-        return (tonumber(row[system.impound]) or 0) ~= 0
+        return row[system.impound] == true or (tonumber(row[system.impound]) or 0) ~= 0
     end
     return system.impoundValue ~= nil and tonumber(row[system.column]) == system.impoundValue
 end
@@ -228,11 +232,13 @@ function PhoneGarage.list(src)
     for _, row in ipairs(rows) do
         local props = decodeProps(system, row)
         if props and row.plate then
+            local spawned = outside[plateKey(row.plate)]
+            local impounded = isImpounded(system, row, spawned)
             cars[#cars + 1] = {
                 plate = row.plate,
                 props = props,
-                inGarage = isParked(system, row) and not outside[plateKey(row.plate)],
-                impounded = isImpounded(system, row),
+                inGarage = not impounded and not spawned and isParked(system, row),
+                impounded = impounded,
                 garage = row.garageLabel
                     or row.garage_id
                     or row.parking
@@ -302,10 +308,11 @@ function PhoneGarage.take(src, plate)
     if not row then
         return nil, 'valet.notFound'
     end
-    if isImpounded(system, row) then
+    local spawned = spawnedPlates()[plateKey(plate)]
+    if isImpounded(system, row, spawned) then
         return nil, 'valet.impoundedError'
     end
-    if not isParked(system, row) or spawnedPlates()[plateKey(plate)] then
+    if not isParked(system, row) or spawned then
         return nil, 'valet.notInGarage'
     end
 

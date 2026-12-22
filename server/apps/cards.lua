@@ -27,7 +27,7 @@ end
 local KINDS = { ticket = true, coupon = true }
 
 MySQL.ready(function()
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_wallet_passes (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_wallet_passes (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, owner VARCHAR(64) NOT NULL, kind VARCHAR(8) NOT NULL,
  title VARCHAR(80) NOT NULL, subtitle VARCHAR(80), place VARCHAR(80), at BIGINT, code VARCHAR(40),
  image VARCHAR(500), color VARCHAR(7), created BIGINT NOT NULL, INDEX(owner)
@@ -74,7 +74,9 @@ local function cardsOf(src)
     local holder = Framework.GetIdentity(src) or {}
     local phone = SySmartPhone.GetPhoneBySource(src)
     local key = ToPhoneKey(phone)
-    local photo = key and (GetPhoneProfiles({ phone })[key] or {}).avatar or nil
+    local avatar = key and (GetPhoneProfiles({ phone })[key] or {}).avatar
+    -- The default avatar is a placeholder; the client puts a mugshot there instead.
+    local photo = avatar and avatar:find('^https?://') and avatar or nil
     local cards = {
         { key = 'id', type = 'id_card', holder = holder, photo = photo, number = documentNumber(owner, 'id') },
     }
@@ -103,7 +105,7 @@ local function cardsOf(src)
         }
     end
     local rows = MySQL.query.await(
-        'SELECT id, kind, title, subtitle, place, at, code, image, color FROM sy_wallet_passes WHERE owner = ? ORDER BY id DESC',
+        'SELECT id, kind, title, subtitle, place, at, code, image, color FROM sy_phone_wallet_passes WHERE owner = ? ORDER BY id DESC',
         { owner }
     ) or {}
     for _, row in ipairs(rows) do
@@ -167,7 +169,7 @@ lib.callback.register('SY_SmartPhone:cards', function(src, data)
         if not card.id then
             return { error = 'denied' }
         end
-        MySQL.update.await('DELETE FROM sy_wallet_passes WHERE id = ? AND owner = ?', { card.id, owner })
+        MySQL.update.await('DELETE FROM sy_phone_wallet_passes WHERE id = ? AND owner = ?', { card.id, owner })
         return { cards = cardsOf(src) }
     end
     local target = tonumber(data.target)
@@ -177,20 +179,20 @@ lib.callback.register('SY_SmartPhone:cards', function(src, data)
     local phone = SySmartPhone.GetPhoneBySource(src)
     if data.action == 'show' then
         local offered = OfferSDrop(src, target, 'card', { title = cardName(card) }, function()
-            TriggerClientEvent('SY_SmartPhone:cardShown', target, { card = card, phone = phone })
+            TriggerClientEvent('SY_SmartPhone:cardShown', target, { card = card, phone = phone, from = src })
         end)
         return offered and { ok = true } or { error = 'failed' }
     end
     if data.action == 'give' and card.id then
         local offered = OfferSDrop(src, target, 'card', { title = card.title }, function()
             local receiver = Framework.GetCharacterId(target)
-            local held = receiver and MySQL.scalar.await('SELECT COUNT(*) FROM sy_wallet_passes WHERE owner = ?', { receiver })
+            local held = receiver and MySQL.scalar.await('SELECT COUNT(*) FROM sy_phone_wallet_passes WHERE owner = ?', { receiver })
             if not held or held >= cfg.MaxPasses then
                 return
             end
             -- The giver may have discarded or given it away while the offer waited.
             local moved = MySQL.update.await(
-                'UPDATE sy_wallet_passes SET owner = ? WHERE id = ? AND owner = ?',
+                'UPDATE sy_phone_wallet_passes SET owner = ? WHERE id = ? AND owner = ?',
                 { receiver, card.id, owner }
             )
             if moved == 1 then
@@ -216,14 +218,14 @@ local function addPass(src, pass)
     if not owner or not title then
         return
     end
-    local held = MySQL.scalar.await('SELECT COUNT(*) FROM sy_wallet_passes WHERE owner = ?', { owner }) or 0
+    local held = MySQL.scalar.await('SELECT COUNT(*) FROM sy_phone_wallet_passes WHERE owner = ?', { owner }) or 0
     if held >= cfg.MaxPasses then
         return
     end
     local image = ToStrictString(pass.image, 500)
     local color = ToStrictString(pass.color, 7)
     local id = MySQL.insert.await(
-        'INSERT INTO sy_wallet_passes (owner, kind, title, subtitle, place, at, code, image, color, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO sy_phone_wallet_passes (owner, kind, title, subtitle, place, at, code, image, color, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         {
             owner,
             pass.kind,

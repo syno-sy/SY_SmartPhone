@@ -115,7 +115,7 @@ export default function Jobby() {
             <Loader color={amber} />
           ) : (
             <>
-              <Icon icon="solar:case-bold" width={u(46)} style={{ color: amber }} />
+              <Icon icon="solar:case-bold" style={{ fontSize: u(46), color: amber }} />
               <Text fw={700}>{title}</Text>
               <Text ta="center" c={muted}>
                 {tr(state)}

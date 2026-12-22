@@ -1,8 +1,19 @@
 local DELIVERY_FEE = Config.Valet.DeliveryFee
 local VAT = math.floor(DELIVERY_FEE * Config.Valet.VAT + 0.5)
 local TOTAL_COST = DELIVERY_FEE + VAT
--- The client picks the spawn point (a road node); it must be near the player.
-local MAX_SPAWN_DISTANCE = 300.0
+---@param coords vector3
+---@param bucket integer
+---@param entities integer[]
+---@return boolean
+local function occupied(coords, bucket, entities)
+  for _, entity in ipairs(entities) do
+    if DoesEntityExist(entity) and GetEntityRoutingBucket(entity) == bucket
+      and #(GetEntityCoords(entity) - coords) <= VALET_SPAWN.clearance then
+      return true
+    end
+  end
+  return false
+end
 
 ---@param src integer
 ---@return table[]
@@ -38,7 +49,9 @@ local function validSpawn(src, spawn)
   local x, y, z, h = tonumber(spawn.x), tonumber(spawn.y), tonumber(spawn.z), tonumber(spawn.h)
   if not x or not y or not z or not (math.abs(x)<100000 and math.abs(y)<100000 and math.abs(z)<100000 and math.abs(h or 0)<=360) then return nil end
   local coords = vector3(x, y, z)
-  if #(coords - GetEntityCoords(GetPlayerPed(src))) > MAX_SPAWN_DISTANCE then return nil end
+  local range = Config.Valet.ValetDrive and VALET_SPAWN.driven or VALET_SPAWN.nearby
+  local distance = #(coords - GetEntityCoords(GetPlayerPed(src)))
+  if distance < range.min or distance > range.max then return nil end
   return coords, h or 0.0
 end
 
@@ -67,6 +80,11 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
     PhoneGarage.restore(reservation, plate)
     return { ok = false, error = 'valet.requestFailed' }
   end
+  local bucket = GetPlayerRoutingBucket(src)
+  if not validSpawn(src, spawn) or occupied(coords, bucket, GetAllVehicles()) or occupied(coords, bucket, GetAllPeds()) then
+    PhoneGarage.restore(reservation, plate)
+    return { ok = false, error = 'valet.tooFar' }
+  end
   if (Framework.GetBankBalance(src) or 0) < TOTAL_COST or not Framework.RemoveBankMoney(src, TOTAL_COST, 'Valet delivery') then
     PhoneGarage.restore(reservation, plate)
     return { ok = false, error = 'valet.insufficientFunds' }
@@ -75,7 +93,7 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
 
   local result = { ok = true, plate = plate, props = props, x = coords.x, y = coords.y, z = coords.z, h = heading }
   if Config.Valet.ServerSideSpawn then
-    result.netId, result.driverNetId = PhoneGarage.spawn(props, plate, coords, heading, Config.Valet.ValetDrive, GetPlayerRoutingBucket(src),src)
+    result.netId, result.driverNetId = PhoneGarage.spawn(props, plate, coords, heading, Config.Valet.ValetDrive, bucket, src)
     if not result.netId then
       PhoneGarage.restore(reservation, plate)
       Framework.RefundBank(src, reservation.owner, TOTAL_COST, 'Valet refund')

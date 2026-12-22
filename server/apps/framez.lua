@@ -1,15 +1,15 @@
 -- Framez
 -- A player's account is their phone number. Other players only ever see the profile id and
 -- username, so a feed never gives away a number.
-local PROFILES = 'sy_smartphone_framez_profiles'
-local POSTS = 'sy_smartphone_framez_posts'
-local LIKES = 'sy_smartphone_framez_likes'
-local COMMENTS = 'sy_smartphone_framez_comments'
-local FOLLOWS = 'sy_smartphone_framez_follows'
+local PROFILES = 'sy_phone_framez_profiles'
+local POSTS = 'sy_phone_framez_posts'
+local LIKES = 'sy_phone_framez_likes'
+local COMMENTS = 'sy_phone_framez_comments'
+local FOLLOWS = 'sy_phone_framez_follows'
 
-local STORIES = 'sy_smartphone_framez_stories'
-local VIEWS = 'sy_smartphone_framez_story_views'
-local DMS = 'sy_smartphone_framez_messages'
+local STORIES = 'sy_phone_framez_stories'
+local VIEWS = 'sy_phone_framez_story_views'
+local DMS = 'sy_phone_framez_messages'
 local selected, broadcasts = {}, {}
 local leave
 local ready = promise.new()

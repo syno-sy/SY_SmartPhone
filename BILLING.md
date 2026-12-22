@@ -264,9 +264,9 @@ On startup the resource creates or extends the following tables. The database us
 | Table | Purpose |
 | --- | --- |
 | `sy_phone_bills` | Personal and business invoices, principal, release and deadline, creator, payment time, late flag, VAT, commission and recurring cycle key |
-| `sy_bill_access` | Character grants scoped to an individual or a job |
-| `sy_bill_movements` | Vault deposits, withdrawals, business tax debits and earnings claims |
-| `sy_bill_schedules` | Admin templates and configured system schedules with their next run times |
+| `sy_phone_bill_access` | Character grants scoped to an individual or a job |
+| `sy_phone_bill_movements` | Vault deposits, withdrawals, business tax debits and earnings claims |
+| `sy_phone_bill_schedules` | Admin templates and configured system schedules with their next run times |
 
 **Keep paid records.** The server derives vault balances and personal earnings from paid bills plus movements. Deleting paid history can change available balances. Back up and restore all four tables together. Existing paid records retain their stored values. Existing unpaid bills retain their deadlines and use current payment rules.
 

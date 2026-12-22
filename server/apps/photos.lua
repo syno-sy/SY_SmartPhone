@@ -1,6 +1,6 @@
-local MEDIA_TABLE = 'sy_smartphone_media'
-local ALBUMS_TABLE = 'sy_smartphone_albums'
-local ALBUM_PHOTOS_TABLE = 'sy_smartphone_album_photos'
+local MEDIA_TABLE = 'sy_phone_media'
+local ALBUMS_TABLE = 'sy_phone_albums'
+local ALBUM_PHOTOS_TABLE = 'sy_phone_album_photos'
 
 ---@param src integer Server player ID.
 ---@return string?
@@ -13,7 +13,7 @@ local toOptionalString = ToOptionalString
 
 CreateThread(function()
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `sy_smartphone_media` (
+        CREATE TABLE IF NOT EXISTS `sy_phone_media` (
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `identifier` VARCHAR(64) NOT NULL,
             `src` TEXT NOT NULL,
@@ -26,7 +26,7 @@ CreateThread(function()
     ]])
     EnsureColumns(MEDIA_TABLE, { favourite = 'TINYINT(1) NOT NULL DEFAULT 0' })
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `sy_smartphone_albums` (
+        CREATE TABLE IF NOT EXISTS `sy_phone_albums` (
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `identifier` VARCHAR(64) NOT NULL,
             `name` VARCHAR(120) NOT NULL,
@@ -36,12 +36,12 @@ CreateThread(function()
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `sy_smartphone_album_photos` (
+        CREATE TABLE IF NOT EXISTS `sy_phone_album_photos` (
             `album_id` INT(11) NOT NULL,
             `media_id` INT(11) NOT NULL,
             PRIMARY KEY (`album_id`, `media_id`),
-            FOREIGN KEY (`album_id`) REFERENCES `sy_smartphone_albums` (`id`) ON DELETE CASCADE,
-            FOREIGN KEY (`media_id`) REFERENCES `sy_smartphone_media` (`id`) ON DELETE CASCADE
+            FOREIGN KEY (`album_id`) REFERENCES `sy_phone_albums` (`id`) ON DELETE CASCADE,
+            FOREIGN KEY (`media_id`) REFERENCES `sy_phone_media` (`id`) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
 end)

@@ -134,6 +134,16 @@ function ToStrictString(value, maxLen)
     return ToOptionalString(value, maxLen)
 end
 
+--- A function, or a function from another resource: those arrive as tables with __call
+--- (an ESX xPlayer's methods, for one), so `type(f) == 'function'` misses them.
+---@param value any
+---@return boolean
+function IsCallable(value)
+    if type(value) == 'function' then return true end
+    local meta = type(value) == 'table' and getmetatable(value)
+    return type(meta) == 'table' and meta.__call ~= nil
+end
+
 --- A whole number of at least 1 (an id from the UI), or nil.
 ---@param value any
 ---@return integer?
@@ -276,3 +286,9 @@ end
 function TransferablePhones()
     return Config.UniquePhone == true and Config.ItemRequired == true and Config.AllowStolenPhones == true
 end
+
+VALET_SPAWN = {
+  clearance = 5.0,
+  nearby = { min = 8.0, max = 45.0 },
+  driven = { min = 140.0, max = 240.0 },
+}

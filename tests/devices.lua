@@ -66,7 +66,8 @@ local open = callbacks['SY_SmartPhone:server:has_phone']
 local unlock = callbacks['SY_SmartPhone:devices:unlock']
 for src = 1, 2 do
     bags[src][1] = { slot = 1, name = 'phone', count = 1, metadata = hooks.createItem({ metadata = {} }) }
-    assert(open(src, 1))
+    local allowed, _, serial = open(src, 1)
+    assert(allowed and serial == bags[src][1].metadata.phoneSerial)
 end
 local item = bags[1][1]
 local sn = item.metadata.phoneSerial

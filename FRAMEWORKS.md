@@ -35,7 +35,7 @@ Check ESX `xPlayer.setJob`, QBCore `SetJob` and `SetJobDuty`, and [Qbox job expo
 
 ## Cards
 
-[Cards](server/apps/cards.lua) builds the ID card from `Framework.GetIdentity`, a card per licence from `Framework.GetLicenses` and a business card from the active job. Their document numbers are a hash of the character id, so they stay the same. Tickets and coupons live in `sy_wallet_passes`, keyed by character id. Other resources issue them with `exports.SY_SmartPhone:AddWalletPass(src, { kind = 'ticket'|'coupon', title, subtitle?, place?, at?, code?, image?, color? })`, up to `Config.Cards.MaxPasses`. Show and Give go through SDrop: the server rebuilds the card itself, and Give rechecks the pass's owner before moving it.
+[Cards](server/apps/cards.lua) builds the ID card from `Framework.GetIdentity`, a card per licence from `Framework.GetLicenses` and a business card from the active job. Their document numbers are a hash of the character id, so they stay the same. Tickets and coupons live in `sy_phone_wallet_passes`, keyed by character id. Other resources issue them with `exports.SY_SmartPhone:AddWalletPass(src, { kind = 'ticket'|'coupon', title, subtitle?, place?, at?, code?, image?, color? })`, up to `Config.Cards.MaxPasses`. Show and Give go through SDrop: the server rebuilds the card itself, and Give rechecks the pass's owner before moving it.
 
 Not tested in game: ESX licences need esx_license, which this server doesn't run, so there they show as none. Check `metadata.licences` keys on QBCore and Qbox (`driver`, `weapon`, `business`) against the installed version.
 
@@ -176,7 +176,7 @@ The [client framework bridge](modules/Frameworks/client.lua) binds login, logout
 
 ## Music
 
-[Music](server/apps/music.lua) uses GetOwnPhoneKey and GetPhoneProfiles for ESX, Qbox and QBCore. The player’s active phone number owns the library. Playlists are public. Likes are personal and survive a reconnect. oxmysql creates sy_music_lists, sy_music_likes and sy_music_tracks on first start. No separate audio resource is required.
+[Music](server/apps/music.lua) uses GetOwnPhoneKey and GetPhoneProfiles for ESX, Qbox and QBCore. The player’s active phone number owns the library. Playlists are public. Likes are personal and survive a reconnect. oxmysql creates sy_phone_music_lists, sy_phone_music_likes and sy_phone_music_tracks on first start. No separate audio resource is required.
 
 Use Search to paste an HTTPS audio URL or YouTube video link. Direct files play in the background. YouTube songs keep playing with the app minimised or the phone put away, and need a provider that permits playback in the NUI. On Speaker, nearby players hear YouTube songs too while Config.Music.SpeakerYouTube is on, at a volume set by distance and windows (no panning or muffling). Add only trusted audio domains with CORS enabled to Config.Music.SpeakerHosts for nearby sound with the full spatial effects. Other URLs stay private. Avoid signed or private links in public playlists.
 

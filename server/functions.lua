@@ -185,8 +185,8 @@ local function phoneOwner(src)
     if device then return device.owner end
     return getPlayerIdentifier(src)
 end
-local TABLE_NAME = 'sy_smartphone_data'
-local DEFAULT_NOTIFICATION_TABLE_NAME = 'sy_smartphone_notifications'
+local TABLE_NAME = 'sy_phone_data'
+local DEFAULT_NOTIFICATION_TABLE_NAME = 'sy_phone_notifications'
 local NOTIFICATION_TABLE_NAME = DEFAULT_NOTIFICATION_TABLE_NAME
 local PIN_LENGTH = 4
 
@@ -1426,7 +1426,7 @@ CreateThread(function()
     local cleanup = Config.Cleanup
     if cleanup.Enabled then
         CreateThread(function()
-            local tables = { notifications = NOTIFICATION_TABLE_NAME, voicemails = 'sy_smartphone_voicemails' }
+            local tables = { notifications = NOTIFICATION_TABLE_NAME, voicemails = 'sy_phone_voicemails' }
             while true do
                 Wait(math.max(1, cleanup.IntervalHours) * 3600000)
                 for rule, name in pairs(tables) do
@@ -1502,11 +1502,16 @@ lib.callback.register('sy_smartphone:updatePhoneUiConfig', function(source, patc
     end
 
     local merged = mergePatch(current, patch)
+    -- Identity is assigned by setup, never by a settings patch.
+    merged.phoneAccount.name = current.phoneAccount.name
+    merged.phoneAccount.mail = current.phoneAccount.mail
+    merged.phoneAccount.number = current.phoneAccount.number
+    merged.setupEmail = current.setupEmail
     merged.setupFinished = current.setupFinished
 
     local ok, saved = saveConfigForSource(source, row, owner, merged, {
         setupFinished = current.setupFinished,
-        email = merged.phoneAccount and merged.phoneAccount.mail or current.phoneAccount.mail
+        email = current.phoneAccount.mail
     })
     if ok and saved then publishQuickControls(source, saved) end
 
@@ -1526,6 +1531,10 @@ lib.callback.register('sy_smartphone:setupCreateAccount', function(source, paylo
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
         return { ok = false, error = 'Failed to load phone data' }
+    end
+
+    if current.setupHasCredentials or current.setupFinished then
+        return { ok = false, error = 'Account already created' }
     end
 
     local existingEmailRow = selectRowByEmail(parsed.email)
@@ -1928,12 +1937,16 @@ function GetPhoneProfiles(numbers)
     end
     local profiles = {}
     if #keys == 0 then return profiles end
+    -- Keys are digits only; a stored number may keep its dashes ("596-5232").
+    local marks = ('?, '):rep(#keys):sub(1, -3)
+    local params = table.move(keys, 1, #keys, #keys + 1, table.move(keys, 1, #keys, 1, {}))
     local rows = MySQL.query.await(([[
         SELECT `phone_number`,
             JSON_UNQUOTE(JSON_EXTRACT(`settings`, '$.phoneAccount.name')) AS `name`,
             JSON_UNQUOTE(JSON_EXTRACT(`settings`, '$.phoneAccount.avatar')) AS `avatar`
-        FROM `%s` WHERE `phone_number` IN (%s) AND JSON_VALID(`settings`)
-    ]]):format(TABLE_NAME, ('?, '):rep(#keys):sub(1, -3)), keys) or {}
+        FROM `%s` WHERE (`phone_number` IN (%s) OR REGEXP_REPLACE(`phone_number`, '[^0-9]', '') IN (%s))
+            AND JSON_VALID(`settings`)
+    ]]):format(TABLE_NAME, marks, marks), params) or {}
     for _, row in ipairs(rows) do
         local key = ToPhoneKey(row.phone_number)
         if key then
@@ -1962,7 +1975,7 @@ end
 function PhoneCapture(source, id, video)
     id = tonumber(id)
     if not id or id < 1 or id % 1 ~= 0 then return end
-    local row = MySQL.single.await('SELECT src, type FROM sy_smartphone_media WHERE id = ? AND identifier = ?',
+    local row = MySQL.single.await('SELECT src, type FROM sy_phone_media WHERE id = ? AND identifier = ?',
         { id, phoneOwner(source) })
     if row and IsCaptureUrl(row.src) and (row.type == 'image' or (video and row.type == 'video')) then
         return row.src, row.type

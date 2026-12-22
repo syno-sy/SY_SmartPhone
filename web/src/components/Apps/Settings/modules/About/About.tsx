@@ -8,17 +8,11 @@ import classes from '../../Settings.module.css';
 
 export const PHONE_VERSION = '2.0';
 
-/** A stable serial from the phone number. */
-const serialOf = (number: string) => {
-  const digits = number.replace(/\D/g, '');
-  return digits ? `SY${digits.padStart(8, '0').slice(-8)}` : '---';
-};
-
 /** The About screen shows the phone with its wallpaper, four stat chips and the account details. */
 function About({ onBack }: { onBack: () => void }) {
   const { t } = useLocales();
   const { level } = useBattery();
-  const { phoneCase } = usePhoneCase();
+  const { phoneCase, serial } = usePhoneCase();
   const { phoneAccount, phoneLang, wallpaperSrc } = usePhoneUiConfigStore();
 
   const stats = [
@@ -55,10 +49,7 @@ function About({ onBack }: { onBack: () => void }) {
           label={t('contacts.phoneNumber')}
           value={<PhoneNumber value={phoneAccount.number || '---'} own />}
         />
-        <SettingsItem
-          label={t('settings.serialNumber')}
-          value={<PhoneNumber value={serialOf(phoneAccount.number)} own />}
-        />
+        <SettingsItem label={t('settings.serialNumber')} value={serial || '---'} />
       </SettingsGroup>
       <p className={classes.note} style={{ textAlign: 'center' }}>
         {t('settings.madeBy')}

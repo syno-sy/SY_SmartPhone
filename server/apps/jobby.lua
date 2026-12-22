@@ -3,7 +3,7 @@ local ready = false
 local failed = { error = 'failed' }
 
 MySQL.ready(function()
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_job_notices (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_job_notices (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, job VARCHAR(64) NOT NULL,
         author VARCHAR(120) NOT NULL, title VARCHAR(100) NOT NULL,
         body TEXT NOT NULL, created INT UNSIGNED NOT NULL, INDEX(job,id)
@@ -131,7 +131,7 @@ local function view(src, p, grades)
         team = {},
         maxGrade = p.grade,
         notices = MySQL.query.await(
-            [[SELECT id,author,title,body,created FROM sy_job_notices
+            [[SELECT id,author,title,body,created FROM sy_phone_job_notices
             WHERE job=? ORDER BY id DESC LIMIT 100]],
             { p.job }
         ),
@@ -232,7 +232,7 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
         if action == 'delete' then
             local id = tonumber(data.id)
             if
-                not id or MySQL.update.await('DELETE FROM sy_job_notices WHERE job=? AND id=?', { p.job, id }) ~= 1
+                not id or MySQL.update.await('DELETE FROM sy_phone_job_notices WHERE job=? AND id=?', { p.job, id }) ~= 1
             then
                 return failed
             end
@@ -242,7 +242,7 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
                 return failed
             end
             MySQL.insert.await(
-                'INSERT INTO sy_job_notices (job,author,title,body,created) VALUES (?,?,?,?,UNIX_TIMESTAMP())',
+                'INSERT INTO sy_phone_job_notices (job,author,title,body,created) VALUES (?,?,?,?,UNIX_TIMESTAMP())',
                 { p.job, p.name, title, body }
             )
         else

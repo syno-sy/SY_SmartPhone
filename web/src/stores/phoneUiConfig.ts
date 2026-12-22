@@ -572,6 +572,14 @@ export function updatePhoneUiConfig(patch: PhoneUiConfigPatch) {
     ),
   };
 
+  if (phoneUiConfig.setupHasCredentials || phoneUiConfig.setupFinished) {
+    merged.phoneAccount.name = phoneUiConfig.phoneAccount.name;
+    merged.phoneAccount.mail = phoneUiConfig.phoneAccount.mail;
+    merged.phoneAccount.number = phoneUiConfig.phoneAccount.number;
+    merged.setupEmail = phoneUiConfig.setupEmail;
+    merged.setupHasCredentials = phoneUiConfig.setupHasCredentials;
+    merged.setupFinished = phoneUiConfig.setupFinished;
+  }
   if (!merged.homePassword) merged.facePass = false;
 
   // User changes only: config loaded from Lua does not come through here, so it never flashes.

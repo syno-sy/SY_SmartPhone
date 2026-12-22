@@ -5,15 +5,15 @@ end
 
 local ready = false
 MySQL.ready(function()
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_music_lists (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_music_lists (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, owner VARCHAR(64) NOT NULL, title VARCHAR(96) NOT NULL,
  cover TEXT, songs LONGTEXT NOT NULL, revision INT DEFAULT 0, INDEX(owner)
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]])
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_music_likes (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_music_likes (
  owner VARCHAR(64) NOT NULL, list_id INT UNSIGNED NOT NULL, PRIMARY KEY(owner,list_id),
- FOREIGN KEY(list_id) REFERENCES sy_music_lists(id) ON DELETE CASCADE
+ FOREIGN KEY(list_id) REFERENCES sy_phone_music_lists(id) ON DELETE CASCADE
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]])
-    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_music_tracks (
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS sy_phone_music_tracks (
  owner VARCHAR(64) NOT NULL, url_hash BINARY(32) NOT NULL, song TEXT NOT NULL,
  added TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(owner,url_hash)
  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]])
@@ -53,13 +53,13 @@ local function library(owner)
     local lists = MySQL.query.await(
         [[SELECT p.id,p.title,p.cover,p.owner,p.songs,
             COALESCE(r.likes,0) AS likes, (mine.owner IS NOT NULL) AS liked
-        FROM sy_music_lists p
-        LEFT JOIN (SELECT list_id,COUNT(*) AS likes FROM sy_music_likes GROUP BY list_id) r
+        FROM sy_phone_music_lists p
+        LEFT JOIN (SELECT list_id,COUNT(*) AS likes FROM sy_phone_music_likes GROUP BY list_id) r
             ON r.list_id=p.id
-        LEFT JOIN sy_music_likes mine ON mine.list_id=p.id AND mine.owner=?
+        LEFT JOIN sy_phone_music_likes mine ON mine.list_id=p.id AND mine.owner=?
         WHERE p.owner=? OR mine.owner IS NOT NULL OR p.id IN (
             SELECT id FROM (
-                SELECT l.id FROM sy_music_lists l LEFT JOIN sy_music_likes k ON k.list_id=l.id
+                SELECT l.id FROM sy_phone_music_lists l LEFT JOIN sy_phone_music_likes k ON k.list_id=l.id
                 GROUP BY l.id ORDER BY COUNT(k.owner) DESC,l.id DESC LIMIT 50
             ) popular
         )
@@ -80,7 +80,7 @@ local function library(owner)
     end
     local liked = {}
     for _, row in
-        ipairs(MySQL.query.await('SELECT song FROM sy_music_tracks WHERE owner=? ORDER BY added DESC', { owner }))
+        ipairs(MySQL.query.await('SELECT song FROM sy_phone_music_tracks WHERE owner=? ORDER BY added DESC', { owner }))
     do
         liked[#liked + 1] = SySmartPhone.DecodeJsonTable(row.song)
     end
@@ -109,9 +109,9 @@ lib.callback.register('SY_SmartPhone:music', function(src, data)
             return { error = 'invalid' }
         end
         if action == 'create' then
-            MySQL.insert.await("INSERT INTO sy_music_lists(owner,title,songs) VALUES (?,?,'[]')", { owner, title })
+            MySQL.insert.await("INSERT INTO sy_phone_music_lists(owner,title,songs) VALUES (?,?,'[]')", { owner, title })
         elseif id then
-            MySQL.update.await('UPDATE sy_music_lists SET title=? WHERE id=? AND owner=?', { title, id, owner })
+            MySQL.update.await('UPDATE sy_phone_music_lists SET title=? WHERE id=? AND owner=?', { title, id, owner })
         end
     elseif action == 'heart' then
         local song = track(data.song)
@@ -120,36 +120,36 @@ lib.callback.register('SY_SmartPhone:music', function(src, data)
         end
         if data.on == true then
             MySQL.insert.await(
-                'INSERT IGNORE INTO sy_music_tracks(owner,url_hash,song) VALUES (?,UNHEX(SHA2(?,256)),?)',
+                'INSERT IGNORE INTO sy_phone_music_tracks(owner,url_hash,song) VALUES (?,UNHEX(SHA2(?,256)),?)',
                 { owner, song.url, json.encode(song) }
             )
         else
             MySQL.update.await(
-                'DELETE FROM sy_music_tracks WHERE owner=? AND url_hash=UNHEX(SHA2(?,256))',
+                'DELETE FROM sy_phone_music_tracks WHERE owner=? AND url_hash=UNHEX(SHA2(?,256))',
                 { owner, song.url }
             )
         end
     elseif id and action == 'favorite' then
         if data.on == true then
             MySQL.insert.await(
-                'INSERT IGNORE INTO sy_music_likes(owner,list_id) SELECT ?,id FROM sy_music_lists WHERE id=?',
+                'INSERT IGNORE INTO sy_phone_music_likes(owner,list_id) SELECT ?,id FROM sy_phone_music_lists WHERE id=?',
                 { owner, id }
             )
         else
-            MySQL.update.await('DELETE FROM sy_music_likes WHERE owner=? AND list_id=?', { owner, id })
+            MySQL.update.await('DELETE FROM sy_phone_music_likes WHERE owner=? AND list_id=?', { owner, id })
         end
     elseif id and action == 'delete' then
-        MySQL.update.await('DELETE FROM sy_music_lists WHERE id=? AND owner=?', { id, owner })
+        MySQL.update.await('DELETE FROM sy_phone_music_lists WHERE id=? AND owner=?', { id, owner })
     elseif id and action == 'cover' then
         local url = https(data.cover)
             or (type(data.cover) == 'string' and data.cover:match('^%./img/backgrounds/[%w_%-]+%.webp$'))
         if not url then
             return { error = 'invalid' }
         end
-        MySQL.update.await('UPDATE sy_music_lists SET cover=? WHERE id=? AND owner=?', { url, id, owner })
+        MySQL.update.await('UPDATE sy_phone_music_lists SET cover=? WHERE id=? AND owner=?', { url, id, owner })
     elseif id and (action == 'add' or action == 'remove') then
         local row =
-            MySQL.single.await('SELECT songs,revision FROM sy_music_lists WHERE owner=? AND id=?', { owner, id })
+            MySQL.single.await('SELECT songs,revision FROM sy_phone_music_lists WHERE owner=? AND id=?', { owner, id })
         local song = track(data.song)
         if not row or not song then
             return { error = 'invalid' }
@@ -172,7 +172,7 @@ lib.callback.register('SY_SmartPhone:music', function(src, data)
         end
         if
             MySQL.update.await(
-                'UPDATE sy_music_lists SET songs=?,revision=revision+1 WHERE id=? AND owner=? AND revision=?',
+                'UPDATE sy_phone_music_lists SET songs=?,revision=revision+1 WHERE id=? AND owner=? AND revision=?',
                 { json.encode(songs), id, owner, row.revision }
             ) ~= 1
         then

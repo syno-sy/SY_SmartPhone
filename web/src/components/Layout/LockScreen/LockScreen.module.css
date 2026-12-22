@@ -403,3 +403,8 @@
 .lockScreenHomeButton {
   composes: homeIndicator from '../PhoneLayout.module.css';
 }
+
+/* The music card, in line with the notifications under it. */
+.music {
+  margin: 0 calc(10 * var(--u)) calc(14 * var(--u));
+}

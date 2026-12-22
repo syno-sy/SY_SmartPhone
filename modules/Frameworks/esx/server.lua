@@ -15,7 +15,7 @@ function adapter.GetPlayerIdentifier(src)
         if type(xPlayer.identifier) == 'string' and xPlayer.identifier ~= '' then
             return xPlayer.identifier
         end
-        if type(xPlayer.getIdentifier) == 'function' then
+        if IsCallable(xPlayer.getIdentifier) then
             local ok, identifier = pcall(xPlayer.getIdentifier)
             if ok and type(identifier) == 'string' and identifier ~= '' then
                 return identifier
@@ -38,7 +38,7 @@ end
 function adapter.GetPlayerName(src, fallback)
     local xPlayer = ESX.GetPlayerFromId(src)
     if xPlayer then
-        if type(xPlayer.getName) == 'function' then
+        if IsCallable(xPlayer.getName) then
             local ok, name = pcall(xPlayer.getName)
             if ok and type(name) == 'string' and name ~= '' then
                 return name
@@ -108,7 +108,7 @@ function adapter.GetPhoneByIdentifier(identifier)
     return nil
 end
 
-local TABLE_NAME = 'sy_smartphone_data'
+local TABLE_NAME = 'sy_phone_data'
 
 ---@param phone SYPhoneNumber
 ---@return boolean
@@ -176,7 +176,7 @@ local function readPhoneFromPlayer(src, xPlayer)
         local phone = toOptionalString(xPlayer[key], 20)
         if phone then return phone end
     end
-    if type(xPlayer.get) == 'function' then
+    if IsCallable(xPlayer.get) then
         for _, key in ipairs({ 'phone_number', 'phone', 'phoneNumber' }) do
             local ok, val = pcall(xPlayer.get, key)
             if ok then local phone = toOptionalString(val, 20); if phone then return phone end end

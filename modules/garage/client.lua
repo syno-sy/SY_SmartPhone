@@ -58,23 +58,34 @@ function GarageClient.HasDelivery()
   return spawnedVehicle ~= nil and DoesEntityExist(spawnedVehicle)
 end
 
--- Where the car appears: a road node out of sight when a valet drives it over, else next to the player.
----@return table
+---@param point table|vector3
+---@return boolean
+local function clearSpawn(point)
+  local radius = VALET_SPAWN.clearance
+  return not IsAnyVehicleNearPoint(point.x, point.y, point.z, radius)
+    and not IsAnyPedNearPoint(point.x, point.y, point.z, radius)
+end
+
+---@return table?
 function GarageClient.FindSpawnLocation()
-  local ped = cache.ped
-  local coords = GetEntityCoords(ped)
-  if not Config.Valet.ValetDrive then
-    return { x = coords.x, y = coords.y, z = coords.z, h = GetEntityHeading(ped) }
-  end
-  local minDistance = math.random(75, 150)
-  for nth = 1, 60 do
-    local found, position, heading = GetNthClosestVehicleNodeWithHeading(coords.x, coords.y, coords.z, nth, 0, 0, 0)
-    if not found then break end
-    if #(coords - position) >= minDistance then
-      return { x = position.x, y = position.y, z = position.z, h = heading }
+  local origin = GetEntityCoords(cache.ped)
+  local driven = Config.Valet.ValetDrive
+  local range = driven and VALET_SPAWN.driven or VALET_SPAWN.nearby
+  local angle = math.random() * math.pi * 2
+  local radius = driven and (range.min + range.max) / 2 or 0
+  for i = 0, (driven and 11 or 0) do
+    local direction = angle + i * math.pi / 6
+    local x, y = origin.x + math.cos(direction) * radius, origin.y + math.sin(direction) * radius
+    for nth = 1, (driven and 5 or 32) do
+      local found, node, heading = GetNthClosestVehicleNodeWithHeading(x, y, origin.z, nth, 0, 0, 0)
+      if not found then break end
+      local distance = #(origin - node)
+      if distance >= range.min and distance <= range.max and clearSpawn(node) then
+        return { x = node.x, y = node.y, z = node.z, h = heading }
+      end
     end
   end
-  return { x = coords.x, y = coords.y, z = coords.z, h = GetEntityHeading(ped) }
+  return nil
 end
 
 --- Request a valid vehicle model before spawning it.
@@ -142,6 +153,10 @@ local function getVehicle(data)
   end
   local model = loadModel(data.props.model)
   if not model then return nil end
+  if not clearSpawn(data) then
+    SetModelAsNoLongerNeeded(model)
+    return nil
+  end
   local vehicle = CreateVehicle(model, data.x, data.y, data.z, data.h or 0.0, true, false)
   SetModelAsNoLongerNeeded(model)
   return DoesEntityExist(vehicle) and vehicle or nil
@@ -171,19 +186,22 @@ local GIVE_UP_MS = 180000
 
 ---@param driver integer
 ---@param vehicle integer
----@param blip integer
-local function driveToPlayer(driver, vehicle, blip)
+---@return boolean
+local function driveToPlayer(driver, vehicle)
   SetBlockingOfNonTemporaryEvents(driver, true)
   SetPedKeepTask(driver, true)
   SetDriverAbility(driver, 1.0)
   SetDriverAggressiveness(driver, 0.0)
 
+  local arrived = false
   local nextPath, deadline = 0, GetGameTimer() + GIVE_UP_MS
   while GetGameTimer() < deadline and DoesEntityExist(vehicle) and DoesEntityExist(driver) do
     local target = GetEntityCoords(cache.ped)
     local carCoords = GetEntityCoords(vehicle)
-    SetBlipCoords(blip, carCoords.x, carCoords.y, carCoords.z)
-    if #(carCoords - target) <= ARRIVED then break end
+    if #(carCoords - target) <= ARRIVED then
+      arrived = true
+      break
+    end
     if GetGameTimer() >= nextPath then
       local found, node = GetClosestVehicleNode(target.x, target.y, target.z, 1, 3.0, 0)
       if found then target = node end
@@ -198,11 +216,12 @@ local function driveToPlayer(driver, vehicle, blip)
     SetVehicleDoorsLocked(vehicle, 0)
   end
   if DoesEntityExist(driver) then
-    TaskLeaveVehicle(driver, vehicle, 0)
+    if DoesEntityExist(vehicle) then TaskLeaveVehicle(driver, vehicle, 0) end
     Wait(3000)
     TaskWanderStandard(driver, 10.0, 10)
     SetPedAsNoLongerNeeded(driver)
   end
+  return arrived
 end
 
 ---@param data table
@@ -225,7 +244,7 @@ function GarageClient.SpawnAndDeliver(data)
 
   local driver = getDriver(vehicle, data)
   if not driver then
-    TaskWarpPedIntoVehicle(cache.ped, vehicle, -1)
+    SetVehicleDoorsLocked(vehicle, 0)
     phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'valet')
     return
   end
@@ -234,11 +253,16 @@ function GarageClient.SpawnAndDeliver(data)
   local blip = AddBlipForEntity(vehicle)
   SetBlipSprite(blip, 225)
   SetBlipColour(blip, 5)
+  SetBlipRoute(blip, true)
+  SetBlipRouteColour(blip, 5)
   BeginTextCommandSetBlipName('STRING')
   AddTextComponentSubstringPlayerName(Locale.t('valet.title') .. ' - ' .. data.plate)
   EndTextCommandSetBlipName(blip)
 
-  driveToPlayer(driver, vehicle, blip)
-  if DoesBlipExist(blip) then RemoveBlip(blip) end
-  phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'valet')
+  local arrived = driveToPlayer(driver, vehicle)
+  if DoesBlipExist(blip) then
+    SetBlipRoute(blip, false)
+    RemoveBlip(blip)
+  end
+  phoneNotification(Locale.t('valet.title'), Locale.t(arrived and 'valet.vehicleDelivered' or 'valet.requestFailed'), 'valet')
 end

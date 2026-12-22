@@ -1549,6 +1549,7 @@
   "gallery.choose": "Choose Photo",
   "gallery.libraryOnly": "Choose a capture from your gallery or paste its link.",
   "gallery.invalid": "Enter a valid media link.",
+  "gallery.added": "That media is already added.",
   "framez.chooseMedia": "Choose Photo or Video",
   "framez.location": "Share Location",
   "framez.streetHint": "Adds the street you are on",

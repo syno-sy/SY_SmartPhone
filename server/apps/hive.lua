@@ -1,9 +1,9 @@
 -- Hive: community servers with text channels, roles, replies, pins and reactions. An account is a
 -- username with a password; the phones signed in to it get its mentions and replies. Other players
 -- only ever see account ids, usernames and display names, never a phone number.
-local ACCOUNTS, SESSIONS, SERVERS = 'sy_hive_accounts', 'sy_hive_sessions', 'sy_hive_servers'
-local MEMBERS, ROLES, CHANNELS = 'sy_hive_members', 'sy_hive_roles', 'sy_hive_channels'
-local MESSAGES, REACTIONS, READS = 'sy_hive_messages', 'sy_hive_reactions', 'sy_hive_reads'
+local ACCOUNTS, SESSIONS, SERVERS = 'sy_phone_hive_accounts', 'sy_phone_hive_sessions', 'sy_phone_hive_servers'
+local MEMBERS, ROLES, CHANNELS = 'sy_phone_hive_members', 'sy_phone_hive_roles', 'sy_phone_hive_channels'
+local MESSAGES, REACTIONS, READS = 'sy_phone_hive_messages', 'sy_phone_hive_reactions', 'sy_phone_hive_reads'
 local options = Config.Hive
 local NAME_LIMIT, SERVER_LIMIT, CHANNEL_LIMIT, ROLE_LIMIT, PAGE, CODE_LENGTH = 30, 40, 24, 20, 50, 6
 local CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

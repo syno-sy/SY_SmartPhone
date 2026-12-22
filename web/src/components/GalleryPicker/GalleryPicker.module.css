@@ -144,6 +144,31 @@
     opacity: 0.85;
   }
 
+  /* The accent ring sits over the thumbnail, inside the rounded corners. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 calc(2.5 * var(--u)) var(--m-accent);
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+  }
+
+  &[data-selected]::after {
+    opacity: 1;
+  }
+
+  &[data-added] {
+    cursor: default;
+
+    & img,
+    & video {
+      opacity: 0.4;
+    }
+  }
+
   & img,
   & video {
     transition:
@@ -180,8 +205,12 @@
     background-color 0.15s,
     transform 0.15s;
 
-  [data-selected] > & {
+  [data-selected] > &,
+  [data-added] > & {
     background: var(--m-accent);
+  }
+
+  [data-selected] > & {
     transform: scale(1.08);
   }
 }

@@ -37,3 +37,32 @@ function IsVehicleWindowIntact(vehicle, window) end
 ---@param entity integer
 ---@return vector3
 function GetEntityVelocity(entity) end
+
+---@return integer[]
+function GetAllPeds() end
+
+---@param entity integer
+---@return integer
+function GetEntityRoutingBucket(entity) end
+
+---@param blip integer
+---@param enabled boolean
+function SetBlipRoute(blip, enabled) end
+
+---@param blip integer
+---@param colour integer
+function SetBlipRouteColour(blip, colour) end
+
+---@param x number
+---@param y number
+---@param z number
+---@param radius number
+---@return boolean
+function IsAnyVehicleNearPoint(x, y, z, radius) end
+
+---@param x number
+---@param y number
+---@param z number
+---@param radius number
+---@return boolean
+function IsAnyPedNearPoint(x, y, z, radius) end

@@ -1,10 +1,10 @@
 local callStates = {}
 local activeCalls = {}
-local DEFAULT_RECENT_CALLS_TABLE = 'sy_smartphone_recent_calls'
+local DEFAULT_RECENT_CALLS_TABLE = 'sy_phone_recent_calls'
 local RECENT_CALLS_TABLE = DEFAULT_RECENT_CALLS_TABLE
 local RECENT_CALLS_STORAGE = 'legacy'
 local RECENT_CALLS_COLUMNS = {}
-local CONTACTS_TABLE = 'sy_smartphone_contacts'
+local CONTACTS_TABLE = 'sy_phone_contacts'
 local CONTACT_NAME_MAX_LENGTH = 50
 local CONTACT_PHONE_MAX_LENGTH = 50
 
@@ -1153,7 +1153,7 @@ end)
 
 -- Voicemail -------------------------------------------------------------------
 
-local VOICEMAIL_TABLE = 'sy_smartphone_voicemails'
+local VOICEMAIL_TABLE = 'sy_phone_voicemails'
 local VOICEMAIL_AUDIO_LIMIT = 400000 -- base64 characters, about 60 s of webm/opus
 local MAX_VOICEMAIL_SECONDS = Config.Voicemail.MaxSeconds
 

@@ -335,7 +335,7 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     ---@param sql string
     ---@return table[]
     MySQL.query.await=function(sql)
-        if sql:find('SELECT %* FROM sy_bill_schedules') then return schedules end
+        if sql:find('SELECT %* FROM sy_phone_bill_schedules') then return schedules end
         if sql:find('FROM players') or sql:find('FROM users') then
             assert(sql:find(esx and 'FROM users' or 'FROM players'))
             return {{identifier='char1'}}

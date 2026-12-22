@@ -30,8 +30,13 @@ RegisterNUICallback('requestVehicle', function(data, cb)
     return
   end
 
+  local spawn = GarageClient.FindSpawnLocation()
+  if not spawn then
+    cb({ ok = false, error = 'valet.tooFar' })
+    return
+  end
   local plate = type(data) == 'table' and data.plate or nil
-  local ok, result = pcall(lib.callback.await, 'valet:requestVehicle', false, plate, GarageClient.FindSpawnLocation())
+  local ok, result = pcall(lib.callback.await, 'valet:requestVehicle', false, plate, spawn)
   if not ok or type(result) ~= 'table' then
     cb({ ok = false })
     return

@@ -57,8 +57,7 @@ export function Chats({ open, go }: { open: (m: Match) => void; go: (tab: string
           <Stack align="center" gap={u(8)} mt={u(80)} ta="center">
             <Icon
               icon="solar:chat-round-dots-bold"
-              width={u(48)}
-              style={{ color: 'var(--sp-pink)' }}
+              className={css.emptyIcon}
               aria-hidden="true"
             />
             <Text fw={700}>{t('sparkd.matches.emptyTitle')}</Text>

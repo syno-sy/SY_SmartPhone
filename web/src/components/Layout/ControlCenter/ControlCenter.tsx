@@ -4,6 +4,7 @@ import { useEscapeClose } from '../../../hooks/useEscapeClose';
 import { usePhoneTime } from '../../../hooks/usePhoneTime';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { setBrightness } from '../../../stores/brightness';
+import { musicControls, useMusicActive } from '../../../stores/nowPlaying';
 import {
   updatePhoneUiConfig,
   usePhoneUiConfigStore,
@@ -11,6 +12,7 @@ import {
 } from '../../../stores/phoneUiConfig';
 import { toggleTorch, useTorch } from '../../../stores/torch';
 import { PhoneNumber } from '../../PhoneNumber';
+import { MusicBar } from '../MusicBar';
 import classes from './ControlCenter.module.css';
 
 const TOGGLES: { id: keyof QuickControls; label: string; icon: string; tone: string }[] = [
@@ -95,6 +97,7 @@ export function ControlCenter({ opened, onClose, battery, charging, locked }: Co
   const { setColorScheme } = useMantineColorScheme();
   const { quickControls, brightness, volume, darkMode, phoneAccount } = usePhoneUiConfigStore();
   const torchOn = useTorch();
+  const musicActive = useMusicActive();
   const { timeLabel, dateLabel } = usePhoneTime();
   useEscapeClose(opened, onClose);
 
@@ -167,6 +170,20 @@ export function ControlCenter({ opened, onClose, battery, charging, locked }: Co
                 </UnstyledButton>
               ))}
             </section>
+
+            {musicActive && (
+              <MusicBar
+                className={classes.music}
+                onOpen={
+                  locked
+                    ? undefined
+                    : () => {
+                        onClose();
+                        musicControls()?.open();
+                      }
+                }
+              />
+            )}
 
             <section className={classes.bars}>
               <Bar

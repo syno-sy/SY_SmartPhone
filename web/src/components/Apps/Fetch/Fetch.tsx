@@ -18,6 +18,7 @@ import { useStackNav } from '../../../hooks/useStackNav';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { settings } from '../../../publicConfig';
+import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { CALL_GRADIENT, MESSAGE_GRADIENT, phoneLength as u } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
@@ -164,6 +165,21 @@ const blank = (): Draft => ({
   calls: true,
   messages: true,
 });
+
+function SellerAvatar({ item, size }: { item: Post; size: number }) {
+  const { phoneAccount } = usePhoneUiConfigStore();
+  const photo = item.mine ? phoneAccount.avatar : item.avatar;
+  return (
+    <Avatar
+      src={photo?.trim() || settings.defaultProfilePhoto}
+      radius="xl"
+      size={u(size)}
+      className={css.avatar}
+    >
+      {item.seller.charAt(0)}
+    </Avatar>
+  );
+}
 
 export default function Fetch() {
   const { t } = useLocales();
@@ -333,9 +349,7 @@ export default function Fetch() {
           </Text>
         </UnstyledButton>
         <Group className={css.postFoot} wrap="nowrap" gap={u(10)}>
-          <Avatar src={item.avatar} radius="xl" size={u(40)} className={css.avatar}>
-            {item.seller.charAt(0)}
-          </Avatar>
+          <SellerAvatar item={item} size={40} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <Text fw={700} fz={u(14.5)} truncate>
               {item.seller}
@@ -611,9 +625,7 @@ export default function Fetch() {
           </div>
           <div className={css.group}>
             <Group gap={u(12)} wrap="nowrap">
-              <Avatar src={item.avatar} radius="xl" size={u(48)} className={css.avatar}>
-                {item.seller.charAt(0)}
-              </Avatar>
+              <SellerAvatar item={item} size={48} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Text c="dimmed" fz={u(12)} fw={600}>
                   {t('fetch.seller')}
@@ -728,7 +740,7 @@ export default function Fetch() {
                   gradient={MESSAGE_GRADIENT}
                   mb={u(8)}
                 >
-                  <Icon icon="solar:gallery-add-bold" width={u(30)} />
+                  <Icon icon="solar:gallery-add-bold" style={{ fontSize: u(30) }} />
                 </ThemeIcon>
                 <Text fw={650} fz={u(16)} c="inherit">
                   {t('fetch.addPhotos')}
@@ -851,6 +863,7 @@ export default function Fetch() {
         <GalleryPicker
           imagesOnly
           max={options.maxPhotos - draft.photos.length}
+          exclude={draft.photos}
           onClose={() => setPicking(false)}
           onAdd={(items) => {
             setDraft({ ...draft, photos: [...draft.photos, ...items.map((i) => i.src)] });

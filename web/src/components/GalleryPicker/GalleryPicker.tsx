@@ -15,7 +15,8 @@ export type PickerItem = { id: string; src: string; type: 'image' | 'video' };
 
 /**
  * "Choose Media" sheet: the Photos library (All / Photos / Videos), a pasted
- * URL, and numbered multi-select up to `max` items.
+ * URL, and numbered multi-select up to `max` items. `exclude` lists the sources the caller
+ * already holds: they show as added and cannot be picked again.
  */
 export function GalleryPicker({
   max = 1,
@@ -23,6 +24,7 @@ export function GalleryPicker({
   imagesOnly = false,
   library,
   libraryOnly = false,
+  exclude,
   onAdd,
   onClose,
 }: {
@@ -31,6 +33,7 @@ export function GalleryPicker({
   imagesOnly?: boolean;
   library?: PickerItem[];
   libraryOnly?: boolean;
+  exclude?: string[];
   onAdd: (items: PickerItem[]) => void;
   onClose: () => void;
 }) {
@@ -39,7 +42,7 @@ export function GalleryPicker({
   const [loading, setLoading] = useState(!library && media.length === 0);
   const [tab, setTab] = useState<'all' | 'image' | 'video'>('all');
   const [url, setUrl] = useState('');
-  const [urlError, setUrlError] = useState(false);
+  const [urlError, setUrlError] = useState<'' | 'invalid' | 'added'>('');
   const [extra, setExtra] = useState<PickerItem[]>([]);
   const [selected, setSelected] = useState<PickerItem[]>([]);
   const { close: closeSheet, sheetProps } = useMountedSheet(onClose);
@@ -63,27 +66,30 @@ export function GalleryPicker({
     return [...extra, ...available].filter((item) => tab === 'all' || item.type === tab);
   }, [extra, media, tab, library, imagesOnly]);
 
+  // By source too: the library can list one file twice, and the caller holds sources.
+  const taken = useMemo(() => new Set((exclude ?? []).map(ensureSecureUrl)), [exclude]);
+  const same = (a: PickerItem, b: PickerItem) => a.id === b.id || a.src === b.src;
+
   const toggle = (item: PickerItem) =>
     setSelected((current) => {
-      if (current.some((s) => s.id === item.id)) return current.filter((s) => s.id !== item.id);
+      if (taken.has(item.src)) return current;
+      if (current.some((s) => same(s, item))) return current.filter((s) => !same(s, item));
       if (current.length >= max) return current;
       return [...current, item];
     });
 
   const addUrl = () => {
     const value = url.trim();
-    if (!/^https?:\/\/\S+$/i.test(value)) {
-      setUrlError(true);
-      return;
-    }
+    if (!/^https?:\/\/\S+$/i.test(value)) return setUrlError('invalid');
+    if (taken.has(ensureSecureUrl(value))) return setUrlError('added');
     if (library || libraryOnly) {
       const match = (library ?? media).find(
         (item) => ensureSecureUrl(item.src) === ensureSecureUrl(value)
       );
-      if (!match || (imagesOnly && match.type !== 'image')) return setUrlError(true);
+      if (!match || (imagesOnly && match.type !== 'image')) return setUrlError('invalid');
       return close(() => onAdd([match]));
     }
-    if (imagesOnly && isVideoUrl(value)) return setUrlError(true);
+    if (imagesOnly && isVideoUrl(value)) return setUrlError('invalid');
     const item: PickerItem = {
       id: `url:${value}`,
       src: value,
@@ -92,7 +98,7 @@ export function GalleryPicker({
     if (immediate) return close(() => onAdd([item]));
     setExtra((current) => (current.some((c) => c.id === item.id) ? current : [item, ...current]));
     setSelected((current) =>
-      current.some((s) => s.id === item.id) || current.length >= max ? current : [...current, item]
+      current.some((s) => same(s, item)) || current.length >= max ? current : [...current, item]
     );
     setUrl('');
   };
@@ -158,7 +164,7 @@ export function GalleryPicker({
           placeholder={t('message.pasteImageUrl')}
           onChange={(event) => {
             setUrl(event.currentTarget.value);
-            setUrlError(false);
+            setUrlError('');
           }}
         />
         <UnstyledButton type="submit" className={classes.pickerUrlAdd} disabled={!url.trim()}>
@@ -168,7 +174,13 @@ export function GalleryPicker({
 
       {urlError && (
         <Text c="red" px={u(16)} fz={u(12)} role="alert">
-          {t(library ? 'gallery.libraryOnly' : 'gallery.invalid')}
+          {t(
+            urlError === 'added'
+              ? 'gallery.added'
+              : library
+                ? 'gallery.libraryOnly'
+                : 'gallery.invalid'
+          )}
         </Text>
       )}
       {!imagesOnly && (
@@ -196,12 +208,15 @@ export function GalleryPicker({
         ) : (
           <div className={classes.galleryGrid}>
             {items.map((item, index) => {
-              const order = selected.findIndex((s) => s.id === item.id);
+              const order = selected.findIndex((s) => same(s, item));
+              const added = taken.has(item.src);
               return (
                 <UnstyledButton
                   key={item.id}
                   className={classes.galleryItem}
                   data-selected={order >= 0 || undefined}
+                  data-added={added || undefined}
+                  disabled={added}
                   aria-label={t(
                     item.type === 'image' ? 'photos.imageThumbnail' : 'photos.videoThumbnail',
                     { number: index + 1 }
@@ -219,7 +234,15 @@ export function GalleryPicker({
                     </span>
                   )}
                   {!immediate && (
-                    <span className={classes.galleryCheck}>{order >= 0 ? order + 1 : ''}</span>
+                    <span className={classes.galleryCheck}>
+                      {added ? (
+                        <Icon icon="solar:check-read-linear" />
+                      ) : order >= 0 ? (
+                        order + 1
+                      ) : (
+                        ''
+                      )}
+                    </span>
                   )}
                 </UnstyledButton>
               );

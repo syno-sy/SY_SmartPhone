@@ -268,6 +268,7 @@ export default function Compose({
       {gallery && (
         <GalleryPicker
           max={5 - files.length}
+          exclude={files.map((file) => file.src)}
           onClose={() => setGallery(false)}
           onAdd={(items) =>
             setFiles((current) =>

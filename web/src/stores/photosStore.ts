@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useNuiEvent } from '../hooks/useNuiEvent';
 import { fetchNui } from '../utils/fetchNui';
+import { isEnvBrowser } from '../utils/misc';
 
 export type MediaType = 'image' | 'video';
 export type MediaSource = 'camera' | 'messages' | 'instagram' | 'other';
@@ -165,9 +166,24 @@ export async function addMediaByUrl(url: string, type: MediaType): Promise<boole
   const result = await fetchNui<{ ok?: boolean }>(
     'photos:addMediaByUrl',
     { url: url.trim(), type },
-    { ok: false }
+    { ok: import.meta.env.DEV }
   );
-  return result?.ok === true;
+  if (result?.ok !== true) return false;
+  // In game Lua pushes the new library; the browser preview has no Lua, so add it here.
+  if (isEnvBrowser())
+    setStateFromBackend({
+      media: [
+        {
+          id: crypto.randomUUID(),
+          src: url.trim(),
+          type,
+          source: 'other',
+          createdAt: new Date().toISOString(),
+        },
+        ...state.media,
+      ],
+    });
+  return true;
 }
 
 export type NearbyPlayer = { serverId: number; name: string };

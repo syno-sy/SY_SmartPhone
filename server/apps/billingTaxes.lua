@@ -56,10 +56,10 @@ local function sync(kind)
     local minutes = defaults[prefix .. 'Hours'] * 60 + defaults[prefix .. 'Minutes']
     local amount = defaults[prefix .. 'Amount']
     if not enabled(kind) or minutes < 1 or amount < 1 then
-        MySQL.update.await('DELETE FROM sy_bill_schedules WHERE system_key=?',{kind})
+        MySQL.update.await('DELETE FROM sy_phone_bill_schedules WHERE system_key=?',{kind})
         return
     end
-    MySQL.query.await([[INSERT INTO sy_bill_schedules (system_key,kind,reason,amount,minutes,next_run)
+    MySQL.query.await([[INSERT INTO sy_phone_bill_schedules (system_key,kind,reason,amount,minutes,next_run)
         VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE amount=VALUES(amount),
         next_run=IF(minutes=VALUES(minutes),next_run,VALUES(next_run)), minutes=VALUES(minutes)]],
         {kind,kind,kind .. ' tax',amount,minutes,os.time()+minutes*60})
@@ -78,14 +78,14 @@ local function generate(rule)
     for owner, count in pairs(recipients(rule.kind)) do
         batch[#batch+1] = {
             query = [[INSERT INTO sy_phone_bills (owner,issuer,reason,amount,issued,deadline,tax,cycle_key)
-                SELECT ?, 'State', reason, amount * ?, ?, ?, 1, ? FROM sy_bill_schedules
+                SELECT ?, 'State', reason, amount * ?, ?, ?, 1, ? FROM sy_phone_bill_schedules
                 WHERE id=? AND next_run=? ON DUPLICATE KEY UPDATE cycle_key=cycle_key]],
             values = {owner,count,now,now+cfg.OverdueDate*86400,cycle .. owner,rule.id,rule.next_run}
         }
         if #batch == 100 then flush() end
     end
     flush()
-    MySQL.update.await('UPDATE sy_bill_schedules SET next_run=? WHERE id=? AND next_run=?',
+    MySQL.update.await('UPDATE sy_phone_bill_schedules SET next_run=? WHERE id=? AND next_run=?',
         {now+rule.minutes*60, rule.id,rule.next_run})
 end
 
@@ -95,7 +95,7 @@ CreateThread(function()
         local ok, err = pcall(function()
             sync('Vehicle')
             sync('Property')
-            for _, rule in ipairs(MySQL.query.await('SELECT * FROM sy_bill_schedules WHERE next_run<=UNIX_TIMESTAMP()')) do
+            for _, rule in ipairs(MySQL.query.await('SELECT * FROM sy_phone_bill_schedules WHERE next_run<=UNIX_TIMESTAMP()')) do
                 local success, message = pcall(generate,rule)
                 if not success then print('[Billing tax] ' .. tostring(message)) end
             end

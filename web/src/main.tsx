@@ -7,6 +7,7 @@ import '../font/RobotoFonts/Roboto.css';
 // Mantine: drawers sized to the game window and padded rows lost their padding.
 import '@mantine/core/styles.layer.css';
 import './index.css';
+import './utils/smoothWheel';
 
 import { addCollection, type IconifyJSON } from '@iconify/react';
 import { MantineProvider, v8CssVariablesResolver } from '@mantine/core';

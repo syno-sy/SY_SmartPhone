@@ -355,7 +355,7 @@ function Framework.GetIdentity(src)
             nationality = ToOptionalString(info.nationality, 40),
         }
     end
-    if type(player.get) ~= 'function' then
+    if not IsCallable(player.get) then
         return
     end
     local sex = player.get('sex')

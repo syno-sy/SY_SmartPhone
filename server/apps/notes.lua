@@ -25,16 +25,16 @@ end
 ---@return number?
 local function insertNote(identifier, title, body, updatedAt)
     return MySQL.insert.await([[
-        INSERT INTO `sy_smartphone_notes` (`identifier`, `title`, `body`, `updatedAt`)
+        INSERT INTO `sy_phone_notes` (`identifier`, `title`, `body`, `updatedAt`)
         SELECT ?, ?, ?, ? FROM (
-            SELECT COUNT(*) AS `total` FROM `sy_smartphone_notes` WHERE `identifier` = ?
+            SELECT COUNT(*) AS `total` FROM `sy_phone_notes` WHERE `identifier` = ?
         ) AS `owned` WHERE `owned`.`total` < ?
     ]], { identifier, title, body, updatedAt, identifier, MAX_NOTES })
 end
 
 MySQL.ready(function()
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `sy_smartphone_notes` (
+        CREATE TABLE IF NOT EXISTS `sy_phone_notes` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `identifier` VARCHAR(64) NOT NULL,
             `title` VARCHAR(120) NOT NULL,
@@ -54,7 +54,7 @@ lib.callback.register('sy_smartphone:notes:list', function(player)
     if not identifier then return { ok = false } end
 
     local notes = MySQL.query.await([[
-        SELECT `id`, `title`, `body`, `updatedAt` FROM `sy_smartphone_notes`
+        SELECT `id`, `title`, `body`, `updatedAt` FROM `sy_phone_notes`
         WHERE `identifier` = ? ORDER BY `updatedAt` DESC, `id` DESC LIMIT ?
     ]], { identifier, MAX_NOTES })
     if not notes or SySmartPhone.PhoneOwner(player) ~= identifier then return { ok = false } end
@@ -87,7 +87,7 @@ lib.callback.register('sy_smartphone:notes:save', function(player, data)
         if not id or id == 0 then return { ok = false } end
     else
         local affected = MySQL.update.await([[
-            UPDATE `sy_smartphone_notes` SET `title` = ?, `body` = ?, `updatedAt` = ?
+            UPDATE `sy_phone_notes` SET `title` = ?, `body` = ?, `updatedAt` = ?
             WHERE `identifier` = ? AND `id` = ?
         ]], { title, body, updatedAt, identifier, id })
         if affected ~= 1 then return { ok = false } end
@@ -106,7 +106,7 @@ lib.callback.register('sy_smartphone:notes:delete', function(player, data)
     local id = noteId(data.id)
     if not id then return { ok = false } end
 
-    local affected = MySQL.update.await('DELETE FROM `sy_smartphone_notes` WHERE `identifier` = ? AND `id` = ?', {
+    local affected = MySQL.update.await('DELETE FROM `sy_phone_notes` WHERE `identifier` = ? AND `id` = ?', {
         identifier, id,
     })
     return { ok = affected == 1 }
@@ -123,7 +123,7 @@ lib.callback.register('sy_smartphone:notes:share', function(player, data)
     local target = tonumber(data.targetServerId)
     if not id or not target or not CanShareWith(player, target) then return { ok = false } end
 
-    local note = MySQL.single.await('SELECT `title`, `body` FROM `sy_smartphone_notes` WHERE `identifier` = ? AND `id` = ?', {
+    local note = MySQL.single.await('SELECT `title`, `body` FROM `sy_phone_notes` WHERE `identifier` = ? AND `id` = ?', {
         identifier, id,
     })
     if not note then return { ok = false } end

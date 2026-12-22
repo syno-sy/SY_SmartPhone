@@ -3,7 +3,7 @@ local failed = { error = 'failed' }
 
 MySQL.ready(function()
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS sy_service_tickets (
+        CREATE TABLE IF NOT EXISTS sy_phone_service_tickets (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, job VARCHAR(64) NOT NULL,
             owner VARCHAR(100) NOT NULL, customer VARCHAR(100) NOT NULL, phone VARCHAR(50) NOT NULL,
             description TEXT NOT NULL, x DOUBLE, y DOUBLE, handler VARCHAR(100),
@@ -13,7 +13,7 @@ MySQL.ready(function()
         ) CHARACTER SET utf8mb4
     ]])
     MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS sy_service_reviews (
+        CREATE TABLE IF NOT EXISTS sy_phone_service_reviews (
             id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, job VARCHAR(64) NOT NULL,
             owner VARCHAR(100) NOT NULL, author VARCHAR(100) NOT NULL,
             stars TINYINT NOT NULL, body TEXT NOT NULL, UNIQUE KEY rating (job, owner)
@@ -67,7 +67,7 @@ local function directory(src, staff)
         team[#team+1] = { name = SySmartPhone.GetPlayerName(id),
             phone = id ~= src and p.calls and SySmartPhone.GetPhoneBySource(id) or nil }
     end)
-    for _, row in ipairs(MySQL.query.await('SELECT job, AVG(stars) AS rating, COUNT(*) AS total FROM sy_service_reviews GROUP BY job')) do
+    for _, row in ipairs(MySQL.query.await('SELECT job, AVG(stars) AS rating, COUNT(*) AS total FROM sy_phone_service_reviews GROUP BY job')) do
         if list[row.job] then
             list[row.job].rating = tonumber(row.rating)
             list[row.job].total = tonumber(row.total)
@@ -110,11 +110,11 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         local params = data.team and { job } or { job, owner }
         return { tickets = MySQL.query.await([[
             SELECT id, customer, description, status, handler, UNIX_TIMESTAMP(created) AS created
-            FROM sy_service_tickets WHERE ]] .. filter .. ' ORDER BY id DESC LIMIT 100', params) }
+            FROM sy_phone_service_tickets WHERE ]] .. filter .. ' ORDER BY id DESC LIMIT 100', params) }
     end
     if action == 'reviews' then
         return { reviews = MySQL.query.await([[
-            SELECT id, author, stars, body, owner = ? AS mine FROM sy_service_reviews
+            SELECT id, author, stars, body, owner = ? AS mine FROM sy_phone_service_reviews
             WHERE job = ? ORDER BY mine DESC, id DESC LIMIT 100
         ]], { owner, job }) }
     end
@@ -123,7 +123,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         if not id then return failed end
         local ticket = MySQL.single.await([[
             SELECT id, customer, description, status, handler, x, y, messages, owner = ? AS mine,
-            UNIX_TIMESTAMP(created) AS created FROM sy_service_tickets WHERE id = ? AND job = ?
+            UNIX_TIMESTAMP(created) AS created FROM sy_phone_service_tickets WHERE id = ? AND job = ?
             AND (owner = ? OR ? = 1)
         ]], { owner, id, job, owner, authorized and 1 or 0 })
         if not ticket then return failed end
@@ -141,7 +141,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         return { ok = true }
     end
     if action == 'remove' and id then
-        MySQL.update.await('DELETE FROM sy_service_reviews WHERE job = ? AND id = ? AND owner = ?', {job, id, owner})
+        MySQL.update.await('DELETE FROM sy_phone_service_reviews WHERE job = ? AND id = ? AND owner = ?', {job, id, owner})
         return { ok = true }
     end
     local name = SySmartPhone.GetPlayerName(src)
@@ -151,7 +151,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         local stars = tonumber(data.stars)
         if not stars or stars % 1 ~= 0 or stars < 1 or stars > 5 then return failed end
         MySQL.update.await([[
-            INSERT INTO sy_service_reviews (job, owner, author, stars, body) VALUES (?, ?, ?, ?, ?)
+            INSERT INTO sy_phone_service_reviews (job, owner, author, stars, body) VALUES (?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE stars = VALUES(stars), body = VALUES(body), author = VALUES(author)
         ]], { job, owner, name, stars, body })
         return { ok = true }
@@ -161,7 +161,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         if not phone then return failed end
         local coords = data.location == true and GetEntityCoords(GetPlayerPed(src))
         local ticket = MySQL.insert.await([[
-            INSERT INTO sy_service_tickets (job, owner, customer, phone, description, messages, x, y)
+            INSERT INTO sy_phone_service_tickets (job, owner, customer, phone, description, messages, x, y)
             VALUES (?, ?, ?, ?, ?, '[]', NULLIF(?, ''), NULLIF(?, ''))
         ]], { job, owner, name, phone, body,
             coords and tostring(coords.x) or '', coords and tostring(coords.y) or '' })
@@ -170,16 +170,16 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         return { id = ticket }
     end
     if not id or (action ~= 'close' and action ~= 'reply') then return failed end
-    local ticket = MySQL.single.await('SELECT owner, phone FROM sy_service_tickets WHERE id = ? AND job = ?', {id, job})
+    local ticket = MySQL.single.await('SELECT owner, phone FROM sy_phone_service_tickets WHERE id = ? AND job = ?', {id, job})
     if not ticket or (ticket.owner ~= owner and not authorized) then return failed end
     local agent = ticket.owner ~= owner
     local changed
     if action == 'close' then
-        changed = MySQL.update.await("UPDATE sy_service_tickets SET status = 'closed' WHERE id = ? AND status <> 'closed'", { id })
+        changed = MySQL.update.await("UPDATE sy_phone_service_tickets SET status = 'closed' WHERE id = ? AND status <> 'closed'", { id })
         body = Locale.t('services.closed')
     elseif body ~= '' then
         changed = MySQL.update.await([[
-            UPDATE sy_service_tickets SET messages = JSON_ARRAY_APPEND(messages, '$',
+            UPDATE sy_phone_service_tickets SET messages = JSON_ARRAY_APPEND(messages, '$',
                 JSON_OBJECT('author', ?, 'body', ?, 'staff', ?, 'created', UNIX_TIMESTAMP())),
                 handler = IF(?, ?, handler), status = IF(?, 'progress', status)
             WHERE id = ? AND status <> 'closed'
