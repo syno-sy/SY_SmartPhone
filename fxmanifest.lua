@@ -7,7 +7,7 @@ games {
 
 description "SY_SmartPhone - A modern smartphone system for FiveM servers. This resource provides a fully functional smartphone interface with various apps and features, enhancing the roleplay experience for players."
 author "SYNO"
-version '1.0.0'
+version '1.0.1'
 
 lua54 'yes'
 
