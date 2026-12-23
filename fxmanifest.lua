@@ -5,7 +5,7 @@ games {
   "rdr3"
 }
 
-description "React + Mantine Boilerplate"
+description "SY_SmartPhone - A modern smartphone system for FiveM servers. This resource provides a fully functional smartphone interface with various apps and features, enhancing the roleplay experience for players."
 author "SYNO"
 version '1.0.0'
 

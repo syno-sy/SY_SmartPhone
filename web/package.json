@@ -1,9 +1,11 @@
 {
-  "name": "sy-phone",
+  "name": "sy-smartphone",
+  "author": "SYNO",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "release": "node scripts/release.mjs",
     "dev": "vite",
     "start:game": "vite build --watch",
     "build": "tsc && vite build",
