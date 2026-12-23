@@ -9,6 +9,7 @@ RegisterNUICallback('getVehicles', function(_, cb)
   local ok, cars = pcall(lib.callback.await, 'valet:getVehicles', false)
   local uiVehicles = GarageClient.EnrichVehicles(ok and type(cars) == 'table' and cars or {})
   SendNUIMessage({ action = 'setVehicles', data = uiVehicles })
+  SendNUIMessage({ action = 'valetDelivery', data = GarageClient.Delivery() or false })
   cb({ ok = ok })
 end)
 
@@ -65,6 +66,26 @@ RegisterNUICallback('trackVehicle', function(data, cb)
 
   notify(Locale.t('valet.couldNotLocate'), true)
   cb({ ok = true, found = false })
+end)
+
+---@param data table
+---@param cb SYNuiReply
+RegisterNUICallback('returnVehicle', function(data, cb)
+  local plate = type(data) == 'table' and data.plate or nil
+  local ok, result = pcall(lib.callback.await, 'valet:returnVehicle', false, plate)
+  cb(ok and type(result) == 'table' and result or { ok = false })
+end)
+
+---@param data table
+---@param cb SYNuiReply
+RegisterNUICallback('cancelDelivery', function(data, cb)
+  local plate = type(data) == 'table' and data.plate or nil
+  if type(plate) ~= 'string' or not GarageClient.CancelDelivery(plate) then
+    cb({ ok = false })
+    return
+  end
+  local ok, result = pcall(lib.callback.await, 'valet:cancelDelivery', false, plate)
+  cb(ok and type(result) == 'table' and result or { ok = false })
 end)
 
 ---@param msg string

@@ -46,7 +46,8 @@ function appOf(eventName: string): string | null {
   if (eventName === 'hive:request') return 'hive';
   if (eventName.startsWith('voicememo:')) return 'voicememo';
   if (/^(CallContact|phone:addToCall|phone:leaveVoicemail)$/.test(eventName)) return 'phone';
-  if (/^(getVehicles|requestVehicle|trackVehicle)$/.test(eventName)) return 'valet';
+  if (/^(getVehicles|requestVehicle|trackVehicle|returnVehicle|cancelDelivery)$/.test(eventName))
+    return 'valet';
   return null;
 }
 

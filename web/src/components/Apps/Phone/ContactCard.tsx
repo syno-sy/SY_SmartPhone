@@ -46,7 +46,7 @@ export default function ContactCard({
       </div>
 
       <div className={classes.hero}>
-        <MessageAvatar name={title} size={104} />
+        <MessageAvatar name={title} src={contact?.avatar} size={104} />
         <span className={classes.heroName}>
           <PhoneNumber value={title} />
         </span>

@@ -16,6 +16,8 @@ export type Staff = { job: string; available: boolean; duty: boolean; calls: boo
 export type Review = { id: number; author: string; body: string; stars: number; mine: number };
 export type Ticket = {
   id: number;
+  /** Set on your own requests, which span every business. */
+  job?: string;
   customer: string;
   description: string;
   created: number;
@@ -30,6 +32,7 @@ export type Thread = Ticket &
 export type Request = {
   action:
     | 'list'
+    | 'mine'
     | 'preferences'
     | 'reviews'
     | 'review'

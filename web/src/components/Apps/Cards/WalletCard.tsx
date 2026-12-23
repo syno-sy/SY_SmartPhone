@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Icon } from '@iconify/react';
 import { Avatar } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { settings } from '../../../publicConfig';
 import { PhoneNumber } from '../../PhoneNumber';
 import { holderName, type Card } from './api';
 import css from './Cards.module.css';
@@ -58,6 +59,27 @@ function initials(name: string) {
     .join('');
 }
 
+/** Decorative bars drawn from a code: the same code always gives the same bars. Nothing scans them. */
+function Barcode({ value, className }: { value: string; className?: string }) {
+  const bars: [number, number][] = [];
+  let x = 0;
+  for (const char of value + value) {
+    const code = char.charCodeAt(0);
+    for (let bit = 0; bit < 4; bit++) {
+      const width = (code >> bit) & 1 ? 2 : 1;
+      if (bit % 2 === 0) bars.push([x, width]);
+      x += width;
+    }
+  }
+  return (
+    <svg className={className} viewBox={`0 0 ${x} 1`} preserveAspectRatio="none" aria-hidden>
+      {bars.map(([left, width]) => (
+        <rect key={left} x={left} width={width} height={1} />
+      ))}
+    </svg>
+  );
+}
+
 /** One card, drawn like the physical card or pass it stands for. */
 export function WalletCard({ card }: { card: Card }) {
   const { t } = useLocales();
@@ -70,7 +92,12 @@ export function WalletCard({ card }: { card: Card }) {
   } as CSSProperties;
   const name = card.type === 'business_card' ? card.name || '' : holderName(card.holder);
   const photo = (
-    <Avatar className={css.photo} src={card.photo} radius="md" alt="">
+    <Avatar
+      className={css.photo}
+      src={card.photo || settings.defaultProfilePhoto}
+      radius="md"
+      alt=""
+    >
       {initials(name)}
     </Avatar>
   );
@@ -104,7 +131,12 @@ export function WalletCard({ card }: { card: Card }) {
           ) : (
             <span />
           )}
-          {card.code && <span className={css.code}>{card.code}</span>}
+          {card.code && (
+            <span className={css.passCode}>
+              <Barcode className={css.barcode} value={card.code} />
+              <span className={css.code}>{card.code}</span>
+            </span>
+          )}
         </div>
       </div>
     );
@@ -130,27 +162,49 @@ export function WalletCard({ card }: { card: Card }) {
       </div>
     );
 
+  const fields: [string, string | undefined][] = [
+    [t('cards.dobShort'), card.holder?.dob],
+    [t('cards.gender'), card.holder?.gender && t(`cards.${card.holder.gender}`)],
+    [t('cards.height'), card.holder?.height ? `${card.holder.height} cm` : undefined],
+    [t('cards.nationality'), card.holder?.nationality],
+  ];
   return (
-    <div className={css.card} data-kind={card.type} style={style}>
-      <div className={css.cardTop}>
-        <span className={css.cardKicker}>{t('cards.state')}</span>
+    <div className={css.card} data-kind={card.type} data-document style={style}>
+      <div className={css.docBand}>
+        <span className={css.cardKicker}>
+          <Icon icon="solar:shield-star-bold" aria-hidden />
+          {t('cards.state')}
+        </span>
         <span className={css.cardType}>{title}</span>
       </div>
       <div className={css.identity}>
         {photo}
         <div className={css.fields}>
           <span className={css.cardTitle}>{name || t('cards.unknown')}</span>
-          {card.holder?.dob && (
-            <span className={css.cardLine}>
-              {t('cards.dob')} · {card.holder.dob}
-            </span>
-          )}
+          <div className={css.fieldGrid}>
+            {fields.map(([label, value]) =>
+              value ? (
+                <span key={label} className={css.field}>
+                  <small>{label}</small>
+                  {value}
+                </span>
+              ) : null
+            )}
+          </div>
           {card.number && (
-            <span className={css.cardLine}>
-              {t('cards.number')} · <span className={css.code}>{card.number}</span>
+            <span className={css.field}>
+              <small>{t('cards.number')}</small>
+              <span className={css.code}>{card.number}</span>
             </span>
           )}
         </div>
+        <span className={css.seal} aria-hidden>
+          <Icon icon="solar:star-shine-bold" />
+        </span>
+      </div>
+      <div className={css.docFoot}>
+        <span className={css.signature}>{name}</span>
+        {card.number && <Barcode className={css.barcode} value={card.number} />}
       </div>
     </div>
   );

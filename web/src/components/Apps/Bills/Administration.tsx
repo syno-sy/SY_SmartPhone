@@ -6,6 +6,7 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { lpx } from '../../../theme/theme';
+import { demoUsers } from '../../../utils/demoUser';
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 import OffsetSegmentedControl from '../../OffsetSegmentedControl/OffsetSegmentedControl';
@@ -76,8 +77,8 @@ const seconds = () => Math.floor(Date.now() / 1000);
 const sample = {
   id: 22,
   issuer: 'Benny’s',
-  employee: 'Taylor Reed',
-  customer: 'Riya Patel',
+  employee: demoUsers.taylor.name,
+  customer: demoUsers.riya.name,
   reason: 'Service',
   amount: 800,
   vat: 120,
@@ -89,10 +90,10 @@ const previews: Partial<Record<Mode, Data>> = {};
 function preview(mode: Mode): Data {
   return {
     ok: true,
-    title: mode === 'company' ? 'Benny’s' : 'Taylor Reed',
+    title: mode === 'company' ? 'Benny’s' : demoUsers.taylor.name,
     people: [
-      { id: 1, name: 'Riya Patel', employee: true },
-      { id: 2, name: 'Alex Carter' },
+      { id: 1, name: demoUsers.riya.name, employee: true },
+      { id: 2, name: demoUsers.alex.name },
     ],
     access: [],
     templates: [],

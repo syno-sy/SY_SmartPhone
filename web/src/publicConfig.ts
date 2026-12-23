@@ -53,7 +53,7 @@ export const settings = {
     Sunrise: { hour: 6, minute: 0 },
     Sunset: { hour: 20, minute: 30 },
   },
-  valet: { fee: 2500, vat: 0.02 },
+  valet: { fee: 2500, returnFee: 1000, vat: 0.02 },
   fetch: {
     fee: 500,
     vat: 0.05,

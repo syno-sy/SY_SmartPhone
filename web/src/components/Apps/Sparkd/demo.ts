@@ -1,46 +1,47 @@
 // Browser preview only: an in-memory Sparkd with a few people who like you back.
+import { demoUsers } from '../../../utils/demoUser';
 import type { Match, Me, Message, Person, PhotoInput, Reply } from './api';
 
 const bg = (name: string) => `./img/backgrounds/sy_${name}.webp`;
 const people: (Person & { likes: boolean })[] = [
   {
     id: 2,
-    name: 'Riya',
+    name: demoUsers.riya.firstname,
     age: 24,
     job: 'Photographer',
-    photos: [bg('sakura'), bg('orchid')],
+    photos: [demoUsers.riya.avatar, bg('orchid')],
     likes: true,
   },
   {
     id: 3,
-    name: 'Maya',
+    name: demoUsers.maya.firstname,
     age: 27,
     job: 'Barista',
-    photos: [bg('citrus'), bg('dune')],
+    photos: [demoUsers.maya.avatar, bg('dune')],
     likes: false,
   },
   {
     id: 4,
-    name: 'Zoe',
+    name: demoUsers.zoe.firstname,
     age: 22,
     job: 'Mechanic',
-    photos: [bg('lagoon'), bg('glacier')],
+    photos: [demoUsers.zoe.avatar, bg('glacier')],
     likes: true,
   },
   {
     id: 5,
-    name: 'Lena',
+    name: demoUsers.taylor.firstname,
     age: 29,
     job: 'Doctor',
-    photos: [bg('nebula'), bg('aurora')],
+    photos: [demoUsers.taylor.avatar, bg('aurora')],
     likes: true,
   },
   {
     id: 6,
-    name: 'Ivy',
+    name: demoUsers.ivy.firstname,
     age: 25,
     job: 'Taxi driver',
-    photos: [bg('ember'), bg('monsoon')],
+    photos: [demoUsers.ivy.avatar, bg('monsoon')],
     likes: false,
   },
 ];

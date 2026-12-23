@@ -20,6 +20,7 @@ import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { settings } from '../../../publicConfig';
 import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { CALL_GRADIENT, MESSAGE_GRADIENT, phoneLength as u } from '../../../theme/theme';
+import { demoUsers, me } from '../../../utils/demoUser';
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 import { notifyAction } from '../../../utils/notify';
@@ -87,8 +88,9 @@ const demo: Post[] = isEnvBrowser()
   ? [
       {
         id: 1,
-        phone: '5551234',
-        seller: 'Taylor Reed',
+        phone: demoUsers.taylor.number,
+        seller: demoUsers.taylor.name,
+        avatar: demoUsers.taylor.avatar,
         title: 'Pegasus Zentorno, full upgrades',
         description: 'Garage kept, new tyres, bulletproof glass. Test drive at Legion Square.',
         price: 185000,
@@ -101,8 +103,9 @@ const demo: Post[] = isEnvBrowser()
       },
       {
         id: 2,
-        phone: '5559876',
-        seller: 'Morgan Lee',
+        phone: demoUsers.jordan.number,
+        seller: demoUsers.jordan.name,
+        avatar: demoUsers.jordan.avatar,
         title: 'Vinewood Hills apartment',
         description: 'Two bedrooms with a pool and a city view.',
         price: 420000,
@@ -116,7 +119,8 @@ const demo: Post[] = isEnvBrowser()
       {
         id: 3,
         phone: null,
-        seller: 'Jordan Park',
+        seller: demoUsers.mike.name,
+        avatar: demoUsers.mike.avatar,
         title: 'Car wash, every Sunday',
         description: 'Hand wash and wax at the Strawberry garage.',
         price: 0,
@@ -147,8 +151,9 @@ function preview(input: Request): Result {
       demo.unshift({
         ...fields,
         id: Date.now(),
-        phone: '5550000',
-        seller: 'You',
+        phone: me.number,
+        seller: me.name,
+        avatar: me.avatar,
         created: Math.floor(Date.now() / 1000),
         mine: 1,
       });

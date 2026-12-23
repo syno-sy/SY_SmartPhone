@@ -4,6 +4,8 @@ export type PhoneContact = {
   anonymous?: boolean;
   favorite?: boolean;
   blocked?: boolean;
+  /** Photo from the contact's own phone profile. */
+  avatar?: string;
 };
 
 export type RecentCall = {

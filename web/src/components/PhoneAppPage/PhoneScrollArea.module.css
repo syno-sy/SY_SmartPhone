@@ -45,3 +45,8 @@
 .root > :global(.mantine-ScrollArea-viewport) > div {
   padding-bottom: var(--phone-scroll-end, 0);
 }
+
+/* A sideways strip inside such a scroller keeps no clearance of its own. */
+.root[data-sideways] {
+  --phone-scroll-end: 0px;
+}

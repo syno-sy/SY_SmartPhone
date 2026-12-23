@@ -44,16 +44,20 @@ const PHONE = `document.querySelector('[class*="phoneContainer"]')`;
 // one screenshot. `tap(text)` clicks the visible button whose text or label matches.
 const STEPS = {
   chirp: {
-    before: `(await import('/src/components/Apps/Chirp/demo.ts')).demo('signIn', { handle: 'riya', password: 'password1' })`,
+    before: `(await __mod('/src/components/Apps/Chirp/demo.ts')).demo('signIn', { handle: 'riya', password: 'password1' })`,
   },
   sparkd: {
-    before: `(await import('/src/components/Apps/Sparkd/demo.ts')).demo('save', {
+    before: `(await __mod('/src/components/Apps/Sparkd/demo.ts')).demo('save', {
     name: 'Alex', age: 27, job: 'Photographer', gender: 'male', interest: 'female',
     photos: [{ src: './img/backgrounds/sy_aurora.webp' }, { src: './img/backgrounds/sy_midnight.webp' }],
   })`,
   },
+  hive: {
+    before: `(await __mod('/src/components/Apps/Hive/demo.ts')).demo('signIn', { username: 'syno', password: 'password1' })`,
+    shots: [`tap(/general/)`, `tap(${JSON.stringify(en['common.back'])}); await sleep(600); tap('Bean Machine')`],
+  },
   shade: {
-    before: `(await import('/src/components/Apps/Shade/demo.ts')).demo('register', { handle: 'ghost.rider' })`,
+    before: `(await __mod('/src/components/Apps/Shade/demo.ts')).demo('register', { handle: 'ghost.rider' })`,
     shots: [`tap(/Night Shift/)`, `tap(${JSON.stringify(en['shade.settings.title'])})`],
   },
   framez: {
@@ -146,8 +150,19 @@ async function shot(page, clip, file, scale = 2) {
 async function home(page) {
   await page.send('Page.navigate', { url });
   await waitFor(page, `!!${PHONE}`);
+  // After a hot reload Vite serves modules as file.ts?t=..., so a bare import would load a
+  // second copy of a store: import the copy the page loaded, or the one the app's api.ts names.
+  await page.evaluate(`window.__mod = async (p) => {
+    const loaded = performance.getEntriesByType('resource').map((e) => e.name);
+    const hit = loaded.find((n) => new URL(n).pathname === p);
+    if (hit) return import(hit);
+    const api = p.slice(0, p.lastIndexOf('/') + 1) + 'api.ts';
+    const text = await fetch(loaded.find((n) => new URL(n).pathname === api) ?? api).then((r) => r.text()).catch(() => '');
+    const at = text.indexOf(p + '?t=');
+    return import(at < 0 ? p : text.slice(at).split(/['"]/)[0]);
+  }`);
   await page.evaluate(`(async () => {
-    const { updatePhoneUiConfig } = await import('/src/stores/phoneUiConfig.ts');
+    const { updatePhoneUiConfig } = await __mod('/src/stores/phoneUiConfig.ts');
     updatePhoneUiConfig({ storeApps: ${JSON.stringify(apps)}, islandZoo: false });
     const button = [...document.querySelectorAll('button')].find((b) => /Theme/.test(b.textContent));
     if (button && !new RegExp(${JSON.stringify(theme)}, 'i').test(button.textContent)) button.click();
@@ -176,10 +191,12 @@ async function capture(page, id, dir) {
   await home(page);
   const steps = STEPS[id] ?? {};
   const run = (code) => page.evaluate(`(async () => { ${HELPERS} ${code}; })()`);
+  const open = (app) =>
+    page.evaluate(
+      `window.dispatchEvent(new CustomEvent('syphone:open-app', { detail: { appId: ${JSON.stringify(app)} } }))`
+    );
   if (steps.before) await run(steps.before);
-  await page.evaluate(
-    `window.dispatchEvent(new CustomEvent('syphone:open-app', { detail: { appId: ${JSON.stringify(id)} } }))`
-  );
+  await open(id);
   await sleep(1800);
   if (steps.after) {
     await run(steps.after);
@@ -221,7 +238,7 @@ async function capture(page, id, dir) {
 /** A 3:2 banner (the store crops it to its slots): two screenshots on the app icon's colour. */
 async function hero(page, id, images, file) {
   const iconUrl = await page.evaluate(`(async () => {
-    const { appIcon } = await import('/src/components/Apps/registry.ts');
+    const { appIcon } = await __mod('/src/components/Apps/registry.ts');
     return new URL(appIcon(${JSON.stringify(id)}), location.href).href;
   })()`);
   const W = 1200;

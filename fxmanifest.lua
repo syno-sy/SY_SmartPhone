@@ -14,7 +14,20 @@ lua54 'yes'
 ui_page 'web/build/index.html'
 
 shared_scripts {
-  '@ox_lib/init.lua', 'config/Config.lua', 'shared/**/*'
+  '@ox_lib/init.lua',
+  'config/Config.lua',
+  'config/Phone.lua',
+  'config/Apps.lua',
+  'config/Social.lua',
+  'config/Valet.lua',
+  'config/Bank.lua',
+  'config/Billing.lua',
+  'config/Media.lua',
+  'config/Notifications.lua',
+  'config/Maintenance.lua',
+  'config/Moderation.lua',
+  'config/CellTower.lua',
+  'shared/**/*'
 }
 
 client_scripts {

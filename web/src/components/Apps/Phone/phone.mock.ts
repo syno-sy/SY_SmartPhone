@@ -1,8 +1,12 @@
+import { demoUsers } from '../../../utils/demoUser';
 import type { PhoneContact } from './phone.types';
 
+const contact = (key: keyof typeof demoUsers): PhoneContact => {
+  const { name, number, avatar } = demoUsers[key];
+  return { name, number, avatar };
+};
+
 export const mockContacts: PhoneContact[] = [
-  { name: 'Alex Morgan', number: '5550101', favorite: true },
-  { name: 'Taylor Reed', number: '5550133', favorite: true },
-  { name: 'Riya Patel', number: '5550001', favorite: true },
-  { name: 'Jordan Lee', number: '5550999' },
+  ...(['alex', 'taylor', 'riya'] as const).map((key) => ({ ...contact(key), favorite: true })),
+  ...(['jordan', 'mike', 'jay', 'maya', 'zoe', 'ivy'] as const).map(contact),
 ];

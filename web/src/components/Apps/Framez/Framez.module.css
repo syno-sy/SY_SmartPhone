@@ -73,9 +73,6 @@
   content: '.';
   color: #ee2a7b;
 }
-.rail {
-  --phone-scroll-end: 0px;
-}
 .story {
   width: calc(76 * var(--u));
   text-align: center;

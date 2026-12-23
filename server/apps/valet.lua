@@ -1,6 +1,12 @@
 local DELIVERY_FEE = Config.Valet.DeliveryFee
 local VAT = math.floor(DELIVERY_FEE * Config.Valet.VAT + 0.5)
 local TOTAL_COST = DELIVERY_FEE + VAT
+local RETURN_FEE = tonumber(Config.Valet.ReturnFee) or 0
+local RETURN_TOTAL = RETURN_FEE + math.floor(RETURN_FEE * Config.Valet.VAT + 0.5)
+-- A delivery can be called off while the valet is still driving (the client gives up after 3 minutes).
+local DELIVERY_MS = 180000
+---@type table<integer, { plate: string, ends: integer }>
+local deliveries = {}
 ---@param coords vector3
 ---@param bucket integer
 ---@param entities integer[]
@@ -29,6 +35,7 @@ lib.callback.register('valet:getVehicles', function(src)
       engine = car.engine,
       body = car.body,
       fuel = car.fuel,
+      coords = car.coords,
     }
   end
   return cars
@@ -101,6 +108,48 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
     end
   end
 
+  deliveries[src] = { plate = plate, ends = GetGameTimer() + DELIVERY_MS }
   TriggerClientEvent('valet:notify', src, Locale.t('valet.paid', { amount = Config.Currency .. TOTAL_COST }))
   return result
+end)
+
+--- Sends a car that is out back to the garage, for Config.Valet.ReturnFee.
+---@param src integer
+---@param plate string
+---@return table
+lib.callback.register('valet:returnVehicle', function(src, plate)
+  if type(plate) ~= 'string' or not plate:find('%S') or TooSoon(src, 'valetReturn', 3000) then
+    return { ok = false }
+  end
+  local owner = Framework.GetCharacterId(src)
+  if not owner then return { ok = false } end
+  if RETURN_TOTAL > 0 and not Framework.RemoveBankMoney(src, RETURN_TOTAL, 'Valet return') then
+    return { ok = false, error = 'valet.insufficientFunds' }
+  end
+  local parked, err = PhoneGarage.park(src, plate)
+  if not parked then
+    if RETURN_TOTAL > 0 then Framework.RefundBank(src, owner, RETURN_TOTAL, 'Valet refund') end
+    return { ok = false, error = err }
+  end
+  PhoneLog('valet', src, 'Sent back to the garage: ' .. plate)
+  return { ok = true }
+end)
+
+--- Calls off the player's delivery that is still on its way: the car goes back to the garage.
+--- The delivery fee is not refunded.
+---@param src integer
+---@param plate string
+---@return table
+lib.callback.register('valet:cancelDelivery', function(src, plate)
+  local delivery = deliveries[src]
+  if not delivery or delivery.plate ~= plate or delivery.ends < GetGameTimer() then
+    return { ok = false }
+  end
+  deliveries[src] = nil
+  local parked, err = PhoneGarage.park(src, plate)
+  return { ok = parked == true, error = err }
+end)
+
+AddEventHandler('playerDropped', function()
+  deliveries[source] = nil
 end)

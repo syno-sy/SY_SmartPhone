@@ -1,5 +1,5 @@
 -- Cell signal: 0-4 bars from the distance to the nearest tower, minus the worst
--- dead zone the player is in (Config.CellTower in config/Config.lua).
+-- dead zone the player is in (Config.CellTower in config/CellTower.lua).
 
 local config = Config.CellTower
 if not config or not config.enable then return end

@@ -1,5 +1,5 @@
 -- The app list and App Store catalogue (config/*.json, which the web UI is built from too),
--- and lookups over them. Settings are in config/Config.lua.
+-- and lookups over them. See Readme.md for the configuration index.
 
 --- Decode a catalogue from the resource configuration directory.
 ---@param name string

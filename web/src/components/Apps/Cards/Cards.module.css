@@ -174,6 +174,153 @@
   font-size: calc(10 * var(--u));
 }
 
+/* ID and licences: a printed document with guilloche lines, a holographic seal and a barcode. */
+.card[data-document] {
+  justify-content: flex-start;
+  padding: 0 calc(14 * var(--u)) calc(12 * var(--u));
+  background:
+    radial-gradient(circle at 110% -10%, #ffffff40, transparent 45%),
+    repeating-radial-gradient(circle at 80% 45%, #ffffff14 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(115deg, #ffffff0b 0 1px, transparent 1px 9px),
+    linear-gradient(135deg, var(--card-from), var(--card-to));
+}
+.docBand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+  margin-inline: calc(-14 * var(--u));
+  padding: calc(9 * var(--u)) calc(14 * var(--u));
+  background: #00000038;
+  box-shadow: inset 0 -1px #ffffff2b;
+}
+.card[data-document] .identity {
+  position: relative;
+  flex: 1;
+  align-items: flex-start;
+  margin-top: calc(10 * var(--u));
+}
+.card[data-document] .photo {
+  height: calc(80 * var(--u));
+  box-shadow: 0 0 0 calc(2 * var(--u)) #ffffffb3;
+}
+.card[data-document] .fields {
+  gap: calc(4 * var(--u));
+}
+.card[data-document] .cardTitle {
+  padding-right: calc(46 * var(--u));
+  font-size: calc(17 * var(--u));
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.fieldGrid {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: calc(3 * var(--u)) calc(12 * var(--u));
+  justify-content: start;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  font-size: calc(12 * var(--u));
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.field small {
+  font-size: calc(8.5 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.seal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: calc(42 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #fffffff2, #ffffff00 42%),
+    repeating-conic-gradient(from 0deg, #ffffff00 0 6deg, #ffffff40 6deg 9deg),
+    conic-gradient(#ff7ac8, #6cc8ff, #8dff7a, #fff06a, #ff9b6a, #ff7ac8);
+  box-shadow:
+    0 0 0 calc(1.5 * var(--u)) #ffffffd9,
+    0 0 calc(12 * var(--u)) #ffffff99,
+    inset 0 0 calc(6 * var(--u)) #0000004d;
+  color: #ffffff;
+  font-size: calc(21 * var(--u));
+  filter: drop-shadow(0 1px 1px #0005);
+  animation: holo 6s linear infinite;
+}
+@keyframes holo {
+  to {
+    filter: drop-shadow(0 1px 1px #0005) hue-rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal {
+    animation: none;
+  }
+}
+.docFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  min-width: 0;
+}
+.signature {
+  min-width: 0;
+  overflow: hidden;
+  font-family: 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive;
+  font-size: calc(16 * var(--u));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.9;
+  transform: rotate(-3deg);
+}
+.barcode {
+  flex: none;
+  width: 44%;
+  height: calc(24 * var(--u));
+  fill: currentColor;
+  opacity: 0.85;
+}
+.passCode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(3 * var(--u));
+  font-size: calc(11 * var(--u));
+}
+.passCode .barcode {
+  width: calc(110 * var(--u));
+  height: calc(20 * var(--u));
+}
+/* Business card: textured card stock with a gold rim. */
+.card[data-kind='business_card'] {
+  background:
+    radial-gradient(circle at 110% -10%, #ffffff26, transparent 45%),
+    repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, #00000014 0 1px, transparent 1px 4px),
+    linear-gradient(135deg, var(--card-from), var(--card-to));
+  box-shadow:
+    var(--cards-shadow),
+    inset 0 0 0 1px #d8b46a66,
+    inset 0 0 0 calc(5 * var(--u)) #00000022;
+}
+.card[data-kind='business_card'] .cardKicker,
+.card[data-kind='business_card'] .cardMark {
+  color: #e2c07a;
+}
+
 /* Four tabs with counts: tighter labels than the shared default, so all four fit. */
 .tabs :global(.mantine-SegmentedControl-label) {
   padding-inline: calc(4 * var(--u));

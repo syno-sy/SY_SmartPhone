@@ -1,4 +1,5 @@
 // Browser preview data: what server/apps/hive.lua would answer.
+import { demoUsers, me as player } from '../../../utils/demoUser';
 import type { Me, Member, Message, Reply, Role, ServerInfo } from './api';
 
 type DemoMessage = Omit<Message, 'mine' | 'reactions' | 'username' | 'name' | 'role_color'> & {
@@ -13,10 +14,9 @@ type DemoServer = Omit<ServerInfo, 'rights' | 'channels'> & {
 
 const now = () => Math.floor(Date.now() / 1000);
 const people: Me[] = [
-  { id: 1, username: 'syno', name: 'Syno Kim' },
-  { id: 2, username: 'alex.morgan', name: 'Alex Morgan' },
-  { id: 3, username: 'riya', name: 'Riya Patel' },
-  { id: 4, username: 'taylor', name: 'Taylor Reed' },
+  ...[player, demoUsers.alex, demoUsers.riya, demoUsers.taylor].map(
+    ({ username, name, avatar }, i) => ({ id: i + 1, username, name, avatar })
+  ),
 ];
 let me: Me | false = false;
 let nextId = 500;

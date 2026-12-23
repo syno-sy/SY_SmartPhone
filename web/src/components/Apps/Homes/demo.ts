@@ -1,3 +1,4 @@
+import { demoUsers, me } from '../../../utils/demoUser';
 import type { Home, Request, Result } from './api';
 
 const homes: Home[] = [
@@ -10,9 +11,9 @@ const homes: Home[] = [
     locked: true,
     coords: { x: -815, y: 178 },
     residents: [
-      { key: '1', name: 'Alex Morgan', owner: true },
-      { key: '2', name: 'Riya Patel', owner: false },
-      { key: '3', name: 'Taylor Reed', owner: false },
+      { key: '1', name: me.name, avatar: me.avatar, owner: true },
+      { key: '2', name: demoUsers.riya.name, avatar: demoUsers.riya.avatar, owner: false },
+      { key: '3', name: demoUsers.taylor.name, avatar: demoUsers.taylor.avatar, owner: false },
     ],
   },
   {
@@ -34,8 +35,8 @@ const homes: Home[] = [
     locked: false,
     coords: { x: 1260, y: -582 },
     residents: [
-      { key: '2', name: 'Riya Patel', owner: true },
-      { key: '1', name: 'Alex Morgan', owner: false },
+      { key: '2', name: demoUsers.riya.name, avatar: demoUsers.riya.avatar, owner: true },
+      { key: '1', name: me.name, avatar: me.avatar, owner: false },
     ],
   },
 ];
@@ -47,7 +48,7 @@ export function demo(d: Request): Result {
     if (d.action === 'add') {
       const key = String(d.target);
       if (h.residents.some((x) => x.key === key)) return { error: 'duplicate' };
-      h.residents.push({ key, name: 'Jordan Lee #' + key, owner: false });
+      h.residents.push({ key, name: demoUsers.jordan.name + ' #' + key, owner: false });
     }
     if (d.action === 'remove') h.residents = h.residents.filter((r) => r.owner || r.key !== d.key);
   }

@@ -824,6 +824,7 @@ export default function Message() {
         return {
           key: `c:${contact.number}`,
           name: contact.name,
+          avatar: contact.avatar ?? channel?.avatar,
           unread: channel?.unread ?? 0,
           onOpen: () =>
             channel ? openChannel(channel) : openComposer({ targetPhone: contact.number }),

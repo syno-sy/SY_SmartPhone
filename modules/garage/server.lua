@@ -208,7 +208,7 @@ function PhoneGarage.name()
     return garage().name
 end
 
---- The player's cars: { plate, props, inGarage, impounded, garage, engine, body, fuel }.
+--- The player's cars: { plate, props, inGarage, impounded, garage, engine, body, fuel, coords }.
 ---@param src integer Server player ID.
 ---@return table[]
 function PhoneGarage.list(src)
@@ -248,6 +248,7 @@ function PhoneGarage.list(src)
                     or percent(props.engineHealth or row.engine, 10),
                 body = system.name == v2 and percent(row.body, 1) or percent(props.bodyHealth or row.body, 10),
                 fuel = percent(props.fuelLevel or props.fuel or row.fuel, 1),
+                coords = spawned and GetEntityCoords(spawned) or nil,
             }
         end
     end
@@ -334,6 +335,69 @@ function PhoneGarage.take(src, plate)
         return nil, 'valet.notInGarage'
     end
     return props, nil, { owner = identifier, parked = row[system.column], system = system }
+end
+
+-- Garages that keep parked state outside the vehicle table, or need a garage name to park.
+local PARK_UNSUPPORTED = { [v2] = true, ['qs-advancedgarages'] = true, ['tgiann-realparking'] = true }
+
+--- Parks a car that is out in the world: saves its damage and fuel, then removes it.
+--- Gives true, or nil and a locale key.
+---@param src integer Server player ID.
+---@param plate string
+---@return boolean? parked, string? error
+function PhoneGarage.park(src, plate)
+    local identifier = Framework.GetCharacterId(src)
+    local system = garage()
+    if not identifier then
+        return nil, 'valet.requestFailed'
+    end
+    if PARK_UNSUPPORTED[system.name] then
+        return nil, 'valet.returnUnsupported'
+    end
+    local row = MySQL.single.await(
+        ('SELECT * FROM `%s` WHERE `%s` = ? AND plate = ? LIMIT 1'):format(system.table, system.owner),
+        { identifier, plate }
+    )
+    if not row then
+        return nil, 'valet.notFound'
+    end
+    local vehicle = spawnedPlates()[plateKey(plate)]
+    if not vehicle then
+        return nil, 'valet.couldNotLocate'
+    end
+    if isImpounded(system, row, vehicle) then
+        return nil, 'valet.impoundedError'
+    end
+    for _, id in ipairs(GetPlayers()) do
+        if GetVehiclePedIsIn(GetPlayerPed(id), false) == vehicle then
+            return nil, 'valet.vehicleOccupied'
+        end
+    end
+
+    -- Keep the damage it has now, so sending it back never repairs it.
+    local props = decodeProps(system, row) or {}
+    props.engineHealth = GetVehicleEngineHealth(vehicle)
+    props.bodyHealth = GetVehicleBodyHealth(vehicle)
+    props.fuelLevel = tonumber(Entity(vehicle).state.fuel) or props.fuelLevel
+    local updated = MySQL.update.await(
+        ('UPDATE `%s` SET `%s` = ?, `%s` = ? WHERE `%s` = ? AND plate = ?'):format(
+            system.table,
+            system.column,
+            system.props,
+            system.owner
+        ),
+        { system.parked, json.encode(props), identifier, plate }
+    )
+    if (updated or 0) < 1 then
+        return nil, 'valet.requestFailed'
+    end
+    for _, ped in ipairs(GetAllPeds()) do
+        if not IsPedAPlayer(ped) and GetVehiclePedIsIn(ped, false) == vehicle then
+            DeleteEntity(ped)
+        end
+    end
+    DeleteEntity(vehicle)
+    return true
 end
 
 --- Parks a car again after a delivery failed.

@@ -6,8 +6,26 @@
 
 ## Configuration
 
-All settings are in [config/Config.lua](config/Config.lua). Players download that file, so
-private values are server convars instead (set them in `server.cfg`, before `ensure SY_SmartPhone`):
+Start with [Config.lua](config/Config.lua). FiveM loads the following files in order before the shared helpers. Restart the resource after editing Lua settings.
+
+| File | Settings |
+|---|---|
+| [Config.lua](config/Config.lua) | Framework, inventory, models, permissions, housing and disabled apps |
+| [Phone.lua](config/Phone.lua) | Device ownership, accounts, number formats, profile images, Face Pass and battery |
+| [Apps.lua](config/Apps.lua) | Jobby, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards |
+| [Social.lua](config/Social.lua) | Fetch, Shade, Hive and Chirp |
+| [Valet.lua](config/Valet.lua) | Garage integration, delivery and fees |
+| [Bank.lua](config/Bank.lua) | Transfer limits and banking settings |
+| [Billing.lua](config/Billing.lua) | Invoices, VAT, commissions and recurring taxes |
+| [Media.lua](config/Media.lua) | Camera, uploads, video calls, voicemail, GIFs and music |
+| [Notifications.lua](config/Notifications.lua) | Notification settings, custom ringtones and sounds |
+| [Maintenance.lua](config/Maintenance.lua) | Data cleanup and Discord logging |
+| [Moderation.lua](config/Moderation.lua) | Word lists and per-app filtering. Load after Apps and Social |
+| [CellTower.lua](config/CellTower.lua) | Signal strength, dead zones and tower coordinates |
+
+The app registry and store catalogue remain in [DefaultPhoneData.json](config/DefaultPhoneData.json) and [AppStore.json](config/AppStore.json). Rebuild the web UI after changing the default avatar or number format in Phone.lua. Run `pnpm icons` before building if you add new icon names.
+
+Players download the shared configuration. Keep private values in server convars in `server.cfg` before `ensure SY_SmartPhone`.
 
 | Convar | Used for |
 |---|---|

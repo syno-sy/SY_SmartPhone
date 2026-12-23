@@ -1,6 +1,6 @@
 math.randomseed(GetGameTimer())
 
--- Private values: never in config/Config.lua, which every player downloads. A server convar
+-- Private values: never in config/, which every player downloads. A server convar
 -- wins; on a local server they can also sit in the git-ignored server/config_local.json.
 local localSecrets = {}
 do
@@ -197,6 +197,8 @@ local PIN_LENGTH = 4
 
 ---@class SYPhoneSettings
 ---@field storeApps string[]
+---@field valetFavourites string[] Plates starred in Valet
+---@field servicesFavourites string[] Jobs starred in Services
 ---@field customRingtones? {id:string,name:string,url:string}[]
 ---@field ringtone? string
 ---@field wallpaperSrc string
@@ -597,6 +599,19 @@ local function normalizePrefs(base, value)
     base.lockClock = normalizeLockClock(value.lockClock, base.lockClock)
 end
 
+--- Up to 100 strings of at most `maxLength` characters from a saved list; anything else is dropped.
+---@param list any
+---@param maxLength integer
+---@return string[]
+local function stringList(list, maxLength)
+    local out = {}
+    if type(list) ~= 'table' then return out end
+    for _, item in ipairs(list) do
+        if type(item) == 'string' and #item <= maxLength and #out < 100 then out[#out + 1] = item end
+    end
+    return out
+end
+
 --- Validate saved settings and fill missing values from the fallback.
 ---@param value any
 ---@param fallback? SYPhoneSettings
@@ -659,6 +674,8 @@ local function normalizeConfig(value, fallback)
             end
         end
     end
+    base.valetFavourites = stringList(value.valetFavourites, 16)
+    base.servicesFavourites = stringList(value.servicesFavourites, 64)
     base.homeLayout = type(value.homeLayout) == 'table' and value.homeLayout or nil
     base.phoneAccount = normalizePhoneAccount(value.phoneAccount, base.phoneAccount)
     base.setupFinished = toBoolean(value.setupFinished, base.setupFinished)

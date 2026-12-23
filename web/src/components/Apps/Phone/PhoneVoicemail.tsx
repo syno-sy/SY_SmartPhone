@@ -102,7 +102,11 @@ export default function PhoneVoicemail({
                     className={classes.lineMain}
                     onClick={() => toggle(voicemail)}
                   >
-                    <MessageAvatar name={name} size={42} />
+                    <MessageAvatar
+                      name={name}
+                      src={voicemail.hidden ? undefined : known?.avatar}
+                      size={42}
+                    />
                     <span className={classes.text}>
                       <span className={classes.name}>
                         <PhoneNumber value={name} />

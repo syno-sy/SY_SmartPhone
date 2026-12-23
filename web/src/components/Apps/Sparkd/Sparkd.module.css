@@ -471,9 +471,7 @@
 }
 
 /* Chats */
-/* A nested scroller: no dock clearance of its own. */
 .railScroll {
-  --phone-scroll-end: 0px;
   margin-inline: calc(-20 * var(--u));
 }
 .railScroll .rail {

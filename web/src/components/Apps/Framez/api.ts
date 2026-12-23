@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { demoUsers, me } from '../../../utils/demoUser';
 import { fetchNui } from '../../../utils/fetchNui';
 import { useAppActive } from '../appActive';
-import { WallpaperCollections, WallpaperMeshes } from '../Settings/modules/Wallpaper/WallpaperData';
+import { WallpaperCollections } from '../Settings/modules/Wallpaper/WallpaperData';
 
 /** The colour of the Framez icon. */
 export const ACCENT = '#c026d3';
@@ -67,17 +68,21 @@ export function framez<T = object>(name: string, data: object, mock: Reply<T>): 
   return fetchNui<Reply<T>>(`framez:${name}`, data, mock).catch(() => ({ ok: false }) as Reply<T>);
 }
 
-export const samplePeople: Person[] = ['syno', 'alex.morgan', 'riya', 'taylor', 'mike'].map(
-  (username, i) => ({
-    id: i + 1,
-    username,
-    displayName: ['Syno Kim', 'Alex Morgan', 'Riya Patel', 'Taylor Reed', 'Mike Ross'][i],
-    avatar: WallpaperMeshes[i].src,
-    badge: i === 3 ? 'company' : i < 3 ? 'public' : undefined,
-    followed: i === 1 || i === 2,
-    mine: i === 0,
-  })
-);
+export const samplePeople: Person[] = [
+  me,
+  demoUsers.alex,
+  demoUsers.riya,
+  demoUsers.taylor,
+  demoUsers.mike,
+].map(({ username, name, avatar }, i) => ({
+  id: i + 1,
+  username,
+  displayName: name,
+  avatar,
+  badge: i === 3 ? 'company' : i < 3 ? 'public' : undefined,
+  followed: i === 1 || i === 2,
+  mine: i === 0,
+}));
 export let previewId = 1;
 export function selectPreview(id: number) {
   previewId = id;

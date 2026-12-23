@@ -284,7 +284,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
       setupFinished: true,
       setupHasCredentials: true,
       setupEmail:
-        buildSyEmail(email) || buildSyEmail(setupEmail) || buildSyEmail(phoneAccount.mail),
+        buildSyEmail(email) || buildSyEmail(setupEmail) || buildSyEmail(phoneAccount.mail ?? ''),
       phoneAccount: {
         avatar: effectiveAvatar,
         name: name.trim() || phoneAccount.name,

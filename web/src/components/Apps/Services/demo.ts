@@ -1,3 +1,4 @@
+import { demoUsers, me } from '../../../utils/demoUser';
 import type { Business, Request, Result, Review, Thread } from './api';
 
 const staff = { job: 'mechanic', available: true, calls: true, duty: true };
@@ -19,7 +20,10 @@ const businesses: Business[] = [
   workers:
     job === 'taxi' || job === 'mechanic'
       ? []
-      : [{ name: job === 'police' ? 'Taylor Reed' : 'Riya Patel', phone: '5550001' }],
+      : [job === 'police' ? demoUsers.taylor : demoUsers.riya].map(({ name, number }) => ({
+          name,
+          phone: number,
+        })),
 }));
 const reviews: Record<string, Review[]> = {};
 const now = () => Math.floor(Date.now() / 1000);
@@ -27,13 +31,42 @@ const tickets: (Thread & { job: string })[] = [
   {
     job: 'mechanic',
     id: 1,
-    customer: 'Alex Morgan',
+    customer: demoUsers.alex.name,
     description: 'My car broke down near Legion Square.',
     created: now(),
     x: 220,
     y: -900,
     status: 'waiting',
     mine: 0,
+    messages: [],
+  },
+  {
+    job: 'ambulance',
+    id: 2,
+    customer: me.name,
+    description: 'Twisted my ankle at the Vespucci skate park, need a check-up.',
+    created: now() - 3600,
+    handler: demoUsers.riya.name,
+    status: 'progress',
+    mine: 1,
+    messages: [
+      {
+        author: demoUsers.riya.name,
+        body: 'On my way, stay where you are.',
+        staff: 1,
+        created: now() - 3000,
+      },
+    ],
+  },
+  {
+    job: 'taxi',
+    id: 3,
+    customer: me.name,
+    description: 'Ride from the airport to Vinewood Hills.',
+    created: now() - 86400,
+    handler: demoUsers.jay.name,
+    status: 'closed',
+    mine: 1,
     messages: [],
   },
 ];
@@ -53,7 +86,9 @@ export function demo(d: Request): Result {
               {
                 ...b,
                 workers:
-                  b.job === 'mechanic' && staff.duty && staff.available ? [{ name: 'Sam Kim' }] : b.workers,
+                  b.job === 'mechanic' && staff.duty && staff.available
+                    ? [{ name: me.name }]
+                    : b.workers,
                 total: r.length,
                 rating: r.reduce((sum, v) => sum + v.stars, 0) / (r.length || 1),
               },
@@ -65,7 +100,7 @@ export function demo(d: Request): Result {
       if (d.key) staff[d.key] = !!d.value;
       break;
     case 'review':
-      reviews[job] = [{ id: 1, author: 'Sam Kim', stars: d.stars!, body: d.body || '', mine: 1 }];
+      reviews[job] = [{ id: 1, author: me.name, stars: d.stars!, body: d.body || '', mine: 1 }];
       break;
     case 'remove':
       reviews[job] = [];
@@ -73,11 +108,11 @@ export function demo(d: Request): Result {
     case 'reviews':
       return { reviews: [...list] };
     case 'create': {
-      const id = tickets.length + 1;
+      const id = Math.max(0, ...tickets.map((t) => t.id)) + 1;
       tickets.unshift({
         job,
         id,
-        customer: 'Sam Kim',
+        customer: me.name,
         created: now(),
         description: d.body!,
         status: 'waiting',
@@ -87,6 +122,8 @@ export function demo(d: Request): Result {
       });
       return { id };
     }
+    case 'mine':
+      return { tickets: tickets.filter((t) => t.mine) };
     case 'tickets':
       return { tickets: tickets.filter((t) => t.job === job && (d.team || t.mine)) };
     case 'thread':
@@ -94,13 +131,13 @@ export function demo(d: Request): Result {
     case 'reply':
       if (ticket) {
         ticket.messages.push({
-          author: 'Sam Kim',
+          author: me.name,
           body: d.body!,
           staff: 1 - ticket.mine,
           created: now(),
         });
         if (!ticket.mine) {
-          ticket.handler = 'Sam Kim';
+          ticket.handler = me.name;
           ticket.status = 'progress';
         }
       }

@@ -95,11 +95,7 @@ export function Deck({
   if (!top)
     return (
       <div className={css.empty}>
-        <Icon
-          icon="solar:hearts-bold-duotone"
-          className={css.emptyIcon}
-          aria-hidden="true"
-        />
+        <Icon icon="solar:hearts-bold-duotone" className={css.emptyIcon} aria-hidden="true" />
         <Text fw={700} fz={u(20)}>
           {t('sparkd.deck.emptyTitle')}
         </Text>

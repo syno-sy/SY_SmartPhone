@@ -4,13 +4,14 @@ import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
 import { getNearbyPlayers, type NearbyPlayer } from '../../../stores/photosStore';
 import { phoneLength } from '../../../theme/theme';
+import { demoUsers } from '../../../utils/demoUser';
 import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
 import classes from './ShareContactDrawer.module.css';
 
 const PREVIEW_PLAYERS: NearbyPlayer[] = [
-  { serverId: 1, name: 'Alex' },
-  { serverId: 2, name: 'Taylor' },
+  { serverId: 1, name: demoUsers.alex.name },
+  { serverId: 2, name: demoUsers.taylor.name },
 ];
 
 function initials(name: string) {

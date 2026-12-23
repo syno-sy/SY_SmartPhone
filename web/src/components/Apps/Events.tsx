@@ -18,6 +18,7 @@ import { usePhoneModal } from '../../providers/PhoneModalProvider';
 import { settings } from '../../publicConfig';
 import { usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
 import { phoneLength as u } from '../../theme/theme';
+import { demoUsers } from '../../utils/demoUser';
 import { fetchNui } from '../../utils/fetchNui';
 import { isEnvBrowser } from '../../utils/misc';
 import { GalleryPicker } from '../GalleryPicker/GalleryPicker';
@@ -62,7 +63,8 @@ const demo: Row[] = isEnvBrowser()
         id: 1,
         title: 'Sunset car meet',
         place: 'Legion Square',
-        host: 'Taylor Reed',
+        host: demoUsers.taylor.name,
+        avatar: demoUsers.taylor.avatar,
         mine: 0,
         guests: 0,
         attending: 0,
@@ -88,7 +90,7 @@ function preview(input: Request) {
   }
   return {
     allowed: true,
-    names: row?.attending ? [{ guest: 'Alex' }] : [],
+    names: row?.attending ? [{ guest: demoUsers.alex.name, avatar: demoUsers.alex.avatar }] : [],
     rows: [...demo].sort((a, b) => a.starts - b.starts),
   };
 }

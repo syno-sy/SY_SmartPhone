@@ -453,6 +453,15 @@ local function getContactsByOwnerPhone(ownerPhone)
         end
     end
 
+    -- Each contact shows the photo from their own phone profile.
+    local numbers = {}
+    for i = 1, #contacts do numbers[i] = contacts[i].number end
+    local profiles = GetPhoneProfiles(numbers)
+    for i = 1, #contacts do
+        local profile = profiles[toPhoneKey(contacts[i].number) or '']
+        contacts[i].avatar = profile and profile.avatar or nil
+    end
+
     return contacts
 end
 

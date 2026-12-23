@@ -3,6 +3,7 @@ import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
 import { clearMissedCalls, useMissedCalls } from '../../../stores/missedCalls';
+import { demoUsers, me } from '../../../utils/demoUser';
 import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
 import AppTemplate, { createAppTabs } from '../AppTemplate';
@@ -31,8 +32,8 @@ const now = Math.floor(Date.now() / 1000);
 const MOCK_CALLS: RecentCall[] = [
   {
     id: 4,
-    name: 'Alex Morgan',
-    number: '5550101',
+    name: demoUsers.alex.name,
+    number: demoUsers.alex.number,
     type: 'incoming',
     time: '12:42',
     date: now - 600,
@@ -58,8 +59,8 @@ const MOCK_CALLS: RecentCall[] = [
   },
   {
     id: 1,
-    name: 'Riya Patel',
-    number: '5550001',
+    name: demoUsers.riya.name,
+    number: demoUsers.riya.number,
     type: 'outgoing',
     time: '18:10',
     date: now - 90000,
@@ -72,7 +73,7 @@ const SILENCE =
 const MOCK_VOICEMAILS: Voicemail[] = [
   {
     id: 1,
-    phone: '5550133',
+    phone: demoUsers.taylor.number,
     hidden: false,
     url: SILENCE,
     duration: 14,
@@ -117,7 +118,7 @@ export default function Phone() {
     void fetchNui<{ name?: string; number?: string }>(
       'phone:getProfile',
       {},
-      { name: 'Me', number: '5550000' }
+      { name: me.name, number: me.number }
     )
       .then((value) => setProfile(value ?? {}))
       .catch(() => {});

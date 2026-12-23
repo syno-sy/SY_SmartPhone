@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { Icon } from '@iconify/react';
 import { UnstyledButton } from '@mantine/core';
 import { useLocales } from '../../../providers/LocaleProvider';
+import { usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { PhoneNumber } from '../../PhoneNumber';
 import { PillButton } from '../../PillButton/PillButton';
@@ -23,6 +24,7 @@ export default function PhoneContacts({
   onAdd: () => void;
 }) {
   const { t } = useLocales();
+  const { phoneAccount } = usePhoneUiConfigStore();
   const listRef = useRef<HTMLDivElement>(null);
 
   const sections = useMemo(() => {
@@ -67,7 +69,11 @@ export default function PhoneContacts({
       >
         {profile.number && (
           <div className={classes.me}>
-            <MessageAvatar name={profile.name || profile.number} size={56} />
+            <MessageAvatar
+              name={profile.name || profile.number}
+              src={phoneAccount.avatar}
+              size={56}
+            />
             <span className={classes.meText}>
               <b>{profile.name || t('phone.myCard')}</b>
               <span>
@@ -94,7 +100,7 @@ export default function PhoneContacts({
                   style={{ '--i': Math.min(index++, 14) } as React.CSSProperties}
                   onClick={() => actions.open(contact.number, contact.name)}
                 >
-                  <MessageAvatar name={contact.name} size={40} />
+                  <MessageAvatar name={contact.name} src={contact.avatar} size={40} />
                   <span className={classes.text}>
                     <span className={classes.rowName}>
                       <PhoneNumber value={contact.name} />

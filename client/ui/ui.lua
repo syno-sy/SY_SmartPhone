@@ -259,7 +259,7 @@ RegisterNUICallback('phoneUi:publicConfig', function(_, cb)
         googleSearch = GlobalState.phoneGoogleSearch == true,
         calendar = Config.Calendar,
         weather = Config.Weather,
-        valet = { fee = Config.Valet.DeliveryFee, vat = Config.Valet.VAT },
+        valet = { fee = Config.Valet.DeliveryFee, returnFee = Config.Valet.ReturnFee or 0, vat = Config.Valet.VAT },
         fetch = { fee = Config.Fetch.PostFee, vat = Config.Fetch.VAT, categories = Config.Fetch.Categories, maxPhotos = Config.Fetch.MaxPhotos },
         maps = Config.Maps,
     })

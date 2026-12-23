@@ -50,7 +50,7 @@ export default function PhoneSearch({
               className={classes.searchRow}
               onClick={() => actions.open(contact.number, contact.name)}
             >
-              <MessageAvatar name={contact.name} size={44} />
+              <MessageAvatar name={contact.name} src={contact.avatar} size={44} />
               <span className={classes.text}>
                 <b>
                   <PhoneNumber value={contact.name} />
@@ -80,7 +80,8 @@ export default function PhoneSearch({
             <h2>{t('phone.calls')}</h2>
           </div>
           {history.map((call) => {
-            const name = findContact(contacts, call.number)?.name ?? call.number;
+            const known = findContact(contacts, call.number);
+            const name = known?.name ?? call.number;
             return (
               <button
                 data-fade-up
@@ -90,7 +91,7 @@ export default function PhoneSearch({
                 data-missed={call.type === 'missed' || undefined}
                 onClick={() => actions.open(call.number, name)}
               >
-                <MessageAvatar name={name} size={44} />
+                <MessageAvatar name={name} src={known?.avatar} size={44} />
                 <span className={classes.text}>
                   <b>
                     <PhoneNumber value={name} />

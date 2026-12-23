@@ -91,7 +91,7 @@ function watchLocales(): Plugin {
 
 export default defineConfig(() => {
   // Browser previews have no Lua runtime. Read the avatar and active phone format for the simulator.
-  const config = readFileSync(new URL('../config/Config.lua', import.meta.url), 'utf8');
+  const config = readFileSync(new URL('../config/Phone.lua', import.meta.url), 'utf8');
   const avatar = config.match(/^\s*Config\.DefaultProfilePhoto\s*=\s*(['"])(.+?)\1/m)?.[2];
   if (!avatar) throw new Error('Config.DefaultProfilePhoto must be a quoted path or URL');
 

@@ -18,6 +18,7 @@ import { useBattery } from '../../stores/battery';
 import { requestLockScreen } from '../../stores/lockScreen';
 import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../stores/phoneUiConfig';
 import { useSignalLevel } from '../../stores/signal';
+import { demoUsers } from '../../utils/demoUser';
 import classes from './DevVisibilityPanel.module.css';
 
 const Control = Button.withProps({
@@ -317,7 +318,7 @@ const SAMPLE_NOTIFICATIONS = [
     appId: 'valet',
   }),
 ];
-const CALLER_NAME = 'Riya Patel';
+const CALLER_NAME = demoUsers.riya.name;
 
 const SAMPLE_SDROP = [
   {
@@ -333,11 +334,11 @@ const SAMPLE_SDROP = [
 
 const nui = (action: string, data: unknown) => window.postMessage({ action, data }, '*');
 
-const CALLER = { name: CALLER_NAME, number: '5550001' };
+const CALLER = { name: CALLER_NAME, number: demoUsers.riya.number };
 const GROUP = [
-  { id: 2, number: '5550001', name: 'Riya Patel', live: true, muted: false },
-  { id: 3, number: '5550133', name: 'Taylor Reed', live: true, muted: true },
-  { id: 4, number: '5550999', live: false, muted: false },
+  { id: 2, number: demoUsers.riya.number, name: demoUsers.riya.name, live: true, muted: false },
+  { id: 3, number: demoUsers.taylor.number, name: demoUsers.taylor.name, live: true, muted: true },
+  { id: 4, number: demoUsers.jordan.number, live: false, muted: false },
 ];
 
 function DevCallButtons({

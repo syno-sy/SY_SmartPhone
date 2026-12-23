@@ -1,10 +1,11 @@
+import { demoUsers, me } from '../../../utils/demoUser';
 import type { Portal, Request } from './api';
 
 const now = () => Math.floor(Date.now() / 1000);
 const office: Portal = {
   job: 'mechanic',
   label: 'Los Santos Customs',
-  name: 'Alex Morgan',
+  name: me.name,
   role: 'Director',
   grade: 4,
   maxGrade: 4,
@@ -17,21 +18,35 @@ const office: Portal = {
   bank: 8500,
   balance: 28400,
   team: [
-    { id: 1, name: 'Alex Morgan', role: 'Director', grade: 4, duty: true, boss: true, self: true },
-    { id: 2, name: 'Taylor Reed', role: 'Supervisor', grade: 3, duty: true, phone: '555-0002' },
-    { id: 3, name: 'Riya Patel', role: 'Technician', grade: 2, duty: false, phone: '555-0001' },
-    { name: 'Kai Brooks', role: 'Apprentice', grade: 0 },
+    { id: 1, name: me.name, role: 'Director', grade: 4, duty: true, boss: true, self: true },
+    {
+      id: 2,
+      name: demoUsers.taylor.name,
+      role: 'Supervisor',
+      grade: 3,
+      duty: true,
+      phone: demoUsers.taylor.number,
+    },
+    {
+      id: 3,
+      name: demoUsers.riya.name,
+      role: 'Technician',
+      grade: 2,
+      duty: false,
+      phone: demoUsers.riya.number,
+    },
+    { name: demoUsers.jay.name, role: 'Apprentice', grade: 0 },
   ],
   notices: [
     {
       id: 1,
-      author: 'Alex Morgan',
+      author: me.name,
       title: 'Weekend workshop',
       body: 'Meet at the garage before the first shift. Bring your tool kits.',
       created: now() - 3600,
     },
   ],
-  activity: [{ actor: 'Alex Morgan', amount: 1500, kind: 'deposit', created: now() - 7200 }],
+  activity: [{ actor: me.name, amount: 1500, kind: 'deposit', created: now() - 7200 }],
 };
 let left = false;
 export function demo(d: Request) {
@@ -52,7 +67,7 @@ export function demo(d: Request) {
     if (person || !d.target) return { ok: false };
     office.team.push({
       id: d.target,
-      name: 'Jordan Lee',
+      name: demoUsers.jordan.name,
       role: 'Apprentice',
       grade: 0,
       duty: true,

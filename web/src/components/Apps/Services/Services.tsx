@@ -5,9 +5,10 @@ import {
   Avatar,
   Box,
   Button,
+  Chip,
   Group,
-  Menu,
   Rating,
+  Select,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -21,28 +22,42 @@ import { useStackNav } from '../../../hooks/useStackNav';
 import { useStaffCall } from '../../../hooks/useStaffCall';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneModal } from '../../../providers/PhoneModalProvider';
+import { updatePhoneUiConfig, usePhoneUiConfigStore } from '../../../stores/phoneUiConfig';
 import { CALL_GRADIENT, MESSAGE_GRADIENT, phoneLength as u } from '../../../theme/theme';
 import { fetchNui } from '../../../utils/fetchNui';
 import { notifyAction } from '../../../utils/notify';
+import OffsetSegmentedControl, {
+  SegmentLabel,
+} from '../../OffsetSegmentedControl/OffsetSegmentedControl';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
+import { PhoneScrollArea } from '../../PhoneAppPage/PhoneScrollArea';
 import { BackButton, PillButton } from '../../PillButton/PillButton';
 import { PillSwitch } from '../../Switch/PillSwitch';
 import { useAppActive } from '../appActive';
+import AppTemplate, { createAppTabs } from '../AppTemplate';
 import {
   SettingsGlyph,
   SettingsGroup,
   SettingsItem,
   SettingsSection,
 } from '../Settings/SettingsList';
-import { request, type Business, type Point, type Request, type Result, type Staff } from './api';
+import {
+  request,
+  type Business,
+  type Point,
+  type Request,
+  type Result,
+  type Staff,
+  type Ticket,
+} from './api';
 import css from './Services.module.css';
 
 type Page = {
-  id: 'list' | 'detail' | 'workers' | 'tickets' | 'new' | 'thread';
+  id: 'home' | 'detail' | 'workers' | 'new' | 'thread';
   job?: string;
-  team?: boolean;
   ticket?: number;
 };
+type Home = Result & { mine?: Ticket[]; queue?: Ticket[] };
 const date = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString(undefined, {
     month: 'short',
@@ -52,11 +67,15 @@ const date = (seconds: number) =>
   });
 const array = <T,>(items?: T[]): T[] => (Array.isArray(items) ? items : []);
 const tint = (color: string) => ({ '--c': color }) as CSSProperties;
+const STATUSES = ['waiting', 'progress', 'closed'] as const;
 /** The business icon on its own colour; `size` is in 956-unit phone lengths. */
-function Logo({ item, size = 44 }: { item: Business; size?: number }) {
+function Logo({ item, size = 44 }: { item?: Business; size?: number }) {
   return (
-    <span className={css.logo} style={{ ...tint(item.color), '--s': size } as CSSProperties}>
-      <Icon icon={item.icon} />
+    <span
+      className={css.logo}
+      style={{ ...tint(item?.color ?? '#8e8e93'), '--s': size } as CSSProperties}
+    >
+      <Icon icon={item?.icon ?? 'solar:case-round-bold'} />
     </span>
   );
 }
@@ -64,10 +83,11 @@ export default function Services() {
   const { t } = useLocales();
   const tr = (key: string) => t('services.' + key);
   const { openConfirmModal } = usePhoneModal();
+  const { servicesFavourites } = usePhoneUiConfigStore();
   const active = useAppActive();
-  const { current, push, back } = useStackNav<Page>({ id: 'list' });
-  const { id, job, team, ticket } = current;
-  const [directory, setDirectory] = useState<Result>({});
+  const { current, push, back } = useStackNav<Page>({ id: 'home' });
+  const { id, job, ticket } = current;
+  const [directory, setDirectory] = useState<Home>({});
   const [page, setPage] = useState<Result>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -75,30 +95,29 @@ export default function Services() {
   const [version, refresh] = useState(0);
   useNuiEvent('job:refresh', () => refresh((v) => v + 1));
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState('all');
+  const [shown, setShown] = useState<'active' | 'closed'>('active');
   const [body, setBody] = useState('');
   const [stars, setStars] = useState(0);
   const [location, setLocation] = useState(false);
+  const [pick, setPick] = useState<string | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const { items, staff } = directory;
   const business = job ? items?.[job] : undefined;
   const thread = page.ticket;
   const messages = array(thread?.messages);
   const mine = staff?.job === job;
-  const online = staff?.available && staff.duty;
-  const all = Object.values(items ?? {});
-  const visible = all.filter(
-    (b) =>
-      (!category || b.category === category) &&
-      (b.name + ' ' + b.category).toLowerCase().includes(query.trim().toLowerCase())
-  );
+  const online = !!staff?.available && !!staff.duty;
+  const all = Object.values(items ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const count = (b: Business) => array(b.workers).length;
   const callable = (b: Business) => array(b.workers).some((w) => w.phone);
+  const favourite = (b: Business) => servicesFavourites.includes(b.job);
   const title = t('apps.services');
   useEffect(() => {
     setBody('');
     setStars(0);
     setLocation(false);
+    setPick(current.id === 'new' ? (current.job ?? null) : null);
     setPage({});
     setLoading(true);
     setError('');
@@ -113,24 +132,38 @@ export default function Services() {
       const detail: Request | undefined =
         id === 'detail'
           ? { action: 'reviews', job }
-          : id === 'tickets'
-            ? { action: 'tickets', job, team }
-            : id === 'thread'
-              ? { action: 'thread', job, id: ticket }
-              : undefined;
+          : id === 'thread'
+            ? { action: 'thread', job, id: ticket }
+            : undefined;
       const [dir, data] = await Promise.all([
-        id === 'thread' || id === 'new' || id === 'tickets' ? null : request({ action: 'list' }),
+        id === 'thread' ? null : request({ action: 'list' }),
         detail ? request(detail) : Promise.resolve<Result>({}),
       ]);
+      // The home tabs also need your requests and, on duty, the staff queue.
+      const s = dir?.staff;
+      const [own, queue] =
+        id === 'home' && dir?.items
+          ? await Promise.all([
+              request({ action: 'mine' }),
+              s?.duty && s.available
+                ? request({ action: 'tickets', job: s.job, team: true })
+                : Promise.resolve<Result>({}),
+            ])
+          : [];
       pending = false;
       if (stopped) return;
       setLoading(false);
-      if ((dir && (dir.error || !dir.items)) || data.error) {
+      if ((dir && (dir.error || !dir.items)) || data.error || own?.error) {
         setError('failed');
         setPage({});
         return;
       }
-      if (dir) setDirectory(dir);
+      if (dir)
+        setDirectory((old) => ({
+          ...dir,
+          mine: own ? array(own.tickets) : old.mine,
+          queue: own ? array(queue?.tickets) : old.queue,
+        }));
       setError((old) => (old === 'failed' ? '' : old));
       setPage(data);
     }
@@ -158,8 +191,9 @@ export default function Services() {
     setBody('');
     setStars(0);
     if (result.id) {
+      notifyAction('services', title, tr('sent'));
       back();
-      push({ id: 'thread', job, ticket: result.id });
+      push({ id: 'thread', job: input.job ?? job, ticket: result.id });
     } else refresh((v) => v + 1);
   }
   async function route(point: Point) {
@@ -176,28 +210,276 @@ export default function Services() {
     if (!target?.phone) return;
     await callStaff(target);
   }
+  function star(b: Business) {
+    const on = favourite(b);
+    updatePhoneUiConfig({
+      servicesFavourites: on
+        ? servicesFavourites.filter((value) => value !== b.job)
+        : [...servicesFavourites, b.job],
+    });
+    notifyAction('services', title, tr(on ? 'unstarred' : 'starred'));
+  }
   const state = (key: string, on?: boolean) => (
     <span className={css.state} data-status={key} data-on={on || undefined}>
       {tr(key)}
     </span>
   );
+  const loader = (
+    <Stack gap={u(10)}>
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} height={u(86)} radius={u(22)} />
+      ))}
+    </Stack>
+  );
+  const retry = error && (
+    <Button
+      variant="light"
+      color="red"
+      radius="xl"
+      onClick={() => {
+        setError('');
+        refresh((v) => v + 1);
+      }}
+    >
+      {tr(error)} · {t('common.retry')}
+    </Button>
+  );
+  /** A tab's scrolling body, under the floating dock. */
+  const panel = (heading: string, children: React.ReactNode, aside?: React.ReactNode) => (
+    <PhoneScrollArea h="100%">
+      <Stack gap={u(14)} px={u(16)} pt={u(8)} pb={u(16)}>
+        <Box>
+          <Text className={css.title}>{heading}</Text>
+          {aside}
+        </Box>
+        {retry}
+        {loading && !items ? loader : children}
+      </Stack>
+    </PhoneScrollArea>
+  );
+
+  function card(b: Business) {
+    const open = !!count(b);
+    const on = favourite(b);
+    return (
+      <div key={b.job} data-fade-up className={css.item} style={tint(b.color)}>
+        <Group gap={u(8)} wrap="nowrap" align="flex-start">
+          <UnstyledButton
+            className={css.itemMain}
+            data-off={!open || undefined}
+            onClick={() => push({ id: 'detail', job: b.job })}
+          >
+            <Logo item={b} size={52} />
+            <Box flex={1} miw={0}>
+              <Text fw={700} fz={u(16)} truncate>
+                {b.name}
+              </Text>
+              <Group gap={u(6)} wrap="nowrap" mt={u(2)}>
+                <span className={css.dot} data-on={open || undefined} />
+                <Text size="xs" c="dimmed" truncate>
+                  {tr(open ? 'open' : 'offline')} · {b.category}
+                </Text>
+              </Group>
+              <Text size="xs" fw={700} c="yellow.6" mt={u(2)}>
+                ★ {b.total ? `${b.rating.toFixed(1)} (${b.total})` : '–'}
+              </Text>
+            </Box>
+          </UnstyledButton>
+          <PillButton
+            icon={on ? 'solar:star-bold' : 'solar:star-linear'}
+            accent={on}
+            aria-pressed={on}
+            aria-label={tr(on ? 'unstar' : 'star') + ' ' + b.name}
+            onClick={() => star(b)}
+          />
+        </Group>
+        <Group gap={u(8)} grow wrap="nowrap" mt={u(12)}>
+          <Button
+            size="xs"
+            h={u(38)}
+            radius="xl"
+            variant="gradient"
+            gradient={CALL_GRADIENT}
+            disabled={!callable(b)}
+            leftSection={<Icon icon="solar:phone-bold" />}
+            aria-label={tr('call') + ' ' + b.name}
+            onClick={() => call(b)}
+          >
+            {tr('call')}
+          </Button>
+          <Button
+            size="xs"
+            h={u(38)}
+            radius="xl"
+            variant="gradient"
+            gradient={MESSAGE_GRADIENT}
+            leftSection={<Icon icon="solar:map-point-bold" />}
+            aria-label={tr('route') + ' ' + b.name}
+            onClick={() => route(b)}
+          >
+            {tr('route')}
+          </Button>
+        </Group>
+      </div>
+    );
+  }
+
+  function browse() {
+    const words = query.trim().toLowerCase();
+    const categories = [...new Set(all.map((b) => b.category))];
+    const visible = all.filter(
+      (b) =>
+        (category === 'all' || b.category === category) &&
+        (b.name + ' ' + b.category).toLowerCase().includes(words)
+    );
+    const opened = all.filter(count).length;
+    const groups: [string, Business[]][] = [
+      ['favourites', visible.filter(favourite)],
+      ['open', visible.filter((b) => !favourite(b) && count(b))],
+      ['offline', visible.filter((b) => !favourite(b) && !count(b))],
+    ];
+    return panel(
+      title,
+      <>
+        <TextInput
+          radius="xl"
+          leftSection={<Icon icon="solar:magnifer-linear" aria-hidden />}
+          value={query}
+          aria-label={tr('search')}
+          placeholder={tr('search')}
+          onChange={(e) => setQuery(e.currentTarget.value)}
+        />
+        {categories.length > 1 && (
+          <PhoneScrollArea drag type="never">
+            <Chip.Group value={category} onChange={(value) => setCategory(String(value))}>
+              <Group gap={u(8)} wrap="nowrap">
+                {['all', ...categories].map((c) => (
+                  <Chip key={c} value={c} size="sm" color="dark" className={css.chip}>
+                    {c === 'all' ? tr('all') : c}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          </PhoneScrollArea>
+        )}
+        {groups.map(
+          ([key, rows]) =>
+            rows.length > 0 && (
+              <SettingsSection key={key} label={tr(key)} aside={rows.length}>
+                <Stack gap={u(10)}>{rows.map(card)}</Stack>
+              </SettingsSection>
+            )
+        )}
+        {!visible.length && (
+          <Text ta="center" c="dimmed" py={u(40)}>
+            {tr('none')}
+          </Text>
+        )}
+      </>,
+      <Group gap={u(6)} mt={u(4)}>
+        <span className={css.dot} data-on={opened > 0 || undefined} />
+        <Text size="sm" c="dimmed">
+          {opened} {tr('openCount')}
+        </Text>
+      </Group>
+    );
+  }
+
+  /** One ticket in a list; staff see the customer, customers the business and handler. */
+  function row(v: Ticket, team: boolean) {
+    const b = items?.[(team ? staff?.job : v.job) ?? ''];
+    const person = team ? v.customer : v.handler;
+    return (
+      <UnstyledButton
+        data-fade-up
+        key={`${v.job}-${v.id}`}
+        className={css.ticket}
+        data-status={v.status}
+        onClick={() => push({ id: 'thread', job: b?.job, ticket: v.id })}
+      >
+        <Group wrap="nowrap" gap={u(12)} align="flex-start">
+          {team ? (
+            <Avatar name={v.customer} radius="xl" size={u(40)} />
+          ) : (
+            <Logo item={b} size={40} />
+          )}
+          <Box flex={1} miw={0}>
+            <Group justify="space-between" wrap="nowrap" gap={u(8)}>
+              <Text fw={700} size="sm" truncate>
+                {team ? v.customer : (b?.name ?? v.job)}
+              </Text>
+              {state(v.status)}
+            </Group>
+            <Text size="sm" mt={u(4)} lh={1.45} lineClamp={2}>
+              {v.description}
+            </Text>
+            <Text size="xs" c="dimmed" mt={u(6)} truncate>
+              #{v.id} · {date(v.created)}
+              {!team && ' · ' + (person || tr('unassigned'))}
+            </Text>
+          </Box>
+        </Group>
+      </UnstyledButton>
+    );
+  }
+
+  function requests() {
+    const tickets = array(directory.mine);
+    const list = tickets.filter((v) => (shown === 'closed') === (v.status === 'closed'));
+    return panel(
+      tr('requests'),
+      <>
+        <OffsetSegmentedControl
+          value={shown}
+          onChange={(value) => setShown(value as typeof shown)}
+          fullWidth
+          data={(['active', 'closed'] as const).map((key) => ({
+            value: key,
+            label: (
+              <SegmentLabel
+                label={tr(key === 'active' ? 'activeRequests' : 'closed')}
+                count={tickets.filter((v) => (key === 'closed') === (v.status === 'closed')).length}
+              />
+            ),
+          }))}
+        />
+        {list.map((v) => row(v, false))}
+        {!list.length && (
+          <Stack align="center" gap={u(10)} py={u(40)}>
+            <Text c="dimmed" ta="center">
+              {tr('emptyTickets')}
+            </Text>
+            {shown === 'active' && (
+              <Button
+                radius="xl"
+                leftSection={<Icon icon="solar:pen-new-square-bold" />}
+                onClick={() => push({ id: 'new' })}
+              >
+                {tr('new')}
+              </Button>
+            )}
+          </Stack>
+        )}
+      </>
+    );
+  }
 
   function dutyCard(s: Staff) {
     const b = items?.[s.job];
     return (
       <div className={css.duty} style={tint(b?.color ?? '#247cf5')}>
         <Group wrap="nowrap" gap={u(12)}>
-          {b && <Logo item={b} size={42} />}
+          <Logo item={b} size={46} />
           <Box flex={1} miw={0}>
+            <Text fw={700} truncate>
+              {b?.name}
+            </Text>
             <Group gap={u(6)} wrap="nowrap">
               <span className={css.dot} data-on={s.duty || undefined} />
               <Text size="xs" fw={700} c="dimmed" tt="uppercase">
                 {tr(s.duty ? 'onDuty' : 'offDutyLabel')}
               </Text>
             </Group>
-            <Text fw={700} truncate>
-              {b?.name}
-            </Text>
           </Box>
         </Group>
         {(['duty', 'available', 'calls'] as const).map((key) => (
@@ -214,144 +496,46 @@ export default function Services() {
             />
           </Group>
         ))}
-        {!s.duty && (
-          <Text size="xs" c="dimmed" mt={u(8)}>
+        {!online && (
+          <Text size="xs" c="dimmed" mt={u(10)}>
             {tr('offDuty')}
           </Text>
         )}
-        {online && (
-          <Button
-            mt={u(12)}
-            fullWidth
-            radius="xl"
-            variant="gradient"
-            gradient={MESSAGE_GRADIENT}
-            leftSection={<Icon icon="solar:inbox-bold" />}
-            onClick={() => push({ id: 'tickets', job: s.job, team: true })}
-          >
-            {tr('staff')}
-          </Button>
-        )}
       </div>
     );
   }
 
-  function card(b: Business) {
-    const open = !!count(b);
-    return (
-      <div key={b.job} className={css.card} data-off={!open || undefined} style={tint(b.color)}>
-        <UnstyledButton className={css.cardMain} onClick={() => push({ id: 'detail', job: b.job })}>
-          <div className={css.cardTop}>
-            <Logo item={b} size={56} />
-            <span className={css.dot} data-on={open || undefined} />
-          </div>
-          <Box px={u(12)} pt={u(10)}>
-            <Text fw={700} fz={u(15)} lh={1.25} lineClamp={2}>
-              {b.name}
-            </Text>
-            <Group gap={u(6)} wrap="nowrap" mt={u(2)} justify="space-between">
-              <Text size="xs" c="dimmed" truncate>
-                {b.category}
-              </Text>
-              <Text size="xs" fw={700} c="yellow.6" style={{ flex: 'none' }}>
-                ★ {b.total ? b.rating.toFixed(1) : '–'}
-              </Text>
-            </Group>
-          </Box>
-        </UnstyledButton>
-        <Group gap={u(8)} p={u(12)} grow wrap="nowrap">
-          <Button
-            size="xs"
-            radius="xl"
-            variant="gradient"
-            gradient={CALL_GRADIENT}
-            disabled={!callable(b)}
-            aria-label={tr('call') + ' ' + b.name}
-            onClick={() => call(b)}
-          >
-            <Icon icon="solar:phone-bold" width={24} />
-          </Button>
-          <Button
-            size="xs"
-            radius="xl"
-            variant="gradient"
-            gradient={MESSAGE_GRADIENT}
-            aria-label={tr('route') + ' ' + b.name}
-            onClick={() => route(b)}
-          >
-            <Icon icon="solar:map-point-bold" width={24} />
-          </Button>
-        </Group>
-      </div>
-    );
-  }
-
-  function directoryView() {
-    const opened = all.filter(count).length;
-    return (
+  function staffTab(s: Staff) {
+    const queue = array(directory.queue);
+    return panel(
+      tr('staffTab'),
       <>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Box miw={0}>
-            <Text className={css.title}>{title}</Text>
-            <Group gap={u(6)} mt={u(4)}>
-              <span className={css.dot} data-on={opened > 0 || undefined} />
-              <Text size="sm" c="dimmed">
-                {opened} {tr('open')}
-              </Text>
-            </Group>
-          </Box>
-          {/* Rendered in place so the menu stays inside the phone screen. */}
-          <Menu withinPortal={false} position="bottom-end" width={u(200)}>
-            <Menu.Target>
-              <PillButton icon="solar:widget-bold">
-                {category || tr('all')}
-                <Icon icon="solar:alt-arrow-down-linear" aria-hidden />
-              </PillButton>
-            </Menu.Target>
-            <Menu.Dropdown>
-              {['', ...new Set(all.map((b) => b.category))].map((c) => (
-                <Menu.Item
-                  key={c || 'all'}
-                  onClick={() => setCategory(c)}
-                  rightSection={category === c ? <Icon icon="mdi:check" aria-hidden /> : undefined}
-                >
-                  {c || tr('all')}
-                </Menu.Item>
+        {dutyCard(s)}
+        {online && (
+          <>
+            <SimpleGrid cols={3} spacing={u(8)}>
+              {STATUSES.map((key) => (
+                <div className={css.stat} key={key} data-status={key}>
+                  <Text fw={800} fz={u(20)}>
+                    {queue.filter((v) => v.status === key).length}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {tr(key)}
+                  </Text>
+                </div>
               ))}
-            </Menu.Dropdown>
-          </Menu>
-        </Group>
-        <TextInput
-          radius="xl"
-          leftSection={<Icon icon="solar:magnifer-linear" />}
-          value={query}
-          aria-label={tr('search')}
-          placeholder={tr('search')}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-        />
-        {staff && dutyCard(staff)}
-        {[true, false].map((open) => {
-          const rows = visible
-            .filter((b) => !!count(b) === open)
-            .sort((a, b) => a.name.localeCompare(b.name));
-          return (
-            rows.length > 0 && (
-              <SettingsSection
-                key={String(open)}
-                label={tr(open ? 'open' : 'offline')}
-                aside={rows.length}
-              >
-                <SimpleGrid cols={2} spacing={u(12)}>
-                  {rows.map(card)}
-                </SimpleGrid>
-              </SettingsSection>
-            )
-          );
-        })}
-        {!visible.length && (
-          <Text ta="center" c="dimmed" py={u(40)}>
-            {tr('none')}
-          </Text>
+            </SimpleGrid>
+            <SettingsSection label={tr('queue')} aside={queue.length || undefined}>
+              <Stack gap={u(10)}>
+                {queue.map((v) => row(v, true))}
+                {!queue.length && (
+                  <Text c="dimmed" ta="center" py={u(20)}>
+                    {tr('emptyTickets')}
+                  </Text>
+                )}
+              </Stack>
+            </SettingsSection>
+          </>
         )}
       </>
     );
@@ -360,6 +544,7 @@ export default function Services() {
   function detailView(b: Business) {
     const open = !!count(b);
     const reviews = array(page.reviews);
+    const on = favourite(b);
     return (
       <>
         <div className={css.hero} style={tint(b.color)}>
@@ -422,23 +607,18 @@ export default function Services() {
             }
             onClick={() => push({ id: 'workers', job })}
           />
-          {mine && online && (
+          {!mine && (
             <SettingsItem
-              label={tr('staff')}
-              icon={<SettingsGlyph icon="solar:inbox-bold" from="#ffd60a" to="#ff9f0a" />}
-              onClick={() => push({ id: 'tickets', job, team: true })}
+              label={tr('new')}
+              hint={tr('help')}
+              icon={<SettingsGlyph icon="solar:pen-new-square-bold" from="#5be37d" to="#28b04b" />}
+              onClick={() => push({ id: 'new', job })}
             />
           )}
           <SettingsItem
-            label={tr('tickets')}
-            icon={<SettingsGlyph icon="solar:ticket-bold" from="#da8fff" to="#af52de" />}
-            onClick={() => push({ id: 'tickets', job })}
-          />
-          <SettingsItem
-            label={tr('new')}
-            hint={tr('help')}
-            icon={<SettingsGlyph icon="solar:pen-new-square-bold" from="#5be37d" to="#28b04b" />}
-            onClick={() => push({ id: 'new', job })}
+            label={tr(on ? 'unstar' : 'star')}
+            icon={<SettingsGlyph icon="solar:star-bold" from="#ffd60a" to="#ff9f0a" />}
+            onClick={() => star(b)}
           />
         </SettingsGroup>
         <SettingsSection label={tr('reviews')} aside={reviews.length || undefined}>
@@ -493,8 +673,60 @@ export default function Services() {
     );
   }
 
+  function newView() {
+    const chosen = pick ? items?.[pick] : undefined;
+    return (
+      <>
+        <div className={css.panel}>
+          <Group wrap="nowrap" gap={u(12)} mb={u(14)}>
+            <Logo item={chosen} size={44} />
+            <Select
+              flex={1}
+              radius="xl"
+              aria-label={tr('business')}
+              placeholder={tr('pickBusiness')}
+              value={pick}
+              onChange={setPick}
+              allowDeselect={false}
+              comboboxProps={{ withinPortal: false }}
+              data={all
+                .filter((b) => b.job !== staff?.job)
+                .map((b) => ({ value: b.job, label: b.name }))}
+            />
+          </Group>
+          <Textarea
+            label={tr('describe')}
+            placeholder={tr('hint')}
+            minRows={6}
+            autosize
+            maxLength={500}
+            value={body}
+            onChange={(e) => setBody(e.currentTarget.value)}
+          />
+          <Text ta="right" size="xs" c="dimmed" mt={u(4)}>
+            {body.length}/500
+          </Text>
+        </div>
+        <SettingsGroup>
+          <SettingsItem
+            label={tr('location')}
+            hint={tr('locationInfo')}
+            icon={<SettingsGlyph icon="solar:map-point-bold" from="#64d2ff" to="#0a84ff" />}
+            right={
+              <PillSwitch
+                aria-label={tr('location')}
+                checked={location}
+                onChange={(e) => setLocation(e.currentTarget.checked)}
+              />
+            }
+          />
+        </SettingsGroup>
+      </>
+    );
+  }
+
   function content() {
-    if (id === 'list') return directoryView();
+    if (id === 'new') return newView();
     if (!business) return null;
     if (id === 'detail') return detailView(business);
     if (id === 'workers')
@@ -526,104 +758,26 @@ export default function Services() {
           {tr('emptyWorkers')}
         </Text>
       );
-    if (id === 'new')
-      return (
-        <>
-          <div className={css.panel}>
-            <Group wrap="nowrap" gap={u(12)} mb={u(14)}>
-              <Logo item={business} size={40} />
-              <Text fw={700} truncate>
-                {business.name}
-              </Text>
-            </Group>
-            <Textarea
-              label={tr('describe')}
-              placeholder={tr('hint')}
-              minRows={6}
-              autosize
-              maxLength={500}
-              value={body}
-              onChange={(e) => setBody(e.currentTarget.value)}
-            />
-            <Text ta="right" size="xs" c="dimmed" mt={u(4)}>
-              {body.length}/500
-            </Text>
-          </div>
-          <SettingsGroup>
-            <SettingsItem
-              label={tr('location')}
-              hint={tr('locationInfo')}
-              icon={<SettingsGlyph icon="solar:map-point-bold" from="#64d2ff" to="#0a84ff" />}
-              right={
-                <PillSwitch
-                  aria-label={tr('location')}
-                  checked={location}
-                  onChange={(e) => setLocation(e.currentTarget.checked)}
-                />
-              }
-            />
-          </SettingsGroup>
-        </>
-      );
-    if (id === 'tickets') {
-      const tickets = array(page.tickets);
-      return (
-        <>
-          <Text className={css.title}>{business.name}</Text>
-          <Group gap={u(6)}>
-            {(['waiting', 'progress', 'closed'] as const).map((s) => (
-              <span key={s} className={css.state} data-status={s}>
-                {tr(s)} · {tickets.filter((v) => v.status === s).length}
-              </span>
-            ))}
-          </Group>
-          {tickets.map((v) => (
-            <UnstyledButton
-              data-fade-up
-              key={v.id}
-              className={css.ticket}
-              data-status={v.status}
-              onClick={() => push({ id: 'thread', job, ticket: v.id, team })}
-            >
-              <Group justify="space-between" wrap="nowrap">
-                {state(v.status)}
-                <Text size="xs" c="dimmed">
-                  #{v.id} · {date(v.created)}
-                </Text>
-              </Group>
-              <Text my={u(8)} fw={500} lh={1.45} lineClamp={3}>
-                {v.description}
-              </Text>
-              <Group gap={u(6)} wrap="nowrap">
-                <Avatar name={team ? v.customer : v.handler} radius="xl" size={u(22)} />
-                <Text size="xs" c="dimmed" truncate>
-                  {team ? v.customer : v.handler || tr('unassigned')}
-                </Text>
-              </Group>
-            </UnstyledButton>
-          ))}
-          {!tickets.length && (
-            <Text c="dimmed" ta="center" py={u(40)}>
-              {tr('emptyTickets')}
-            </Text>
-          )}
-        </>
-      );
-    }
     if (!thread) return null;
     return (
       <>
         <div className={css.ticket} data-status={thread.status}>
           <Group justify="space-between" wrap="nowrap">
+            <Group gap={u(8)} wrap="nowrap" miw={0}>
+              <Logo item={business} size={30} />
+              <Text fw={700} truncate>
+                {business.name}
+              </Text>
+            </Group>
             {state(thread.status)}
-            <Text size="xs" c="dimmed">
-              {date(thread.created)}
-            </Text>
           </Group>
-          <Group gap={u(8)} wrap="nowrap" mt={u(10)}>
-            <Avatar name={thread.customer} radius="xl" size={u(30)} />
-            <Text fw={700} truncate>
+          <Group gap={u(8)} wrap="nowrap" mt={u(12)}>
+            <Avatar name={thread.customer} radius="xl" size={u(26)} />
+            <Text size="sm" fw={600} truncate>
               {thread.customer}
+            </Text>
+            <Text size="xs" c="dimmed" ml="auto" style={{ flex: 'none' }}>
+              {date(thread.created)}
             </Text>
           </Group>
           <Text size="sm" mt={u(8)} lh={1.5}>
@@ -718,81 +872,92 @@ export default function Services() {
         h={u(50)}
         radius="xl"
         loading={busy}
-        disabled={body.trim().length < 5}
-        onClick={() => write({ action: 'create', body, location })}
+        disabled={!pick || body.trim().length < 5}
+        onClick={() => write({ action: 'create', job: pick!, body, location })}
       >
         {tr('send')}
       </Button>
-    ) : id === 'tickets' && !team ? (
-      <Button
-        fullWidth
-        h={u(50)}
-        radius="xl"
-        leftSection={<Icon icon="solar:pen-new-square-bold" />}
-        onClick={() => push({ id: 'new', job })}
-      >
-        {tr('new')}
-      </Button>
     ) : null;
-  return (
+  const subpage = id !== 'home' && (
     <PhoneAppPage
       key={id}
       className={css.page}
+      inlinePadding={16}
       viewportRef={viewport}
       bottomInset={footer ? (review ? 112 : 84) : 36}
       header={
-        id !== 'list' && (
-          <Group py="xs" justify="space-between" wrap="nowrap">
-            <BackButton
-              label={id === 'thread' ? '#' + ticket : tr(id === 'tickets' && team ? 'staff' : id)}
-              onClick={back}
-            />
-            {reply && (
-              <PillButton
-                disabled={busy}
-                onClick={async () => {
-                  if (
-                    await openConfirmModal({
-                      title: tr('close'),
-                      description: tr('closeInfo'),
-                      confirmLabel: tr('close'),
-                    })
-                  )
-                    void write({ action: 'close', id: ticket });
-                }}
-              >
-                {tr('close')}
-              </PillButton>
-            )}
-          </Group>
-        )
+        <Group py="xs" justify="space-between" wrap="nowrap">
+          <BackButton label={id === 'thread' ? '#' + ticket : tr(id)} onClick={back} />
+          {reply && (
+            <PillButton
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  await openConfirmModal({
+                    title: tr('close'),
+                    description: tr('closeInfo'),
+                    confirmLabel: tr('close'),
+                  })
+                )
+                  void write({ action: 'close', id: ticket });
+              }}
+            >
+              {tr('close')}
+            </PillButton>
+          )}
+        </Group>
       }
       footer={footer && <Box className={css.footer}>{footer}</Box>}
     >
       <Stack gap={u(14)}>
-        {error && (
-          <Button
-            variant="light"
-            color="red"
-            radius="xl"
-            onClick={() => {
-              setError('');
-              refresh((v) => v + 1);
-            }}
-          >
-            {tr(error)} · {t('common.retry')}
-          </Button>
-        )}
-        {loading ? (
-          <SimpleGrid cols={2} spacing={u(12)}>
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} height={u(190)} radius={u(22)} />
-            ))}
-          </SimpleGrid>
-        ) : (
-          content()
-        )}
+        {retry}
+        {loading ? loader : content()}
       </Stack>
     </PhoneAppPage>
+  );
+  const open = array(directory.mine).filter((v) => v.status !== 'closed').length;
+  const waiting = array(directory.queue).filter((v) => v.status === 'waiting').length;
+  return (
+    <AppTemplate
+      subpage={subpage || undefined}
+      hideDock={!!subpage}
+      onExitSubpage={back}
+      pageProps={{
+        className: css.page,
+        // A sub-page brings its own PhoneAppPage: no tab padding around it.
+        styles: subpage ? { root: { paddingTop: 0 }, content: { padding: 0 } } : undefined,
+      }}
+      dockAction={{
+        icon: 'solar:pen-new-square-bold',
+        label: tr('new'),
+        onClick: () => push({ id: 'new' }),
+      }}
+      tabs={createAppTabs([
+        {
+          label: tr('browse'),
+          icon: 'solar:shop-2-bold',
+          fullHeight: true,
+          panel: browse(),
+        },
+        {
+          label: tr('requests'),
+          icon: 'solar:ticket-bold',
+          fullHeight: true,
+          badge: open || undefined,
+          panel: requests(),
+        },
+        ...(staff
+          ? [
+              {
+                label: tr('staffTab'),
+                icon: 'solar:user-id-bold',
+                fullHeight: true,
+                badge: waiting || undefined,
+                panel: staffTab(staff),
+              },
+            ]
+          : []),
+      ])}
+    />
   );
 }

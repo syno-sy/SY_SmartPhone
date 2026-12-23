@@ -75,8 +75,8 @@ local function cardsOf(src)
     local phone = SySmartPhone.GetPhoneBySource(src)
     local key = ToPhoneKey(phone)
     local avatar = key and (GetPhoneProfiles({ phone })[key] or {}).avatar
-    -- The default avatar is a placeholder; the client puts a mugshot there instead.
-    local photo = avatar and avatar:find('^https?://') and avatar or nil
+    -- No profile photo of their own (saved settings hold the default one): the client puts a mugshot there.
+    local photo = avatar and avatar ~= Config.DefaultProfilePhoto and avatar:find('^https?://') and avatar or nil
     local cards = {
         { key = 'id', type = 'id_card', holder = holder, photo = photo, number = documentNumber(owner, 'id') },
     }

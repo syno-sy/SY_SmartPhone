@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { HomeLayoutState } from '../components/Layout/Home/engine/homeTypes';
 import { DEFAULT_WIDGETS, type WidgetPrefs } from '../components/Widgets/widgetCatalog';
 import { settings as phoneSettings } from '../publicConfig';
+import { me } from '../utils/demoUser';
 import { fetchNui } from '../utils/fetchNui';
 import { DEFAULT_LOCK_CLOCK, normalizeLockClock, type LockClock } from '../utils/lockClock';
 import { isEnvBrowser } from '../utils/misc';
@@ -12,7 +13,7 @@ export type PhoneAccount = {
   avatar?: string;
   name: string;
   number: string;
-  mail: string;
+  mail?: string;
 };
 
 export type QuickControls = {
@@ -145,6 +146,10 @@ export type PhoneUiConfig = {
     y: number;
   };
   storeApps: string[];
+  /** Plates starred in Valet. */
+  valetFavourites: string[];
+  /** Jobs starred in Services. */
+  servicesFavourites: string[];
   homeLayout: HomeLayoutState | null;
   phoneAccount: PhoneAccount;
   quickControls: QuickControls;
@@ -193,12 +198,14 @@ export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   setupEmail: '',
   phonePosition: import.meta.env.DEV && isEnvBrowser() ? { x: 0.5, y: 0.5 } : { x: 1, y: 1 },
   storeApps: [],
+  valetFavourites: [],
+  servicesFavourites: [],
   homeLayout: null,
   phoneAccount: {
     avatar: phoneSettings.defaultProfilePhoto,
-    name: 'Syno Kim',
+    name: me.name,
     number: '555-1234',
-    mail: 'player@example.com',
+    mail: me.email,
   },
   quickControls: {
     airplaneMode: false,
@@ -417,6 +424,12 @@ function normalizeConfig(
     phonePosition: normalizePhonePosition(record.phonePosition, base.phonePosition),
     storeApps: Array.isArray(record.storeApps)
       ? record.storeApps.filter((id): id is string => typeof id === 'string')
+      : [],
+    valetFavourites: Array.isArray(record.valetFavourites)
+      ? record.valetFavourites.filter((plate): plate is string => typeof plate === 'string')
+      : [],
+    servicesFavourites: Array.isArray(record.servicesFavourites)
+      ? record.servicesFavourites.filter((job): job is string => typeof job === 'string')
       : [],
     homeLayout: normalizeHomeLayout(record.homeLayout),
     phoneAccount: normalizePhoneAccount(record.phoneAccount, base.phoneAccount),

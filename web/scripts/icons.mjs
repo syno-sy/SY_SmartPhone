@@ -23,7 +23,10 @@ const walk = (dir) => {
 };
 walk(root);
 // Icons the server config sends the UI, such as the Services business logos.
-collect(join(root, '../../config/Config.lua'));
+const configDir = join(root, '../../config');
+for (const file of readdirSync(configDir)) {
+  if (file.endsWith('.lua')) collect(join(configDir, file));
+}
 
 const sets = [];
 for (const [prefix, icons] of [...names].sort()) {

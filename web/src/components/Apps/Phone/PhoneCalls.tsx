@@ -80,7 +80,7 @@ export default function PhoneCalls({
                 className={classes.fav}
                 onClick={() => actions.call(contact.number, contact.name)}
               >
-                <MessageAvatar name={contact.name} size={60} />
+                <MessageAvatar name={contact.name} src={contact.avatar} size={60} />
                 <span className={classes.favName}>
                   <PhoneNumber value={contact.name} firstName />
                 </span>
@@ -112,7 +112,11 @@ export default function PhoneCalls({
                       className={classes.lineMain}
                       onClick={() => !editing && setOpen(isOpen ? null : line.key)}
                     >
-                      <MessageAvatar name={known?.name ?? call.number} size={42} />
+                      <MessageAvatar
+                        name={known?.name ?? call.number}
+                        src={known?.avatar}
+                        size={42}
+                      />
                       <span className={classes.text}>
                         <span className={classes.name}>
                           <PhoneNumber value={name} />

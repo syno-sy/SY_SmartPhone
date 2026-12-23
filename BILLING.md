@@ -1,6 +1,6 @@
 # Bills app guide
 
-Bills handles personal invoices, business collections, employee commissions and recurring taxes in SY_SmartPhone. This guide describes the [ESX, QBCore and Qbox integrations](FRAMEWORKS.md) and the defaults in [Config.lua](config/Config.lua).
+Bills handles personal invoices, business collections, employee commissions and recurring taxes in SY_SmartPhone. This guide describes the [ESX, QBCore and Qbox integrations](FRAMEWORKS.md) and the defaults in [Billing.lua](config/Billing.lua).
 
 **To pay a bill**, open **Bills → Unpaid**, select the invoice, review the total, tap **Pay**, then **Confirm & Pay**. For a personal tax, start in **Taxes**. For a business tax, use **Business → Taxes**.
 
@@ -186,7 +186,7 @@ The administration dashboard reports **State revenue · VAT and taxes**. This is
 
 1. Back up the database before the first start or upgrade. Review recurring charges before enabling the resource on a live server. Vehicle tax is enabled by default.
 2. Start `oxmysql`, `ox_lib` and the selected core before `SY_SmartPhone`. For society transfers, also start the matching banking provider.
-3. Review [Config.lua](config/Config.lua) and confirm the framework job names, data sources and tax settings below.
+3. Review [Billing.lua](config/Billing.lua) and confirm the framework job names, data sources and tax settings below.
 4. Grant the administration ACE to your intended administrator group in `server.cfg`. For example, if your admins belong to `group.admin`, use the following line.
 
 ```cfg

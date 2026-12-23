@@ -1,5 +1,8 @@
 GarageClient = {}
 local spawnedVehicle
+---@type { plate: string, state: 'driving'|'arrived'|'failed'|'cancelled', distance: number?, eta: number?, cancelled: boolean? }?
+local delivery
+local DRIVE_SPEED = 17.0 -- m/s, also the speed the app's ETA assumes
 local DRIVER_MODEL = `s_m_y_xmech_01`
 
 ---@param plate string
@@ -22,12 +25,23 @@ local function percentOr(value, fallback)
   return type(value) == 'number' and value or fallback
 end
 
+---@param coords vector3?
+---@return string?
+local function streetAt(coords)
+  if not coords then return nil end
+  local street = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
+  local name = GetStreetNameFromHashKey(street)
+  return name ~= '' and name or nil
+end
+
 ---@param cars table[]
 ---@return table[]
 function GarageClient.EnrichVehicles(cars)
   local uiVehicles = {}
   for i, car in ipairs(cars) do
     uiVehicles[#uiVehicles + 1] = {
+      class = GetVehicleClassFromName(car.model),
+      street = not car.inGarage and streetAt(car.coords) or nil,
       id = i,
       make = label(GetMakeNameFromVehicleModel(car.model)),
       model = label(GetDisplayNameFromVehicleModel(car.model)),
@@ -51,6 +65,32 @@ function GarageClient.FindVehicleByPlate(plate)
   for _, veh in ipairs(GetGamePool('CVehicle')) do
     if plateKey(GetVehicleNumberPlateText(veh)) == searchPlate then return veh end
   end
+end
+
+--- The delivery on its way, for the Valet app.
+---@return table?
+function GarageClient.Delivery()
+  return delivery
+end
+
+---@param state 'driving'|'arrived'|'failed'|'cancelled'
+---@param distance number?
+local function sendDelivery(state, distance)
+  if not delivery then return end
+  delivery.state = state
+  delivery.distance = distance and math.floor(distance + 0.5) or nil
+  delivery.eta = distance and math.ceil(distance / DRIVE_SPEED) or nil
+  SendNUIMessage({ action = 'valetDelivery', data = delivery })
+  if state ~= 'driving' then delivery = nil end
+end
+
+--- Stops the valet driving; the server takes the car back to the garage.
+---@param plate string
+---@return boolean
+function GarageClient.CancelDelivery(plate)
+  if not delivery or delivery.plate ~= plate or delivery.state ~= 'driving' then return false end
+  delivery.cancelled = true
+  return true
 end
 
 ---@return boolean
@@ -178,7 +218,6 @@ end
 
 -- The valet drives on roads at city speed and stops short of the player.
 local DRIVING_STYLE = 786603
-local DRIVE_SPEED = 17.0
 local STOP_RANGE = 12.0
 local ARRIVED = 15.0
 local REPATH_MS = 8000
@@ -194,13 +233,19 @@ local function driveToPlayer(driver, vehicle)
   SetDriverAggressiveness(driver, 0.0)
 
   local arrived = false
-  local nextPath, deadline = 0, GetGameTimer() + GIVE_UP_MS
+  local nextPath, nextUpdate, deadline = 0, 0, GetGameTimer() + GIVE_UP_MS
   while GetGameTimer() < deadline and DoesEntityExist(vehicle) and DoesEntityExist(driver) do
+    if delivery and delivery.cancelled then return false end
     local target = GetEntityCoords(cache.ped)
     local carCoords = GetEntityCoords(vehicle)
-    if #(carCoords - target) <= ARRIVED then
+    local distance = #(carCoords - target)
+    if distance <= ARRIVED then
       arrived = true
       break
+    end
+    if GetGameTimer() >= nextUpdate then
+      sendDelivery('driving', distance)
+      nextUpdate = GetGameTimer() + 1000
     end
     if GetGameTimer() >= nextPath then
       local found, node = GetClosestVehicleNode(target.x, target.y, target.z, 1, 3.0, 0)
@@ -243,7 +288,9 @@ function GarageClient.SpawnAndDeliver(data)
   spawnedVehicle = vehicle
 
   local driver = getDriver(vehicle, data)
+  delivery = { plate = data.plate, state = 'driving' }
   if not driver then
+    sendDelivery('arrived')
     SetVehicleDoorsLocked(vehicle, 0)
     phoneNotification(Locale.t('valet.title'), Locale.t('valet.vehicleDelivered'), 'valet')
     return
@@ -264,5 +311,10 @@ function GarageClient.SpawnAndDeliver(data)
     SetBlipRoute(blip, false)
     RemoveBlip(blip)
   end
+  if delivery and delivery.cancelled then
+    sendDelivery('cancelled')
+    return
+  end
+  sendDelivery(arrived and 'arrived' or 'failed')
   phoneNotification(Locale.t('valet.title'), Locale.t(arrived and 'valet.vehicleDelivered' or 'valet.requestFailed'), 'valet')
 end

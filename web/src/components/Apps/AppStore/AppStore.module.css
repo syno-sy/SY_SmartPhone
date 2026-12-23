@@ -150,7 +150,6 @@
 
 /* Screenshots */
 .shotsScroll {
-  --phone-scroll-end: 0px;
   margin-inline: -20px;
 }
 .shots {

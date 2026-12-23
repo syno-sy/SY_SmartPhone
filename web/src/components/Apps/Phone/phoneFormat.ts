@@ -121,6 +121,7 @@ export function normalizeContacts(value: unknown): PhoneContact[] {
       anonymous: flag(entry.anonymous),
       favorite: flag(entry.favorite ?? entry.fav),
       blocked: flag(entry.blocked ?? entry.block),
+      avatar: text(entry.avatar) || undefined,
     });
   }
   return list;

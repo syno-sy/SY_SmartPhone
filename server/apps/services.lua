@@ -101,6 +101,12 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         if TooSoon(src, 'servicesList', 150) then return failed end
         return directory(src, staff)
     end
+    if action == 'mine' then
+        return { tickets = MySQL.query.await([[
+            SELECT id, job, customer, description, status, handler, UNIX_TIMESTAMP(created) AS created
+            FROM sy_phone_service_tickets WHERE owner = ? ORDER BY id DESC LIMIT 100
+        ]], { owner }) }
+    end
     if not Config.Services[job] then return failed end
     local member = staff and staff.job == job
     local authorized = staff and member and staff.duty and staff.available

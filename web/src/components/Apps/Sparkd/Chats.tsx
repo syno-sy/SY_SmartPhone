@@ -55,11 +55,7 @@ export function Chats({ open, go }: { open: (m: Match) => void; go: (tab: string
         <Text className={css.brand}>{t('sparkd.tabs.chats')}</Text>
         {!matches.length ? (
           <Stack align="center" gap={u(8)} mt={u(80)} ta="center">
-            <Icon
-              icon="solar:chat-round-dots-bold"
-              className={css.emptyIcon}
-              aria-hidden="true"
-            />
+            <Icon icon="solar:chat-round-dots-bold" className={css.emptyIcon} aria-hidden="true" />
             <Text fw={700}>{t('sparkd.matches.emptyTitle')}</Text>
             <Text className={css.muted}>{t('sparkd.matches.emptySub')}</Text>
             <Button

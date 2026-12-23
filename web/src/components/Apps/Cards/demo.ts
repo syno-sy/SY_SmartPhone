@@ -1,13 +1,8 @@
+import { me } from '../../../utils/demoUser';
 import type { Card, Request, Result } from './api';
 
-const holder = {
-  firstname: 'Alex',
-  lastname: 'Rivera',
-  dob: '1994-06-12',
-  gender: 'male' as const,
-  nationality: 'American',
-  height: 182,
-};
+const { firstname, lastname, dob, gender, nationality, height } = me;
+const holder = { firstname, lastname, dob, gender, nationality, height };
 const day = 86400000;
 let cards: Card[] = [
   { key: 'id', type: 'id_card', holder, number: '4F1A09C2' },
@@ -16,10 +11,10 @@ let cards: Card[] = [
   {
     key: 'business',
     type: 'business_card',
-    job: 'Los Santos Customs',
+    job: me.job,
     role: 'Mechanic',
-    name: 'Alex Rivera',
-    phone: '5551234',
+    name: me.name,
+    phone: me.number,
     number: '77AC0E31',
   },
   {

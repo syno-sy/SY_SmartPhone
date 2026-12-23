@@ -53,6 +53,7 @@ export function PhoneScrollArea({
       type="never"
       scrollbars={drag ? 'x' : 'y'}
       {...props}
+      data-sideways={drag || props.scrollbars === 'x' || undefined}
       viewportProps={{ ...viewportProps, ...dragProps }}
       className={className ? `${classes.root} ${className}` : classes.root}
     />

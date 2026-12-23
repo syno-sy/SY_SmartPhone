@@ -49,7 +49,7 @@
 }
 
 /* A wash of the business colour behind the top of a card, the hero and the duty card */
-.cardTop::before,
+.item::before,
 .hero::before,
 .duty::before {
   content: '';
@@ -61,7 +61,7 @@
 }
 
 .panel,
-.card,
+.item,
 .duty,
 .hero,
 .ticket {
@@ -74,34 +74,31 @@
   padding: 14px;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* One business: tap area on the left, star, call and directions on the right */
+.item {
+  padding: 14px;
   overflow: hidden;
 }
 
-.card[data-off] .cardMain {
-  opacity: 0.55;
+.item > * {
+  position: relative;
 }
 
-.cardMain {
-  display: block;
-  width: 100%;
+.itemMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
   text-align: left;
 }
 
-.cardTop {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 96px;
+.itemMain[data-off] {
+  opacity: 0.6;
 }
 
-.cardTop .dot {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+.chip :global(.mantine-Chip-label) {
+  font-weight: 600;
 }
 
 .duty {
@@ -165,11 +162,12 @@
   background: rgba(10, 132, 255, 0.15);
 }
 
-/* Ticket card with a status stripe down its left edge */
+/* Ticket card whose left edge takes the status colour (clipped to the card's corners) */
 .ticket {
   display: block;
   width: 100%;
   padding: 14px 14px 14px 20px;
+  overflow: hidden;
   text-align: left;
 }
 
@@ -177,10 +175,9 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 16px;
-  bottom: 16px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
   background: #8e8e93;
 }
 
@@ -212,4 +209,12 @@
   padding-bottom: var(--phone-safe-bottom, calc(35 * var(--u)));
   background: var(--surface);
   border-top: 1px solid var(--line);
+}
+
+.stat[data-status='waiting'] {
+  color: #ff9f0a;
+}
+
+.stat[data-status='progress'] {
+  color: #0a84ff;
 }

@@ -1,4 +1,5 @@
 // Browser preview only: an in-memory Chirp with a few accounts, posts and a chat.
+import { demoUsers } from '../../../utils/demoUser';
 import type { Activity, Message, Person, Post, Profile, Reply } from './api';
 
 type Account = Person & { banner?: string | null; created: number; password: string };
@@ -16,9 +17,9 @@ const t0 = now();
 const accounts: Account[] = [
   {
     id: 2,
-    handle: 'riya',
-    name: 'Riya Patel',
-    avatar: bg('sakura'),
+    handle: demoUsers.riya.username,
+    name: demoUsers.riya.name,
+    avatar: demoUsers.riya.avatar,
     banner: bg('orchid'),
     bio: 'Photographer in Vespucci. Golden hour every hour.',
     created: t0 - 9e6,
@@ -46,9 +47,9 @@ const accounts: Account[] = [
   },
   {
     id: 5,
-    handle: 'mike',
-    name: 'Mike Ross',
-    avatar: bg('lagoon'),
+    handle: demoUsers.mike.username,
+    name: demoUsers.mike.name,
+    avatar: demoUsers.mike.avatar,
     private: true,
     bio: 'Lawyer. DMs open for cases.',
     created: t0 - 4e6,
@@ -67,9 +68,9 @@ const accounts: Account[] = [
   },
   {
     id: 7,
-    handle: 'jaycruz',
-    name: 'Jay Cruz',
-    avatar: bg('nebula'),
+    handle: demoUsers.jay.username,
+    name: demoUsers.jay.name,
+    avatar: demoUsers.jay.avatar,
     banner: bg('midnight'),
     badge: 'public',
     bio: "Racer. Streamer. Don't ask about the Elegy.",
