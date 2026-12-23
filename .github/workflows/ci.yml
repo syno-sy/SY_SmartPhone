@@ -80,4 +80,8 @@ jobs:
             echo "Release $TAG already exists."
             exit 0
           fi
-          gh release create "$TAG" SY_SmartPhone.zip --target "$(git rev-parse HEAD)" --title "SY_SmartPhone $TAG" --generate-notes
+          target=(--target "$GITHUB_SHA")
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            target=(--verify-tag)
+          fi
+          gh release create "$TAG" SY_SmartPhone.zip "${target[@]}" --title "SY_SmartPhone $TAG" --generate-notes
