@@ -1,22 +1,29 @@
 name: Build and release
 
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing patch, minor or major tag to retry (e.g. v1.0.1)
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '0' || '1' }}
+          fetch-depth: ${{ github.ref == 'refs/heads/main' && '0' || '1' }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -26,6 +33,19 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: node web/scripts/release-version.mjs
+
+      - name: Verify and check out the original release tag
+        id: retry
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "refs/tags/$TAG" HEAD
+          git checkout --detach "refs/tags/$TAG"
+          [[ "v$(node -p "require('./web/package.json').version")" == "$TAG" ]]
+          grep -Fx "version '${TAG#v}'" fxmanifest.lua
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v6
         with:
@@ -40,7 +60,7 @@ jobs:
         run: pnpm build
 
       - name: Package FiveM resource
-        if: steps.version.outputs.tag
+        if: steps.version.outputs.tag || steps.retry.outputs.tag
         run: |
           test -s web/build/index.html
           mkdir -p SY_SmartPhone/web
@@ -49,33 +69,15 @@ jobs:
           cp -R web/build SY_SmartPhone/web/
           zip -qr SY_SmartPhone.zip SY_SmartPhone
 
-      - uses: actions/upload-artifact@v4
-        if: steps.version.outputs.tag
-        with:
-          name: resource
-          path: SY_SmartPhone.zip
-          compression-level: 0
-          if-no-files-found: error
-
-  release:
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.tag != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: resource
-
       - name: Publish GitHub release
+        if: steps.version.outputs.tag || steps.retry.outputs.tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.build.outputs.tag }}
+          TAG: ${{ steps.version.outputs.tag || steps.retry.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists."
             exit 0
           fi
-          gh release create "$TAG" SY_SmartPhone.zip --target "$GITHUB_SHA" --title "SY_SmartPhone $TAG" --generate-notes
+          gh release create "$TAG" SY_SmartPhone.zip --target "$(git rev-parse HEAD)" --title "SY_SmartPhone $TAG" --generate-notes
