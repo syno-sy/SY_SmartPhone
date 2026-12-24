@@ -33,7 +33,7 @@ import AppTemplate from '../AppTemplate';
 import { formatMoney as money } from '../Message/attachments';
 import { openMessageComposer } from '../Message/composeIntent';
 import { request, type Portal, type Request, type Staff } from './api';
-import css from './Jobby.module.css';
+import css from './Job.module.css';
 
 const amber = '#e8a444',
   muted = 'var(--job-muted, var(--mantine-color-dimmed))';
@@ -47,11 +47,11 @@ const date = (stamp: number) =>
 type Sheet = 'notices' | 'post' | 'hire' | 'employee' | 'deposit' | 'withdraw';
 const status = (m: Staff) => (m.duty ? 'duty' : m.id ? 'online' : 'offline');
 
-export default function Jobby() {
+export default function Job() {
   const { t } = useLocales();
-  const tr = (key: string) => t('jobby.' + key);
-  const title = t('apps.jobby');
-  const call = useStaffCall('jobby', title);
+  const tr = (key: string) => t('job.' + key);
+  const title = t('apps.job');
+  const call = useStaffCall('job', title);
   const { openConfirmModal } = usePhoneModal();
   const { phoneAccount } = usePhoneUiConfigStore();
   const active = useAppActive();
@@ -146,12 +146,12 @@ export default function Jobby() {
       const result = await request({ ...data, job: o.job });
       if (!('ok' in result && result.ok)) throw Error();
       open(data.action === 'post' || data.action === 'delete' ? 'notices' : undefined);
-      if (data.action === 'alert') notifyAction('jobby', title, tr('sent'));
+      if (data.action === 'alert') notifyAction('job', title, tr('sent'));
       await load();
     } catch {
       const msg = tr('failed');
       if (sheet) setError(msg);
-      else notifyAction('jobby', title, msg);
+      else notifyAction('job', title, msg);
       return msg;
     } finally {
       setBusy(false);

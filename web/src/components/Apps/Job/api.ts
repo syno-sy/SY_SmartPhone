@@ -49,7 +49,7 @@ export async function request(data: Request): Promise<Result> {
   if (isEnvBrowser()) return (await import('./demo')).demo(data);
   const transfer = data.action === 'deposit' || data.action === 'withdraw';
   return fetchNui<Result>(
-    transfer ? 'bills:manage' : 'jobby:request',
+    transfer ? 'bills:manage' : 'job:request',
     transfer ? { ...data, mode: 'company' } : data
   );
 }

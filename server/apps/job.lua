@@ -1,4 +1,4 @@
-local cfg = Config.Jobby
+local cfg = Config.Job
 local ready = false
 local failed = { error = 'failed' }
 
@@ -202,7 +202,7 @@ end
 ---@param src integer
 ---@param data table
 ---@return table
-lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
+lib.callback.register('SY_SmartPhone:server:job:request', function(src, data)
     if not ready or type(data) ~= 'table' or type(data.action) ~= 'string' then
         return failed
     end
@@ -216,12 +216,12 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
     end
     local action = data.action
     if action == 'view' then
-        if TooSoon(src, 'jobbyView', 100) then
+        if TooSoon(src, 'jobView', 100) then
             return failed
         end
         return view(src, p, job.grades or {}, me)
     end
-    if me ~= src or data.job ~= p.job or TooSoon(src, 'jobbyWrite', 500) then
+    if me ~= src or data.job ~= p.job or TooSoon(src, 'jobWrite', 500) then
         return failed
     end
     if action == 'post' or action == 'delete' or action == 'alert' then
@@ -237,7 +237,7 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
             end
         elseif action == 'post' then
             local title, body = ToStrictString(data.title, 100), ToStrictString(data.body, 1500)
-            if not title or not body or PhoneTextBlocked('jobby', title .. ' ' .. body) then
+            if not title or not body or PhoneTextBlocked('job', title .. ' ' .. body) then
                 return failed
             end
             MySQL.insert.await(
@@ -245,7 +245,7 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
                 { p.job, p.name, title, body }
             )
         else
-            if TooSoon(src, 'jobbyAlert', 5000) then
+            if TooSoon(src, 'jobAlert', 5000) then
                 return failed
             end
             for _, value in ipairs(GetPlayers()) do
@@ -257,8 +257,8 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
                         SendPhoneNotification(
                             phone,
                             p.label,
-                            p.name .. ' · ' .. Locale.t('jobby.alertText'),
-                            'jobby'
+                            p.name .. ' · ' .. Locale.t('job.alertText'),
+                            'job'
                         )
                     end
                 end

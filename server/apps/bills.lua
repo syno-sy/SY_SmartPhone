@@ -151,7 +151,7 @@ end
 -- While the society resource is stopped, money stays in the ledger until the next sweep.
 ---@return boolean
 local function useSociety()
-    return Config.Jobby.VaultProvider == 'society' and Framework.SocietyAvailable()
+    return Config.Job.VaultProvider == 'society' and Framework.SocietyAvailable()
 end
 
 --- Move what the ledger holds for a job (paid invoices, older funds) into its society account.
@@ -445,7 +445,7 @@ local function manage(src, a, d)
         end
     end
     if company and a.boss and (action == 'deposit' or action == 'withdraw' or action == 'society') then
-        if d.job and (d.job ~= a.job or not Config.Jobby.AllowVault or Config.Jobby.DisabledJobs[a.job]) then return end
+        if d.job and (d.job ~= a.job or not Config.Job.AllowVault or Config.Job.DisabledJobs[a.job]) then return end
         if useSociety() then
             return locked('job:' .. a.job, societyTransfer, src,a,action,d.amount)
         end

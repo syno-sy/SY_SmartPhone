@@ -170,7 +170,7 @@ Loaded on the client and the server after `config/`, before everything else.
 | `browser.lua` | Browser work that needs a server key, such as Google search. |
 | `gif.lua` | GIF search for Messages (Tenor or Giphy), so the key stays on the server. |
 | `sound.lua` | Relays a phone sound to nearby players. |
-| `apps/*.lua` | One file per app with server logic: `bills`, `billingTaxes`, `camera`, `cards`, `chirp`, `events`, `fetch`, `framez`, `huddle`, `jobby`, `mail`, `message`, `music`, `news`, `notes`, `phone`, `photos`, `services`, `shade`, `sparkd`, `valet`, `voicememo`. Each creates its tables and registers its `lib.callback`s. |
+| `apps/*.lua` | One file per app with server logic: `bills`, `billingTaxes`, `camera`, `cards`, `chirp`, `events`, `fetch`, `framez`, `huddle`, `job`, `mail`, `message`, `music`, `news`, `notes`, `phone`, `photos`, `services`, `shade`, `sparkd`, `valet`, `voicememo`. Each creates its tables and registers its `lib.callback`s. |
 
 ### `modules/`: bridges to other resources
 
@@ -182,7 +182,7 @@ Loaded on the client and the server after `config/`, before everything else.
 | `inventory/` | `PhoneInventory` for every supported inventory (`Config.Inventory`, `'auto'` picks the first running). `devices.lua` binds a phone number to each phone item so handsets can change hands. |
 | `garage/` | `PhoneGarage` for Valet: list, take out and park cars for every supported garage script. |
 | `housing/` | Homes app data from the supported housing scripts. Only trusts verified SQL columns for ownership. |
-| `jobby/server.lua` | Job changes through the framework so its caches and events stay in sync. |
+| `job/server.lua` | Job changes through the framework so its caches and events stay in sync. |
 | `voice/` | `PhoneVoice`: joining and leaving calls on pma-voice, SaltyChat and others. |
 | `weather/client.lua` | `PhoneWeather`: in-game weather and region. |
 | `exports/` | The resource's exports (see [Exports](#exports-for-other-resources)). |
@@ -285,7 +285,7 @@ Each app is a folder whose entry file is named in `DefaultPhoneData.json`. Apps 
 | `health` | `Health.tsx` | none | |
 | `huddle` | `Huddle/` | `huddle.lua` | Community servers and channels. |
 | `homes` | `Homes/` | `modules/housing/` | |
-| `jobby` | `Jobby/` | `jobby.lua`, `modules/jobby/` | The Job app: job management for bosses. |
+| `job` | `Job/` | `job.lua`, `modules/job/` | The Job app: job management for bosses. |
 | `mail` | `Mail/` | `mail.lua` | |
 | `maps` | `Maps/` | none | |
 | `message` | `Message/` | `message.lua` | The biggest app: chats, groups, attachments, forwarding. |

@@ -1,7 +1,7 @@
 -- Job, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards.
 
 -- The Job app uses the active job and the same business vault as Bills.
-Config.Jobby              = {
+Config.Job              = {
     SocietyResource = 'auto',  -- esx_addonaccount, qb-banking or Renewed-Banking
     VaultProvider = 'society', -- society: the Job app and Bills use the job account (falls back to billing while it is stopped)
     AllowOfflineManagement = true,

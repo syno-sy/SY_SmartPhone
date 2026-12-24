@@ -5,7 +5,7 @@
 ---@field Music table
 ---@field Cards table
 ---@field Huddle table
----@field Jobby table
+---@field Job table
 ---@field MessageChannelsTableName? string
 ---@field MessageMembersTableName? string
 ---@field MessagesTableName? string

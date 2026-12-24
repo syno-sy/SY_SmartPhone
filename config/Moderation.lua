@@ -67,7 +67,7 @@ Config.TurkishCharMap = {
 }
 
 Config.FilterText = {
-    jobby = true,
+    job = true,
     events = Config.Events.EnableBlackWord,
     calendar = Config.Calendar.EnableBlackWord,
     message = true,

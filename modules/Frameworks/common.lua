@@ -92,7 +92,7 @@ end
 
 ---@return string?
 local function societyResource()
-    local pinned = Config.Jobby and Config.Jobby.SocietyResource
+    local pinned = Config.Job and Config.Job.SocietyResource
     if pinned and pinned ~= 'auto' then
         if GetResourceState(pinned) == 'started' then
             return pinned

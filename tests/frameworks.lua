@@ -1,7 +1,7 @@
 -- Run from the resource root with Lua 5.4. No live framework or database required.
 dofile('shared/utils.lua')
 for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
-    Config = {Framework=core, Valet={GarageScript='default'}, Jobby={}, Billing={
+    Config = {Framework=core, Valet={GarageScript='default'}, Job={}, Billing={
         TaxRate=0.15, OverdueDate=2, CommissionSystem={enabled=false}, DefaultTaxes={DisableVehicleModal={}},
         DisableTaxesJobs={'police'}
     }}
@@ -199,13 +199,13 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     assert(service(1,{action='preferences',job='mechanic',key='available',value=false}).ok)
     assert(service(1,team).error)
     assert(service(1,{action='tickets',job='mechanic'}).tickets)
-    Config.Jobby={AllowRecruit=true, AllowManagement=true, AllowVault=true, AllowQuit=true, DisabledJobs={}}
+    Config.Job={AllowRecruit=true, AllowManagement=true, AllowVault=true, AllowQuit=true, DisabledJobs={}}
     jobs.mechanic.grades={[0]={name='trainee'}, [1]={name='staff'}, [2]={name='boss',isboss=true}}
     job.isboss,job.grade_name,job.grade=not esx,esx and 'boss' or nil,2
     recruit={name='unemployed',grade=0}
-    dofile('modules/jobby/server.lua')
-    dofile('server/apps/jobby.lua')
-    local portal=handlers['SY_SmartPhone:server:jobby:request']
+    dofile('modules/job/server.lua')
+    dofile('server/apps/job.lua')
+    local portal=handlers['SY_SmartPhone:server:job:request']
     local hire={action='hire',job='mechanic',target=2}
     assert(portal(2,{action='view'}).unemployed)
     assert(portal(1,hire).ok and recruit.name=='mechanic')
@@ -246,7 +246,7 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
 
     local original, originalQuery, originalUpdate = MySQL.single.await,MySQL.query.await,MySQL.update.await
     local storedGrade=0
-    Config.Jobby.AllowOfflineManagement=true
+    Config.Job.AllowOfflineManagement=true
     function joaat() return 42 end
     MySQL.query.await=function(sql,args)
         if sql:find(' AS owner, CONCAT_WS') then
@@ -288,7 +288,7 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
         cb({money=funds,addMoney=function(n) return bank:AddMoney('mechanic',n) end,
             removeMoney=function(n) return bank:RemoveMoney('mechanic',n) end})
     end
-    Config.Jobby.VaultProvider='society'
+    Config.Job.VaultProvider='society'
     local move=handlers[prefix..'manage']
     local transfer={action='deposit',mode='company',job='mechanic',amount=10}
     assert(move(1,transfer).ok and cash==initial-10 and funds==90)
@@ -315,7 +315,7 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     business,ledger=nil,0
     assert(pay(1,{vault=true,ids={2},total=115}).ok and cash==initial-115 and funds==65)
     MySQL.query.await,MySQL.scalar.await=billQuery,billScalar
-    Config.Jobby.VaultProvider='billing'
+    Config.Job.VaultProvider='billing'
     TriggerEvent=previous
     edit.grade=1
     assert(portal(1,edit).error)
@@ -427,5 +427,5 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     Config.AllowStolenPhones=true
     assert(SySmartPhone.HasPhone(1,false) and not SySmartPhone.HasPhone(1,true))
     assert(not PhoneInventory.bind(1,99,'5550003'))
-    print(core..' adapter, inventory, garage, Homes, tax, Jobby, Services, banking and billing checks passed')
+    print(core..' adapter, inventory, garage, Homes, tax, Job, Services, banking and billing checks passed')
 end
