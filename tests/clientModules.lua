@@ -29,6 +29,7 @@ end
 function IsPedCuffed()
     return false
 end
+function AddEventHandler() end
 function RegisterNetEvent(name, handler)
     handlers[name] = handler
 end
