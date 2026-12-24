@@ -1,6 +1,6 @@
 -- Run in a separate Lua 5.4 process from the resource root.
 dofile('shared/utils.lua')
-local handlers, notices = {}, {}
+local handlers, notices, events = {}, {}, {}
 local data = { metadata = { hunger = 64, thirst = 50, stress = 35 } }
 local function read()
     return data
@@ -29,7 +29,9 @@ end
 function IsPedCuffed()
     return false
 end
-function AddEventHandler() end
+function AddEventHandler(name, handler)
+    events[name] = handler
+end
 function RegisterNetEvent(name, handler)
     handlers[name] = handler
 end
@@ -39,19 +41,9 @@ end
 function SetTimeout(_, fn)
     fn()
 end
-function TriggerEvent(name, key, cb)
-    assert(name == 'esx_status:getStatus')
-    if key == 'hunger' then
-        cb({
-            getPercent = function()
-                return 75
-            end,
-        })
-    end
-end
 for _, core in ipairs({ 'esx', 'qbox', 'qbcore' }) do
     Config = { Framework = core }
-    handlers, notices = {}, {}
+    handlers, notices, events = {}, {}, {}
     dofile('modules/Frameworks/client.lua')
     local loaded = false
     PhoneFramework.bindSession(function()
@@ -70,6 +62,13 @@ for _, core in ipairs({ 'esx', 'qbox', 'qbcore' }) do
     data.dead = true
     assert(not PhoneFramework.canOpen())
     data.dead = nil
+    if esx then
+        events['esx_status:onTick']({
+            { name = 'hunger', percent = 75 },
+            { name = 'thirst', percent = 50 },
+            { name = 'stress', percent = 35 },
+        })
+    end
     local stats = {}
     PhoneFramework.measureVitals(function(key, value)
         stats[key] = value
