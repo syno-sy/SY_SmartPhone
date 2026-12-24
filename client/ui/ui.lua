@@ -325,6 +325,7 @@ local function forwardUiCallback(nuiName, callbackName)
 end
 
 forwardUiCallback('services:request', 'sy_smartphone:services')
+forwardUiCallback('news:request', 'SY_SmartPhone:news')
 
 for _, action in ipairs({ 'setupCreateAccount', 'setupLogin', 'setupResetPassword', 'setupComplete' }) do
     forwardUiCallback('phoneUi:' .. action, 'sy_smartphone:' .. action)

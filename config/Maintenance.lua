@@ -30,5 +30,6 @@ Config.DiscordLogs = {
         bank = true,
         camera = true,
         valet = true,
+        news = true,
     },
 }

@@ -25,6 +25,7 @@ import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 import { notifyAction } from '../../../utils/notify';
 import { digitsOnly } from '../../../utils/phoneNumber';
+import { timeAgo as ago } from '../../../utils/timeAgo';
 import { GalleryPicker } from '../../GalleryPicker/GalleryPicker';
 import { PaymentDrawer } from '../../PaymentDrawer/PaymentDrawer';
 import { PhoneAppPage } from '../../PhoneAppPage/PhoneAppPage';
@@ -74,15 +75,6 @@ const ICONS: Record<string, string> = {
 };
 const categoryIcon = (id: string) => ICONS[id] ?? 'solar:tag-bold';
 const money = (value: number) => settings.currency + value.toLocaleString();
-const day = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' });
-const ago = (seconds: number) => {
-  const minutes = Math.round((seconds - Date.now() / 1000) / 60);
-  if (minutes > -60) return relative.format(Math.min(0, minutes), 'minute');
-  if (minutes > -1440) return relative.format(Math.round(minutes / 60), 'hour');
-  return minutes > -10080 ? relative.format(Math.round(minutes / 1440), 'day') : day(seconds);
-};
 
 const demo: Post[] = isEnvBrowser()
   ? [

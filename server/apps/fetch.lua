@@ -24,19 +24,6 @@ MySQL.ready(function()
     ready = true
 end)
 
--- Photos must be camera uploads, so a post never shows another site's picture.
----@param list table
----@return table[]?
-local function readPhotos(list)
-    if type(list) ~= 'table' or #list > options.MaxPhotos then return nil end
-    local photos = {}
-    for i = 1, #list do
-        if not IsCaptureUrl(list[i]) then return nil end
-        photos[i] = list[i]
-    end
-    return photos
-end
-
 ---@param src integer
 ---@param data table
 ---@return table
@@ -56,7 +43,7 @@ lib.callback.register('SY_SmartPhone:fetch', function(src, data)
         local title = ToStrictString(data.title)
         local description = ToStrictString(data.description)
         local price = tonumber(data.price) or 0
-        local photos = readPhotos(data.photos)
+        local photos = CaptureList(data.photos, options.MaxPhotos)
         if not title or (utf8.len(title) or 81) > 80 or not description or #description > 2000 then
             return { error = true, reason = 'fetch.invalidText' }
         end

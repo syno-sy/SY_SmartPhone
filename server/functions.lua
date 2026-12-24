@@ -1984,6 +1984,20 @@ function IsCaptureUrl(url)
         and url:match('^https://r2%.fivemanage%.com/[^%s"<>]+$') ~= nil
 end
 
+--- A post's photo list from the client: at most `max` camera uploads, else nil.
+---@param list any
+---@param max integer
+---@return string[]?
+function CaptureList(list, max)
+    if type(list) ~= 'table' or #list > max then return nil end
+    local photos = {}
+    for i = 1, #list do
+        if not IsCaptureUrl(list[i]) then return nil end
+        photos[i] = list[i]
+    end
+    return photos
+end
+
 --- The camera upload behind one of the player's own gallery items, by its id.
 ---@param source integer Server player ID.
 ---@param id any Gallery item id from the client.

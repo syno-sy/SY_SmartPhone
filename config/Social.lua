@@ -1,4 +1,4 @@
--- Fetch, Shade, Hive and Chirp.
+-- Fetch, Shade, Hive, Chirp and News.
 
 -- Fetch: buy-and-sell posts. A new post costs PostFee plus VAT from the bank; edits are free.
 Config.Fetch               = {
@@ -52,4 +52,17 @@ Config.Chirp               = {
 
     -- Minutes a password reset code stays valid.
     ResetCodeMinutes = 10,
+}
+
+-- News: the city paper. Everyone reads; the jobs below publish, and admins too with AdminCanPost
+-- (the ace `sy_phone.news.publish`, or the framework admin group).
+Config.News              = {
+    Jobs = { 'reporter' },
+
+    AdminCanPost = true,
+
+    MaxPhotos = 4,
+
+    -- A breaking article notifies every online phone. Minutes between two breaking alerts per author.
+    BreakingCooldownMinutes = 10,
 }

@@ -79,4 +79,5 @@ Config.FilterText = {
     shade = true,
     hive = true,
     fetch = Config.Fetch.EnableBlackWord,
+    news = true,
 }

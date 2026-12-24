@@ -98,6 +98,7 @@ server_scripts {
   'server/apps/valet.lua',
   'server/apps/cards.lua',
   'server/apps/hive.lua',
+  'server/apps/news.lua',
   'modules/voice/server.lua',
   'modules/exports/server.lua',
 }
