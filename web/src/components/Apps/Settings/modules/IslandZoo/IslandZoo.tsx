@@ -7,22 +7,18 @@ import { SettingsPage } from '../../SettingsList';
 import SettingsModulePaper from '../../SettingsModulePaper';
 
 const ISLAND_ZOO_ANIMALS = [
-  { value: 'cat', labelKey: 'settings.islandZoo.animals.cat', img: './img/zoo/cat.png' },
-  { value: 'dog', labelKey: 'settings.islandZoo.animals.dog', img: './img/zoo/dog.png' },
-
-  { value: 'fox', labelKey: 'settings.islandZoo.animals.fox', img: './img/zoo/fox.png' },
-
-  {
-    value: 'axolotl',
-    labelKey: 'settings.islandZoo.animals.axolotl',
-    img: './img/zoo/axolotl.png',
-  },
-
-  {
-    value: 'hamster',
-    labelKey: 'settings.islandZoo.animals.hamster',
-    img: './img/zoo/hamster.png',
-  },
+  'cat',
+  'dog',
+  'fox',
+  'axolotl',
+  'hamster',
+  'rabbit',
+  'penguin',
+  'frog',
+  'duck',
+  'turtle',
+  'panda',
+  'bee',
 ];
 
 function IslandZoo({ onBack }: { onBack: () => void }) {
@@ -44,12 +40,15 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
         </SettingsModulePaper>
 
         <SettingsModulePaper title={t('settings.islandZoo.selectAnimal')}>
-          <SimpleGrid cols={5} spacing="sm" mt="xs">
+          <SimpleGrid cols={4} spacing="sm" mt="xs">
             {ISLAND_ZOO_ANIMALS.map((animal) => {
-              const selected = islandZooAnimal === animal.value;
+              const selected = islandZooAnimal === animal;
               return (
                 <Paper
-                  key={animal.value}
+                  key={animal}
+                  component="button"
+                  type="button"
+                  aria-pressed={selected}
                   withBorder
                   p="xs"
                   radius="card"
@@ -59,28 +58,23 @@ function IslandZoo({ onBack }: { onBack: () => void }) {
                     borderColor: selected ? 'var(--mantine-color-teal-5)' : undefined,
                     opacity: selected ? 1 : 0.85,
                   }}
-                  onClick={() => updatePhoneUiConfig({ islandZooAnimal: animal.value })}
+                  onClick={() => updatePhoneUiConfig({ islandZooAnimal: animal })}
                 >
                   <Box
                     style={{
                       aspectRatio: '1',
                       borderRadius: lpx(8),
                       overflow: 'hidden',
-                      // backgroundColor:
-                      //   colorScheme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
                     }}
                   >
                     <Image
-                      src={animal.img}
-                      alt={t(animal.labelKey)}
+                      src={`./img/zoo/${animal}.png`}
+                      alt={t(`settings.islandZoo.animals.${animal}`)}
                       fit="contain"
                       w="100%"
                       h="100%"
                     />
                   </Box>
-                  {/* <Text size="xs" ta="center" mt={4} lineClamp={1}>
-                    {t(animal.labelKey)}
-                  </Text> */}
                 </Paper>
               );
             })}

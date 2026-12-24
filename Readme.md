@@ -4,6 +4,8 @@
 
 [Framework integration and development guide](FRAMEWORKS.md) covers ESX, Qbox, QBCore and per-resource verification.
 
+[Developer guide](DEVELOPER.md) explains the folders, files, request flow and checks for contributors.
+
 ## Configuration
 
 Start with [Config.lua](config/Config.lua). FiveM loads the following files in order before the shared helpers. Restart the resource after editing Lua settings.
@@ -13,7 +15,7 @@ Start with [Config.lua](config/Config.lua). FiveM loads the following files in o
 | [Config.lua](config/Config.lua) | Framework, inventory, models, permissions, housing and disabled apps |
 | [Phone.lua](config/Phone.lua) | Device ownership, accounts, number formats, profile images, Face Pass and battery |
 | [Apps.lua](config/Apps.lua) | Jobby, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards |
-| [Social.lua](config/Social.lua) | Fetch, Shade, Hive, Chirp and News |
+| [Social.lua](config/Social.lua) | Fetch, Shade, Huddle, Chirp and News |
 | [Valet.lua](config/Valet.lua) | Garage integration, delivery and fees |
 | [Bank.lua](config/Bank.lua) | Transfer limits and banking settings |
 | [Billing.lua](config/Billing.lua) | Invoices, VAT, commissions and recurring taxes |

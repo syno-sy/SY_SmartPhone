@@ -22,9 +22,9 @@
   },
   {
     "enable": true,
-    "name": "hive",
+    "name": "huddle",
     "category": "apps",
-    "description": "store.hive",
+    "description": "store.huddle",
     "developer": "SY"
   },
   {

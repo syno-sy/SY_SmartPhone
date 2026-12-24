@@ -1,4 +1,4 @@
--- Fetch, Shade, Hive, Chirp and News.
+-- Fetch, Shade, Huddle, Chirp and News.
 
 -- Fetch: buy-and-sell posts. A new post costs PostFee plus VAT from the bank; edits are free.
 Config.Fetch               = {
@@ -29,8 +29,8 @@ Config.Shade               = {
     MessageLimit = 500,
 }
 
--- Hive: community servers with channels and roles, joined by invite code.
-Config.Hive                = {
+-- Huddle: community servers with channels and roles, joined by invite code.
+Config.Huddle                = {
     -- Servers one account can be in at once.
     MaxServers = 25,
 

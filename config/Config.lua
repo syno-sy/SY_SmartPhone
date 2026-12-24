@@ -4,7 +4,7 @@
 ---@class SYPhoneConfig
 ---@field Music table
 ---@field Cards table
----@field Hive table
+---@field Huddle table
 ---@field Jobby table
 ---@field MessageChannelsTableName? string
 ---@field MessageMembersTableName? string

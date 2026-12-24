@@ -31,7 +31,7 @@ Config.CellTower = {
         framez = 2,
         fetch = 2,
         cards = 1,
-        hive = 2,
+        huddle = 2,
     },
 
     -- Map overlays shown from the start. The command below shows or hides them all.

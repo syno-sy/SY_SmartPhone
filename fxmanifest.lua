@@ -97,7 +97,7 @@ server_scripts {
   'server/apps/photos.lua',
   'server/apps/valet.lua',
   'server/apps/cards.lua',
-  'server/apps/hive.lua',
+  'server/apps/huddle.lua',
   'server/apps/news.lua',
   'modules/voice/server.lua',
   'modules/exports/server.lua',

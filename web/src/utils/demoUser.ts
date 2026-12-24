@@ -8,7 +8,7 @@ export type DemoUser = {
   lastname: string;
   /** "Firstname Lastname". */
   name: string;
-  /** Handle for the social apps (Chirp, Framez, Hive). */
+  /** Handle for the social apps (Chirp, Framez, Huddle). */
   username: string;
   /** Digits only, as the server stores numbers. */
   number: string;

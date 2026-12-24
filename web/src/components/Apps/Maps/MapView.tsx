@@ -3,8 +3,6 @@ import { Icon } from '@iconify/react';
 import { ActionIcon, Box, UnstyledButton } from '@mantine/core';
 import { useResizeObserver } from '@mantine/hooks';
 import island from '../../../../img/maps/island.webp';
-import satellite from '../../../../img/maps/satellite.webp';
-import streets from '../../../../img/maps/streets.webp';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { phoneLength as u } from '../../../theme/theme';
 import { Glass } from '../../Glass';
@@ -14,7 +12,8 @@ export type Point = { x: number; y: number };
 export type Player = Point & { heading: number; area?: string };
 export type Pin = Point & { id: string; name: string };
 export type Layer = 'streets' | 'satellite' | 'island';
-const layers = { streets, satellite, island };
+/** Streets and satellite come as TILES x TILES pieces, img/maps/<layer>/<row>_<col>.webp, row 0 at the top. */
+const TILES = 8;
 const mainland = {
   left: -117.3 / 0.02072,
   top: 172.8 / 0.0205,
@@ -64,6 +63,25 @@ export default function MapView({
     left: (0.5 + (pt.x - center.x) / width) * 100 + '%',
     top: (0.5 + (center.y - pt.y) / height) * 100 + '%',
   });
+  // Only the tiles in view load, with a ring of one tile around them loading after.
+  const tileW = bounds.width / TILES,
+    tileH = bounds.height / TILES;
+  const left = center.x - width / 2 - bounds.left,
+    top = bounds.top - (center.y + height / 2);
+  const c0 = Math.floor(left / tileW),
+    c1 = Math.floor((left + width) / tileW);
+  const r0 = Math.floor(top / tileH),
+    r1 = Math.floor((top + height) / tileH);
+  const tiles: { key: string; r: number; c: number; near: boolean }[] = [];
+  if (!isIsland)
+    for (let r = Math.max(0, r0 - 1); r <= Math.min(TILES - 1, r1 + 1); r++)
+      for (let c = Math.max(0, c0 - 1); c <= Math.min(TILES - 1, c1 + 1); c++)
+        tiles.push({
+          key: `${layer}/${r}_${c}`,
+          r,
+          c,
+          near: r >= r0 && r <= r1 && c >= c0 && c <= c1,
+        });
   function scale(factor: number) {
     setZoom((z) => Math.max(0.36, Math.min(3.5, z * factor)));
   }
@@ -122,18 +140,38 @@ export default function MapView({
         if (valid.x === point.x && valid.y === point.y) onPick({ ...point, id: '', name: '' });
       }}
     >
-      <Box
-        component="img"
-        draggable={false}
-        alt=""
-        src={layers[layer]}
-        className={classes.image}
-        style={{
-          ...position({ x: bounds.left, y: bounds.top }),
-          width: (bounds.width / width) * 100 + '%',
-          height: (bounds.height / height) * 100 + '%',
-        }}
-      />
+      {isIsland ? (
+        <Box
+          component="img"
+          draggable={false}
+          alt=""
+          src={island}
+          className={classes.image}
+          style={{
+            ...position({ x: bounds.left, y: bounds.top }),
+            width: (bounds.width / width) * 100 + '%',
+            height: (bounds.height / height) * 100 + '%',
+          }}
+        />
+      ) : (
+        tiles.map(({ key, r, c, near }) => (
+          <Box
+            key={key}
+            component="img"
+            draggable={false}
+            alt=""
+            src={`./img/maps/${key}.webp`}
+            fetchPriority={near ? 'high' : 'low'}
+            className={classes.image}
+            style={{
+              ...position({ x: bounds.left + c * tileW, y: bounds.top - r * tileH }),
+              // A pixel of overlap hides the seams between tiles.
+              width: `calc(${(tileW / width) * 100}% + 1px)`,
+              height: `calc(${(tileH / height) * 100}% + 1px)`,
+            }}
+          />
+        ))
+      )}
       {pins
         .filter((p) => onIsland(p) === isIsland)
         .map((pin) => (

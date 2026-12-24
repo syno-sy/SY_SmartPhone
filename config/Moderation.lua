@@ -77,7 +77,7 @@ Config.FilterText = {
     sparkd = true,
     chirp = true,
     shade = true,
-    hive = true,
+    huddle = true,
     fetch = Config.Fetch.EnableBlackWord,
     news = true,
 }

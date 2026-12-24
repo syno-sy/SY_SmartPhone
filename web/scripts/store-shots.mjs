@@ -52,9 +52,12 @@ const STEPS = {
     photos: [{ src: './img/backgrounds/sy_aurora.webp' }, { src: './img/backgrounds/sy_midnight.webp' }],
   })`,
   },
-  hive: {
-    before: `(await __mod('/src/components/Apps/Hive/demo.ts')).demo('signIn', { username: 'syno', password: 'password1' })`,
-    shots: [`tap(/general/)`, `tap(${JSON.stringify(en['common.back'])}); await sleep(600); tap('Bean Machine')`],
+  huddle: {
+    before: `(await __mod('/src/components/Apps/Huddle/demo.ts')).demo('signIn', { username: 'syno', password: 'password1' })`,
+    shots: [
+      `tap(/general/)`,
+      `tap(${JSON.stringify(en['common.back'])}); await sleep(600); tap('Bean Machine')`,
+    ],
   },
   shade: {
     before: `(await __mod('/src/components/Apps/Shade/demo.ts')).demo('register', { handle: 'ghost.rider' })`,
