@@ -20,7 +20,7 @@ function isLayoutState(data: unknown): data is HomeLayoutState {
   );
 }
 
-export function coerceLayoutState(data: unknown): HomeLayoutState | null {
+function coerceLayoutState(data: unknown): HomeLayoutState | null {
   return isLayoutState(data) ? data : null;
 }
 

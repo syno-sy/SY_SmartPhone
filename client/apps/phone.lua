@@ -161,7 +161,7 @@ local function updateContactInList(contacts, currentNumber, updates)
     local normalizedCurrentNumber = normalizeContactNumber(currentNumber)
     local list = normalizeContacts(contacts)
     if not normalizedCurrentNumber then
-        return list, nil, 'Invalid contact number.'
+        return list, nil, 'errors.invalidContactNumber'
     end
 
     local index = nil
@@ -173,7 +173,7 @@ local function updateContactInList(contacts, currentNumber, updates)
     end
 
     if not index then
-        return list, nil, 'Contact not found.'
+        return list, nil, 'errors.contactNotFound'
     end
 
     local existing = list[index]
@@ -204,7 +204,7 @@ local function updateContactInList(contacts, currentNumber, updates)
     })
 
     if not normalized then
-        return list, nil, 'Invalid contact data.'
+        return list, nil, 'errors.invalidContact'
     end
 
     for i = 1, #list do
@@ -633,7 +633,7 @@ RegisterNUICallback('phone:addContact', function(data, cb)
     if not number then
         cb({
             ok = false,
-            error = 'Phone number is required.'
+            error = 'errors.phoneRequired'
         })
         return
     end
@@ -679,7 +679,7 @@ RegisterNUICallback('phone:addContact', function(data, cb)
 
             cb({
                 ok = false,
-                error = toCleanString(response.error) or 'Failed to save contact.'
+                error = toCleanString(response.error) or 'errors.saveContactFailed'
             })
             return
         end
@@ -716,7 +716,7 @@ RegisterNUICallback('phone:updateContact', function(data, cb)
     if not currentNumber then
         cb({
             ok = false,
-            error = 'Contact number is required.'
+            error = 'errors.phoneRequired'
         })
         return
     end
@@ -732,7 +732,7 @@ RegisterNUICallback('phone:updateContact', function(data, cb)
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:UpdateContact', false, updatePayload)
     local answered = ok and type(response) == 'table'
     if answered and response.ok ~= true then
-        cb({ ok = false, error = toCleanString(response.error) or 'Failed to update contact.' })
+        cb({ ok = false, error = toCleanString(response.error) or 'errors.updateContactFailed' })
         return
     end
 
@@ -769,7 +769,7 @@ RegisterNUICallback('phone:deleteContact', function(data, cb)
     if not number then
         cb({
             ok = false,
-            error = 'Contact number is required.'
+            error = 'errors.phoneRequired'
         })
         return
     end
@@ -777,7 +777,7 @@ RegisterNUICallback('phone:deleteContact', function(data, cb)
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:DeleteContact', false, { number = number })
     local answered = ok and type(response) == 'table'
     if answered and response.ok ~= true then
-        cb({ ok = false, error = toCleanString(response.error) or 'Failed to delete contact.' })
+        cb({ ok = false, error = toCleanString(response.error) or 'errors.deleteContactFailed' })
         return
     end
 
@@ -787,7 +787,7 @@ RegisterNUICallback('phone:deleteContact', function(data, cb)
         -- No list from the server, or no answer: remove it here.
         local filteredContacts, removed = removeContactByNumber(phoneData.Contacts, number)
         if not removed then
-            cb({ ok = false, error = 'Contact not found.' })
+            cb({ ok = false, error = 'errors.contactNotFound' })
             return
         end
         phoneData.Contacts = filteredContacts

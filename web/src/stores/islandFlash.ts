@@ -35,14 +35,17 @@ export function flashIsland(kind: IslandFlash['kind'], on: boolean) {
       emit();
     };
   }
-  timer = window.setTimeout(() => {
-    if (flash) flash = { ...flash, leaving: true };
-    emit();
-    timer = window.setTimeout(() => {
-      flash = null;
+  timer = window.setTimeout(
+    () => {
+      if (flash) flash = { ...flash, leaving: true };
       emit();
-    }, FLASH_LEAVE_MS);
-  }, kind === 'facePass' && on ? 0 : FLASH_MS);
+      timer = window.setTimeout(() => {
+        flash = null;
+        emit();
+      }, FLASH_LEAVE_MS);
+    },
+    kind === 'facePass' && on ? 0 : FLASH_MS
+  );
   emit();
 }
 

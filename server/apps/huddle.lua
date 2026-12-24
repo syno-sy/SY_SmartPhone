@@ -6,7 +6,6 @@ local MEMBERS, ROLES, CHANNELS = 'sy_phone_huddle_members', 'sy_phone_huddle_rol
 local MESSAGES, REACTIONS, READS = 'sy_phone_huddle_messages', 'sy_phone_huddle_reactions', 'sy_phone_huddle_reads'
 local options = Config.Huddle
 local NAME_LIMIT, SERVER_LIMIT, CHANNEL_LIMIT, ROLE_LIMIT, PAGE, CODE_LENGTH = 30, 40, 24, 20, 50, 6
-local CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 local EMOJIS = { ['👍'] = true, ['❤️'] = true, ['😂'] = true, ['🔥'] = true, ['👀'] = true, ['✅'] = true }
 local ready = promise.new()
 local selected = {}
@@ -92,13 +91,7 @@ local function toUsername(value)
     end
 end
 
----@param value any
----@return string?
-local function toPassword(value)
-    if type(value) == 'string' and #value <= 72 and not value:find('%z') and (utf8.len(value) or 0) >= 8 then
-        return value
-    end
-end
+local toPassword = PasswordText
 
 ---@param value any
 ---@return string?
@@ -122,17 +115,7 @@ local function toFlag(value)
 end
 
 ---@return string
-local function newCode()
-    while true do
-        local code = {}
-        for i = 1, CODE_LENGTH do
-            local n = math.random(1, #CODE_CHARS)
-            code[i] = CODE_CHARS:sub(n, n)
-        end
-        local text = table.concat(code)
-        if not MySQL.scalar.await(('SELECT 1 FROM %s WHERE code = ?'):format(SERVERS), { text }) then return text end
-    end
-end
+local function newCode() return NewInviteCode(SERVERS, CODE_LENGTH) end
 
 --- The account this phone is signed in to, from memory or the saved session.
 ---@param source integer

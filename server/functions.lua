@@ -123,17 +123,45 @@ function PhoneTextBlocked(app, text)
     return false
 end
 
---- Trimmed, filtered text of at most `limit` characters; nil when empty, too long or blocked.
+--- Trimmed, filtered text of at most `limit` characters; nil when too long, blocked, or empty
+--- unless `allowEmpty`.
 ---@param app string Config.FilterText key.
 ---@param value any
 ---@param limit integer Characters.
+---@param allowEmpty? boolean
 ---@return string?
-function PhoneText(app, value, limit)
+function PhoneText(app, value, limit, allowEmpty)
     if type(value) ~= 'string' or #value > limit * 4 then return nil end
     local text = ToCleanString(value) or ''
     local length = utf8.len(text)
-    if text == '' or not length or length > limit or PhoneTextBlocked(app, text) then return nil end
+    if (text == '' and not allowEmpty) or not length or length > limit or PhoneTextBlocked(app, text) then return nil end
     return text
+end
+
+--- An app account password: 8 to 72 bytes (the hash's limit), no NUL; nil otherwise.
+---@param value any
+---@return string?
+function PasswordText(value)
+    if type(value) == 'string' and #value <= 72 and not value:find('%z') and (utf8.len(value) or 0) >= 8 then
+        return value
+    end
+end
+
+local CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+--- A random invite code of `length` characters that no row of `tableName` uses yet.
+---@param tableName string A table with a `code` column.
+---@param length integer
+---@return string
+function NewInviteCode(tableName, length)
+    while true do
+        local code = {}
+        for i = 1, length do
+            local n = math.random(1, #CODE_CHARS)
+            code[i] = CODE_CHARS:sub(n, n)
+        end
+        local text = table.concat(code)
+        if not MySQL.scalar.await(('SELECT 1 FROM %s WHERE code = ?'):format(tableName), { text }) then return text end
+    end
 end
 
 -- Calendar entries stay on the phone, so the phone asks before saving one.
@@ -804,8 +832,8 @@ local function ensureTable()
             `last_update` TIMESTAMP NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
             `setup_finish` TINYINT(4) NULL DEFAULT '0',
             `email` CHAR(50) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
-            `emailpassword` CHAR(50) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
-            `securityanswer` CHAR(50) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
+            `emailpassword` VARCHAR(100) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
+            `securityanswer` VARCHAR(100) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
             `ringtones` LONGTEXT NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
             `myapps` LONGTEXT NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
             PRIMARY KEY (`id`) USING BTREE,
@@ -832,6 +860,16 @@ local function ensureTable()
     end
     if not hasIndex('idx_owner') then
         MySQL.query.await(('ALTER TABLE `%s` ADD INDEX `idx_owner` (`owner`)'):format(TABLE_NAME))
+    end
+    -- Older tables: CHAR(50) is too short for the password and answer hashes.
+    local short = tonumber(MySQL.scalar.await([[
+        SELECT COUNT(1) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+        AND COLUMN_NAME IN ('emailpassword', 'securityanswer') AND CHARACTER_MAXIMUM_LENGTH < 100
+    ]], { TABLE_NAME })) or 0
+    if short > 0 then
+        MySQL.query.await(([[ALTER TABLE `%s`
+            MODIFY `emailpassword` VARCHAR(100) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci',
+            MODIFY `securityanswer` VARCHAR(100) NULL DEFAULT NULL COLLATE 'utf8mb4_unicode_ci']]):format(TABLE_NAME))
     end
 end
 
@@ -930,7 +968,7 @@ local function buildConfigFromRow(row, fallbackConfig)
     end
 
     local setupFinished = toBoolean(row and row.setup_finish or nil, false)
-    local hasCredentials = rowEmail ~= nil and toOptionalString(row and row.emailpassword or nil, 50) ~= nil
+    local hasCredentials = rowEmail ~= nil and toOptionalString(row and row.emailpassword or nil, 100) ~= nil
 
     config.setupFinished = setupFinished
     config.setupHasCredentials = hasCredentials
@@ -1004,8 +1042,8 @@ local function insertRow(payload)
     local phoneNumber = toOptionalString(payload.phoneNumber, 20)
     local setupFinish = toBoolean(payload.setupFinished, false) and 1 or 0
     local email = toOptionalString(payload.email, 50)
-    local emailPassword = toOptionalString(payload.emailPassword, 50)
-    local securityAnswer = toOptionalString(payload.securityAnswer, 50)
+    local emailPassword = toOptionalString(payload.emailPassword, 100)
+    local securityAnswer = toOptionalString(payload.securityAnswer, 100)
     local ringtones = normalizeLongText(payload.ringtones)
     local myapps = normalizeLongText(payload.myapps)
 
@@ -1070,10 +1108,10 @@ local function saveRow(row, payload)
     end
 
     local email = payload.email ~= nil and toOptionalString(payload.email, 50) or toOptionalString(row.email, 50)
-    local emailPassword = payload.emailPassword ~= nil and toOptionalString(payload.emailPassword, 50)
-        or toOptionalString(row.emailpassword, 50)
-    local securityAnswer = payload.securityAnswer ~= nil and toOptionalString(payload.securityAnswer, 50)
-        or toOptionalString(row.securityanswer, 50)
+    local emailPassword = payload.emailPassword ~= nil and toOptionalString(payload.emailPassword, 100)
+        or toOptionalString(row.emailpassword, 100)
+    local securityAnswer = payload.securityAnswer ~= nil and toOptionalString(payload.securityAnswer, 100)
+        or toOptionalString(row.securityanswer, 100)
 
     local ringtones = payload.ringtones ~= nil and normalizeLongText(payload.ringtones)
         or normalizeLongText(row.ringtones)
@@ -1251,9 +1289,9 @@ local function saveConfigForSource(source, row, owner, nextConfig, options)
 
     local effectivePassword
     if opts.emailPassword ~= nil then
-        effectivePassword = toOptionalString(opts.emailPassword, 50)
+        effectivePassword = toOptionalString(opts.emailPassword, 100)
     else
-        effectivePassword = toOptionalString(row.emailpassword, 50)
+        effectivePassword = toOptionalString(row.emailpassword, 100)
     end
 
     local setupFinishedValue
@@ -1382,22 +1420,33 @@ local function normalizeSecurityAnswer(value)
     return answer and answer:lower():gsub('%s+', ' ') or nil
 end
 
+--- Whether a typed password or answer matches the saved one. Accounts made before 1.1.1 saved
+--- plain text; the caller re-saves those hashed (legacy = true).
+---@param stored string?
+---@param given string?
+---@return boolean matches, boolean legacy
+local function matchesSecret(stored, given)
+    if not stored or not given then return false, false end
+    if stored:sub(1, 2) == '$2' then return VerifyPasswordHash(given, stored) == true, false end
+    return stored == given, true
+end
+
 ---@param payload table
 ---@return table?, string?
 local function parseLoginPayload(payload)
     if type(payload) ~= 'table' then
-        return nil, 'Invalid request payload'
+        return nil, 'errors.invalidRequest'
     end
 
     local email = toOptionalString(payload.email, 50)
     local password = toOptionalString(payload.password, 50)
 
     if not email then
-        return nil, 'Email is required'
+        return nil, 'errors.emailRequired'
     end
 
     if not password then
-        return nil, 'Password is required'
+        return nil, 'errors.passwordRequired'
     end
 
     return {
@@ -1410,12 +1459,12 @@ end
 ---@return table?, string?
 local function parseCreateAccountPayload(payload)
     if type(payload) ~= 'table' then
-        return nil, 'Invalid request payload'
+        return nil, 'errors.invalidRequest'
     end
 
     local name = toOptionalString(payload.name, 60)
     if not name then
-        return nil, 'Name is required'
+        return nil, 'errors.nameRequired'
     end
 
     local login, loginError = parseLoginPayload(payload)
@@ -1425,7 +1474,7 @@ local function parseCreateAccountPayload(payload)
 
     local securityAnswer = normalizeSecurityAnswer(payload.securityAnswer)
     if not securityAnswer then
-        return nil, 'Answer the security question'
+        return nil, 'errors.securityAnswer'
     end
 
     return {
@@ -1539,7 +1588,7 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupCreateAccount', function(source, payload)
-    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'errors.locked' } end
     local parsed, parseError = parseCreateAccountPayload(payload)
     if not parsed then
         return { ok = false, error = parseError }
@@ -1547,16 +1596,16 @@ lib.callback.register('sy_smartphone:setupCreateAccount', function(source, paylo
 
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
-        return { ok = false, error = 'Failed to load phone data' }
+        return { ok = false, error = 'errors.loadFailed' }
     end
 
     if current.setupHasCredentials or current.setupFinished then
-        return { ok = false, error = 'Account already created' }
+        return { ok = false, error = 'errors.accountExists' }
     end
 
     local existingEmailRow = selectRowByEmail(parsed.email)
     if existingEmailRow and tostring(existingEmailRow.id) ~= tostring(row.id) then
-        return { ok = false, error = 'Email is already taken' }
+        return { ok = false, error = 'errors.emailTaken' }
     end
 
     current.phoneAccount.name = parsed.name
@@ -1567,12 +1616,12 @@ lib.callback.register('sy_smartphone:setupCreateAccount', function(source, paylo
     local ok, config = saveConfigForSource(source, row, owner, current, {
         setupFinished = false,
         email = parsed.email,
-        emailPassword = parsed.password,
-        securityAnswer = parsed.securityAnswer
+        emailPassword = GetPasswordHash(parsed.password),
+        securityAnswer = GetPasswordHash(parsed.securityAnswer)
     })
 
     if not ok or type(config) ~= 'table' then
-        return { ok = false, error = 'Failed to create account' }
+        return { ok = false, error = 'errors.createAccountFailed' }
     end
 
     return {
@@ -1585,7 +1634,8 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
-    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'errors.locked' } end
+    if TooSoon(source, 'setupLogin', 1500) then return { ok = false, error = 'errors.tryAgain' } end
     local parsed, parseError = parseLoginPayload(payload)
     if not parsed then
         return { ok = false, error = parseError }
@@ -1593,18 +1643,19 @@ lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
 
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
-        return { ok = false, error = 'Failed to load phone data' }
+        return { ok = false, error = 'errors.loadFailed' }
     end
 
     local storedEmail = toOptionalString(row.email, 50)
-    local storedPassword = toOptionalString(row.emailpassword, 50)
+    local storedPassword = toOptionalString(row.emailpassword, 100)
 
     if not storedEmail or not storedPassword then
-        return { ok = false, error = 'No phone account found. Create an account first.' }
+        return { ok = false, error = 'errors.noAccount' }
     end
 
-    if storedEmail:lower() ~= parsed.email:lower() or storedPassword ~= parsed.password then
-        return { ok = false, error = 'Invalid email or password' }
+    local matches, legacy = matchesSecret(storedPassword, parsed.password)
+    if storedEmail:lower() ~= parsed.email:lower() or not matches then
+        return { ok = false, error = 'errors.wrongLogin' }
     end
 
     current.phoneAccount.mail = storedEmail
@@ -1612,11 +1663,12 @@ lib.callback.register('sy_smartphone:setupLogin', function(source, payload)
 
     local ok, config = saveConfigForSource(source, row, owner, current, {
         setupFinished = false,
-        email = storedEmail
+        email = storedEmail,
+        emailPassword = legacy and GetPasswordHash(parsed.password) or nil
     })
 
     if not ok or type(config) ~= 'table' then
-        return { ok = false, error = 'Failed to start setup session' }
+        return { ok = false, error = 'errors.setupFailed' }
     end
 
     return {
@@ -1630,9 +1682,9 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupResetPassword', function(source, payload)
-    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'errors.locked' } end
     if TooSoon(source, 'setupResetPassword', 3000) then
-        return { ok = false, error = 'Try again in a moment' }
+        return { ok = false, error = 'errors.tryAgain' }
     end
     local parsed, parseError = parseLoginPayload(payload)
     if not parsed then
@@ -1641,14 +1693,15 @@ lib.callback.register('sy_smartphone:setupResetPassword', function(source, paylo
 
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
-        return { ok = false, error = 'Failed to load phone data' }
+        return { ok = false, error = 'errors.loadFailed' }
     end
 
     local storedEmail = toOptionalString(row.email, 50)
-    local storedAnswer = normalizeSecurityAnswer(row.securityanswer)
+    local storedAnswer = toOptionalString(row.securityanswer, 100)
+    if storedAnswer and storedAnswer:sub(1, 2) ~= '$2' then storedAnswer = normalizeSecurityAnswer(storedAnswer) end
     local answer = normalizeSecurityAnswer(type(payload) == 'table' and payload.securityAnswer)
-    if not storedEmail or storedEmail:lower() ~= parsed.email:lower() or not storedAnswer or answer ~= storedAnswer then
-        return { ok = false, error = 'Email or answer is wrong' }
+    if not storedEmail or storedEmail:lower() ~= parsed.email:lower() or not matchesSecret(storedAnswer, answer) then
+        return { ok = false, error = 'errors.wrongAnswer' }
     end
 
     current.phoneAccount.mail = storedEmail
@@ -1656,10 +1709,11 @@ lib.callback.register('sy_smartphone:setupResetPassword', function(source, paylo
     local ok, config = saveConfigForSource(source, row, owner, current, {
         setupFinished = false,
         email = storedEmail,
-        emailPassword = parsed.password
+        emailPassword = GetPasswordHash(parsed.password),
+        securityAnswer = answer and GetPasswordHash(answer) or nil
     })
     if not ok or type(config) ~= 'table' then
-        return { ok = false, error = 'Failed to reset password' }
+        return { ok = false, error = 'errors.resetFailed' }
     end
     return { ok = true, config = config }
 end)
@@ -1668,16 +1722,16 @@ end)
 ---@param payload table
 ---@return table
 lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
-    if PhoneInventory.borrowed(source) then return { ok = false, error = 'locked' } end
+    if PhoneInventory.borrowed(source) then return { ok = false, error = 'errors.locked' } end
     local current, row, owner = getOrCreatePhoneData(source)
     if type(current) ~= 'table' or not row or not owner then
-        return { ok = false, error = 'Failed to load phone data' }
+        return { ok = false, error = 'errors.loadFailed' }
     end
 
     local storedEmail = toOptionalString(row.email, 50)
-    local storedPassword = toOptionalString(row.emailpassword, 50)
+    local storedPassword = toOptionalString(row.emailpassword, 100)
     if not storedEmail or not storedPassword then
-        return { ok = false, error = 'Create an account before finishing setup' }
+        return { ok = false, error = 'errors.accountFirst' }
     end
 
     local requestedDarkMode = nil
@@ -1703,7 +1757,7 @@ lib.callback.register('sy_smartphone:setupComplete', function(source, payload)
     })
 
     if not ok or type(config) ~= 'table' then
-        return { ok = false, error = 'Failed to complete setup' }
+        return { ok = false, error = 'errors.completeSetupFailed' }
     end
 
     return {

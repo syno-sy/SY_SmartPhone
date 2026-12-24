@@ -64,7 +64,7 @@ export default function GroupInfoSheet({
 
   const apply = (info: GroupInfoResponse | null) => {
     if (info?.ok !== true) {
-      setError(info?.error || t('message.groupActionFailed'));
+      setError(t(info?.error || 'message.groupActionFailed'));
       return false;
     }
     setError(null);

@@ -12,7 +12,7 @@ export type Staff = {
   self?: boolean;
   boss?: boolean;
 };
-export type Notice = { id: number; title: string; author: string; body: string; created: number };
+type Notice = { id: number; title: string; author: string; body: string; created: number };
 export type Portal = {
   job: string;
   label: string;

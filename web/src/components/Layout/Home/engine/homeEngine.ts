@@ -50,12 +50,7 @@ export function normalizeWithRegistry(
 export function getContainerPlacements(state: HomeLayoutState, c: ContainerKey) {
   return state.placements.filter((p) => sameContainer(p, c));
 }
-export function removePlacement(state: HomeLayoutState, id: AppId): HomeLayoutState {
-  const next = cloneState(state);
-  next.placements = next.placements.filter((p) => p.id !== id);
-  return next;
-}
-export function findPlacement(state: HomeLayoutState, id: AppId) {
+function findPlacement(state: HomeLayoutState, id: AppId) {
   return state.placements.find((p) => p.id === id);
 }
 type OccupyCell = `${number},${number}`;
@@ -144,7 +139,7 @@ function placeAuto(
     y: slot.y,
   };
 }
-export function repackContainer(state: HomeLayoutState, c: ContainerKey): HomeLayoutState {
+function repackContainer(state: HomeLayoutState, c: ContainerKey): HomeLayoutState {
   const next = cloneState(state);
   const { cols, rows } = containerCapacity(next, c);
   const items = getContainerPlacements(next, c)
@@ -194,55 +189,9 @@ export function repackAll(state: HomeLayoutState): HomeLayoutState {
   }
   return next;
 }
-export function addPlacement(state: HomeLayoutState, placement: Placement): HomeLayoutState {
+function addPlacement(state: HomeLayoutState, placement: Placement): HomeLayoutState {
   const next = cloneState(state);
   next.placements.push({ ...placement });
-  return next;
-}
-export function moveToContainer(
-  state: HomeLayoutState,
-  id: AppId,
-  target: ContainerKey,
-  targetX?: number,
-  targetY?: number
-): HomeLayoutState {
-  const current = findPlacement(state, id);
-  if (!current) return state;
-  let next = removePlacement(state, id);
-  next = target.type === 'page' ? ensurePageCount(next, target.pageIndex) : next;
-  const { cols, rows } = containerCapacity(next, target);
-  const items = getContainerPlacements(next, target);
-  const occ = buildOccupancy(items);
-  let x = targetX ?? current.x;
-  let y = targetY ?? current.y;
-  if (!fits(occ, cols, rows, x, y, current.w, current.h)) {
-    const slot = firstFitSlot(occ, cols, rows, current.w, current.h);
-    if (!slot) {
-      if (target.type === 'page') {
-        const spillTo = target.pageIndex + 1;
-        next = ensurePageCount(next, spillTo);
-        return moveToContainer(next, id, { type: 'page', pageIndex: spillTo });
-      }
-      x = 0;
-      y = 0;
-    } else {
-      x = slot.x;
-      y = slot.y;
-    }
-  }
-  next = addPlacement(next, {
-    ...current,
-    container: target.type === 'dock' ? 'dock' : 'page',
-    pageIndex: target.type === 'page' ? target.pageIndex : undefined,
-    x,
-    y,
-  });
-  next = repackContainer(next, target);
-  const prevContainer: ContainerKey =
-    current.container === 'dock'
-      ? { type: 'dock' }
-      : { type: 'page', pageIndex: current.pageIndex ?? 0 };
-  next = repackContainer(next, prevContainer);
   return next;
 }
 function overlaps(a: Placement, b: Placement) {

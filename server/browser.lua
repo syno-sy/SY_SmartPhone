@@ -17,11 +17,7 @@ CreateThread(function()
     GlobalState.phoneGoogleSearch = googleReady()
 end)
 
----@param value any
----@return boolean
-local function isHttps(value)
-    return type(value) == 'string' and value:match('^https://[^%s"\'<>]+$') ~= nil
-end
+local isHttps = IsHttpsUrl
 
 ---@param source integer
 ---@param query string

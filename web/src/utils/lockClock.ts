@@ -18,7 +18,7 @@ import '@fontsource/newsreader/latin-700.css';
 import '@fontsource/saira-stencil-one/latin-400.css';
 
 /** The lock-screen clock's look, picked in Wallpaper > Font & Color. server/functions.lua checks the same values. */
-export type LockClockFont = 'classic' | 'rounded' | 'serif' | 'stencil';
+type LockClockFont = 'classic' | 'rounded' | 'serif' | 'stencil';
 export type LockClock = { font: LockClockFont; weight: number; color: string };
 
 export const LOCK_CLOCK_FONTS: readonly LockClockFont[] = [

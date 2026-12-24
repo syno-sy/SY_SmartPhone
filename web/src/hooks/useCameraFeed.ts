@@ -5,7 +5,7 @@ import { isEnvBrowser } from '../utils/misc';
 
 const FPS = 30;
 
-export type CameraFeedOptions = {
+type CameraFeedOptions = {
   /** Selfie camera (client/apps/camera.lua). */
   front: boolean;
   zoom?: number;

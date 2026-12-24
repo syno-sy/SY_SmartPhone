@@ -4,7 +4,7 @@ import { fetchNui } from '../utils/fetchNui';
 import { isEnvBrowser } from '../utils/misc';
 
 export type MediaType = 'image' | 'video';
-export type MediaSource = 'camera' | 'messages' | 'instagram' | 'other';
+type MediaSource = 'camera' | 'messages' | 'instagram' | 'other';
 
 export type MediaItem = {
   id: string;
@@ -123,15 +123,6 @@ export async function addPhotosToAlbum(albumId: string, photoIds: string[]): Pro
   const result = await fetchNui<{ ok?: boolean }>(
     'photos:addPhotosToAlbum',
     { albumId, photoIds },
-    { ok: false }
-  );
-  return result?.ok === true;
-}
-
-export async function removePhotoFromAlbum(albumId: string, photoId: string): Promise<boolean> {
-  const result = await fetchNui<{ ok?: boolean }>(
-    'photos:removePhotoFromAlbum',
-    { albumId, photoId },
     { ok: false }
   );
   return result?.ok === true;

@@ -171,7 +171,7 @@ export default function Phone() {
       (): ContactsReply => ({ ok: false })
     );
     if (reply.ok !== true) {
-      setToast(reply.error ?? t(failKey));
+      setToast(t(reply.error ?? failKey));
       return false;
     }
     if (Array.isArray(reply.contacts)) setContacts(normalizeContacts(reply.contacts));
@@ -302,7 +302,7 @@ export default function Phone() {
       { ok: true }
     ).catch(() => ({ ok: false, error: undefined }));
     if (reply.ok) notify(t('phone.locationSent'));
-    else setToast(reply.error ?? t('message.failedToSend'));
+    else setToast(t(reply.error ?? 'message.failedToSend'));
   };
 
   const actions: PhoneActions = {

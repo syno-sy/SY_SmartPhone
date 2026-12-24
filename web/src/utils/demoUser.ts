@@ -3,7 +3,7 @@
 const face = (n: number) =>
   `https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/avatars/avatar-${n}.png`;
 
-export type DemoUser = {
+type DemoUser = {
   firstname: string;
   lastname: string;
   /** "Firstname Lastname". */

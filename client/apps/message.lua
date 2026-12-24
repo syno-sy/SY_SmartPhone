@@ -239,7 +239,7 @@ local function fetchChannelsFromServer(limit)
     if not ok or type(response) ~= 'table' then
         return {
             ok = false,
-            error = 'Failed to fetch channels.',
+            error = 'errors.loadChatsFailed',
             channels = state.channels,
             totalUnread = state.totalUnread,
             selfPhone = state.selfPhone
@@ -299,7 +299,7 @@ local function fetchMessagesFromServer(channelId, limit, markRead)
     if safeChannelId < 1 then
         return {
             ok = false,
-            error = 'Invalid channel.'
+            error = 'errors.invalidChannel'
         }
     end
 
@@ -316,7 +316,7 @@ local function fetchMessagesFromServer(channelId, limit, markRead)
     if not ok or type(response) ~= 'table' then
         return {
             ok = false,
-            error = 'Failed to fetch messages.'
+            error = 'errors.loadMessagesFailed'
         }
     end
     if response.ok == false then return response end
@@ -405,7 +405,7 @@ RegisterNUICallback('message:getMessages', function(data, cb)
     if channelId < 1 then
         cb({
             ok = false,
-            error = 'Invalid channel.'
+            error = 'errors.invalidChannel'
         })
         return
     end
@@ -437,7 +437,7 @@ RegisterNUICallback('message:markRead', function(data, cb)
     if channelId < 1 then
         cb({
             ok = false,
-            error = 'Invalid channel.'
+            error = 'errors.invalidChannel'
         })
         return
     end
@@ -470,7 +470,7 @@ local function sendThroughServer(callbackName, payload, cb)
     if not (lib and lib.callback and lib.callback.await) then
         cb({
             ok = false,
-            error = 'Messaging backend is unavailable.'
+            error = 'errors.messagingUnavailable'
         })
         return
     end
@@ -482,7 +482,7 @@ local function sendThroughServer(callbackName, payload, cb)
     if not ok or type(response) ~= 'table' or response.ok ~= true then
         cb({
             ok = false,
-            error = ok and type(response) == 'table' and toOptionalString(response.error, 250) or 'Failed to send message.'
+            error = ok and type(response) == 'table' and toOptionalString(response.error, 250) or 'errors.sendFailed'
         })
         return
     end
@@ -610,7 +610,7 @@ end)
 RegisterNUICallback('message:searchGifs', function(data, cb)
     local query = type(data) == 'table' and data.query or ''
     local ok, response = pcall(lib.callback.await, 'SY_SmartPhone:server:gif:search', false, query)
-    cb(ok and type(response) == 'table' and response or { ok = false, error = 'Could not load GIFs.' })
+    cb(ok and type(response) == 'table' and response or { ok = false, error = 'errors.gifsFailed' })
 end)
 
 ---@param data table
@@ -629,7 +629,7 @@ RegisterNUICallback('message:deleteChannels', function(data, cb)
         channelIds = ids
     })
     if not ok or type(response) ~= 'table' or response.ok ~= true then
-        cb({ ok = false, error = 'Failed to delete conversations.' })
+        cb({ ok = false, error = 'errors.deleteChatsFailed' })
         return
     end
 
@@ -653,7 +653,7 @@ local function forwardToServer(nuiName, callbackName)
     RegisterNUICallback(nuiName, function(data, cb)
         local ok, response = pcall(lib.callback.await, callbackName, false, type(data) == 'table' and data or {})
         if not ok or type(response) ~= 'table' then
-            cb({ ok = false, error = 'Request failed.' })
+            cb({ ok = false, error = 'errors.serverError' })
             return
         end
 

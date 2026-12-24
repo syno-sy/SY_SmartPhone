@@ -121,7 +121,7 @@ export function SettingsTick({ on }: { on: boolean }) {
   );
 }
 
-export function SettingsPageHeader({ title, onBack }: { title: ReactNode; onBack?: () => void }) {
+function SettingsPageHeader({ title, onBack }: { title: ReactNode; onBack?: () => void }) {
   return (
     <header className={classes.pageHead}>
       {onBack && <BackButton onClick={onBack} />}

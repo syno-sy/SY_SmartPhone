@@ -9,7 +9,7 @@ import {
 import { SettingsPage } from '../../SettingsList';
 import classes from '../../Settings.module.css';
 
-export const ACTION_MODE_META: Record<ActionMode, { icon: string; color: string }> = {
+const ACTION_MODE_META: Record<ActionMode, { icon: string; color: string }> = {
   silent: { icon: 'lucide-extended:bell-off-filled', color: '#ff453a' },
   screenshot: { icon: 'solar:gallery-bold', color: '#30b0c7' },
   fastshare: { icon: 'reicon:airdrop-filled', color: '#0a84ff' },

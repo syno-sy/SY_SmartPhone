@@ -316,7 +316,7 @@ local function forwardUiCallback(nuiName, callbackName)
     RegisterNUICallback(nuiName, function(data, cb)
         local ok, response = pcall(lib.callback.await, callbackName, false, data)
         if not ok or type(response) ~= 'table' then
-            cb({ ok = false, error = 'Invalid server response' })
+            cb({ ok = false, error = 'errors.serverError' })
             return
         end
 

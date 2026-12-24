@@ -1,5 +1,8 @@
 local callStates = {}
 local activeCalls = {}
+-- The last call that rang each player and who rang it, so a missed call is only logged when it rang.
+---@type table<integer, { caller: integer, hidden: boolean, expires: integer }>
+local rang = {}
 local DEFAULT_RECENT_CALLS_TABLE = 'sy_phone_recent_calls'
 local RECENT_CALLS_TABLE = DEFAULT_RECENT_CALLS_TABLE
 local RECENT_CALLS_STORAGE = 'legacy'
@@ -8,11 +11,7 @@ local CONTACTS_TABLE = 'sy_phone_contacts'
 local CONTACT_NAME_MAX_LENGTH = 50
 local CONTACT_PHONE_MAX_LENGTH = 50
 
----@param src integer Server player ID.
----@return string?
-local function getPlayerIdentifier(src)
-    return SySmartPhone and SySmartPhone.PhoneOwner(src) or nil
-end
+local getPlayerIdentifier = SySmartPhone.PhoneOwner
 
 ---@param src integer Server player ID.
 ---@param fallback? string
@@ -575,23 +574,23 @@ local function updateContactByOwnerPhone(ownerPhone, currentTargetPhone, updates
     local normalizedOwner = normalizeContactPhone(ownerPhone)
     local normalizedCurrentTarget = normalizeContactPhone(currentTargetPhone)
     if not normalizedOwner or not normalizedCurrentTarget then
-        return false, 'Invalid contact number.'
+        return false, 'errors.invalidContactNumber'
     end
 
     local existing = findContactByOwnerAndTarget(normalizedOwner, normalizedCurrentTarget)
     if not existing then
-        return false, 'Contact not found.'
+        return false, 'errors.contactNotFound'
     end
 
     local nextNumber = normalizeContactPhone(payload.number or payload.target_phone or existing.target_phone)
     if not nextNumber then
-        return false, 'Invalid phone number.'
+        return false, 'errors.invalidPhoneNumber'
     end
 
     local ownerKey = toPhoneKey(normalizedOwner)
     local targetKey = toPhoneKey(nextNumber)
     if ownerKey and targetKey and ownerKey == targetKey then
-        return false, 'You cannot save your own number.'
+        return false, 'errors.ownNumber'
     end
 
     local existingNumber = normalizeContactPhone(existing.target_phone) or normalizedCurrentTarget
@@ -613,7 +612,7 @@ local function updateContactByOwnerPhone(ownerPhone, currentTargetPhone, updates
     end
 
     if not nextName then
-        return false, 'Invalid contact name.'
+        return false, 'errors.invalidContactName'
     end
 
     local nextFavorite = normalizeContactFlag(payload.favorite, tonumber(existing.fav))
@@ -625,7 +624,7 @@ local function updateContactByOwnerPhone(ownerPhone, currentTargetPhone, updates
     )
 
     if (tonumber(updatedRows) or 0) < 1 then
-        return false, 'Failed to update contact.'
+        return false, 'errors.updateContactFailed'
     end
 
     return true, {
@@ -771,21 +770,32 @@ end)
 ---@param data table
 RegisterNetEvent('SY_SmartPhone:server:AddRecentCall', function(callType, data)
     local src = source
+    -- Only a call that really rang this phone, once: the caller comes from the ring, not the client.
+    local ring = rang[src]
+    rang[src] = nil
+    if not ring or ring.expires < os.time() or TooSoon(src, 'recentCall', 1000) then return end
+    local caller = ring.caller
+    local callerOwnNumber = getPhoneBySource(caller)
     local payload = type(data) == 'table' and data or {}
+    payload = {
+        name = not ring.hidden and toCleanString(payload.name) or nil,
+        number = not ring.hidden and callerOwnNumber or nil,
+        anonymous = ring.hidden,
+    }
     local label = ('%s:%s'):format(os.date('%H'), os.date('%M'))
     local normalizedType = normalizeCallType(callType)
 
     TriggerClientEvent('SY_SmartPhone:client:AddRecentCall', src, payload, label, normalizedType)
     saveRecentCallBySource(src, normalizedType, payload)
 
-    local targetSource = getSourceByPhoneNumber(payload.number)
-    if not targetSource or targetSource == src or PhoneBatteryIsDead(targetSource) or PhoneBatteryIsDead(src) then
+    local targetSource = caller
+    if not callerOwnNumber or targetSource == src or PhoneBatteryIsDead(targetSource) or PhoneBatteryIsDead(src) then
         return
     end
 
     local callerNumber = getPhoneBySource(src)
     if not callerNumber then return end
-    local hidden = payload.anonymous == true or PhoneQuick(src, 'hideNumber')
+    local hidden = PhoneQuick(src, 'hideNumber')
     local targetPayload = {
         name = not hidden and getPlayerNameBySource(src, callerNumber) or nil,
         number = not hidden and callerNumber or nil,
@@ -805,6 +815,7 @@ RegisterNetEvent('SY_SmartPhone:server:CallContact', function(targetData, callId
     local targetSource = getSourceByPhoneNumber(payload.number)
     local key = toCallIdKey(tonumber(callId))
 
+    if TooSoon(src, 'callContact', 3000) then return end
     if not targetSource or targetSource == src or not key or activeCalls[key] then return end
 
     local callerNumber = getPhoneBySource(src)
@@ -823,6 +834,7 @@ RegisterNetEvent('SY_SmartPhone:server:CallContact', function(targetData, callId
         muted = {},
     }
     voicemailAllowed[src] = { phone = toPhoneKey(payload.number), expires = os.time() + 300 }
+    rang[targetSource] = { caller = src, hidden = anonymousCall == true, expires = os.time() + 120 }
 
     TriggerClientEvent('SY_SmartPhone:client:GetCalled', targetSource, not anonymousCall and callerNumber or nil, tonumber(key), anonymousCall == true)
 end)
@@ -835,6 +847,7 @@ RegisterNetEvent('SY_SmartPhone:server:AnswerCall', function(callData)
     if not key or not call or not call.ringing[src] then return end
 
     call.ringing[src] = nil
+    rang[src] = nil
     call.members[src] = true
 
     if not call.started then
@@ -873,6 +886,7 @@ lib.callback.register('SY_SmartPhone:server:AddToCall', function(source, callId,
     call.ringing[targetSource] = true
     call.order[#call.order + 1] = targetSource
     local hidden = call.hidden[source] == true
+    rang[targetSource] = { caller = source, hidden = hidden, expires = os.time() + 120 }
     TriggerClientEvent('SY_SmartPhone:client:GetCalled', targetSource, not hidden and callerNumber or nil, tonumber(key), hidden)
     pushMembers(key, call)
     return true
@@ -984,13 +998,13 @@ end)
 lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
     local payload = type(data) == 'table' and data or {}
     local ownerPhone = getPhoneBySource(source)
-    if not ownerPhone then return { ok = false, error = 'Phone unavailable.' } end
+    if not ownerPhone then return { ok = false, error = 'errors.phoneUnavailable' } end
     local targetPhone = normalizeContactPhone(payload.number or payload.target_phone)
 
     if not targetPhone then
         return {
             ok = false,
-            error = 'Invalid phone number.'
+            error = 'errors.invalidPhoneNumber'
         }
     end
 
@@ -999,7 +1013,7 @@ lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
     if ownerKey and targetKey and ownerKey == targetKey then
         return {
             ok = false,
-            error = 'You cannot save your own number.'
+            error = 'errors.ownNumber'
         }
     end
 
@@ -1007,7 +1021,7 @@ lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
     if not displayName then
         return {
             ok = false,
-            error = 'Invalid contact name.'
+            error = 'errors.invalidContactName'
         }
     end
 
@@ -1020,7 +1034,7 @@ lib.callback.register('SY_SmartPhone:server:AddContact', function(source, data)
         print(('[SY_SmartPhone] Failed to save contact for source %s: %s'):format(source, tostring(resultOrError)))
         return {
             ok = false,
-            error = 'Failed to save contact.'
+            error = 'errors.saveContactFailed'
         }
     end
 
@@ -1044,13 +1058,13 @@ end)
 lib.callback.register('SY_SmartPhone:server:UpdateContact', function(source, data)
     local payload = type(data) == 'table' and data or {}
     local ownerPhone = getPhoneBySource(source)
-    if not ownerPhone then return { ok = false, error = 'Phone unavailable.' } end
+    if not ownerPhone then return { ok = false, error = 'errors.phoneUnavailable' } end
     local currentNumber = normalizeContactPhone(payload.currentNumber or payload.number or payload.target_phone)
 
     if not currentNumber then
         return {
             ok = false,
-            error = 'Invalid contact number.'
+            error = 'errors.invalidContactNumber'
         }
     end
 
@@ -1070,14 +1084,14 @@ lib.callback.register('SY_SmartPhone:server:UpdateContact', function(source, dat
         print(('[SY_SmartPhone] Failed to update contact for source %s: %s'):format(source, tostring(callbackOk)))
         return {
             ok = false,
-            error = 'Failed to update contact.'
+            error = 'errors.updateContactFailed'
         }
     end
 
     if callbackOk ~= true then
         return {
             ok = false,
-            error = toCleanString(callbackDataOrError) or 'Failed to update contact.'
+            error = toCleanString(callbackDataOrError) or 'errors.updateContactFailed'
         }
     end
 
@@ -1094,13 +1108,13 @@ end)
 lib.callback.register('SY_SmartPhone:server:DeleteContact', function(source, data)
     local payload = type(data) == 'table' and data or {}
     local ownerPhone = getPhoneBySource(source)
-    if not ownerPhone then return { ok = false, error = 'Phone unavailable.' } end
+    if not ownerPhone then return { ok = false, error = 'errors.phoneUnavailable' } end
     local targetPhone = normalizeContactPhone(payload.number or payload.target_phone)
 
     if not targetPhone then
         return {
             ok = false,
-            error = 'Invalid contact number.'
+            error = 'errors.invalidContactNumber'
         }
     end
 
@@ -1109,7 +1123,7 @@ lib.callback.register('SY_SmartPhone:server:DeleteContact', function(source, dat
         if not deleted then
             return {
                 ok = false,
-                error = 'Contact not found.'
+                error = 'errors.contactNotFound'
             }
         end
 
@@ -1123,7 +1137,7 @@ lib.callback.register('SY_SmartPhone:server:DeleteContact', function(source, dat
         print(('[SY_SmartPhone] Failed to delete contact for source %s: %s'):format(source, tostring(resultOrError)))
         return {
             ok = false,
-            error = 'Failed to delete contact.'
+            error = 'errors.deleteContactFailed'
         }
     end
 
@@ -1261,7 +1275,7 @@ lib.callback.register('SY_SmartPhone:server:LeaveVoicemail', function(source, pa
         { target, caller, data.anonymous == true and 1 or 0, audio, duration }
     )
 
-    SendPhoneNotification(target, 'Voicemail', data.anonymous == true and 'New voicemail' or caller, 'phone')
+    SendPhoneNotification(target, Locale.t('phone.voicemail'), data.anonymous == true and Locale.t('phone.newVoicemail') or caller, 'phone')
     local targetSource = getSourceByPhoneNumber(target)
     if targetSource then
         TriggerClientEvent('SY_SmartPhone:client:voicemailsUpdate', targetSource, getVoicemails(target))
@@ -1294,6 +1308,7 @@ end)
 
 ---@param src integer
 AddEventHandler('SY_SmartPhone:sessionEnded', function(src)
+    rang[src] = nil
     callStates[src] = nil
 
     leaveAllCalls(src)

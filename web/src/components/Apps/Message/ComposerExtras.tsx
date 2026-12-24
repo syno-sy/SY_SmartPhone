@@ -160,7 +160,7 @@ export function GifPanel({ onPick }: { onPick: (url: string) => void }) {
             if (!live) return;
             setLoading(false);
             if (response?.ok !== true) {
-              setError(response?.error || t('message.noGifs'));
+              setError(t(response?.error || 'message.noGifs'));
               return;
             }
             setError(null);

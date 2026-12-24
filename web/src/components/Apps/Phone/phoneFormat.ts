@@ -33,8 +33,8 @@ export const seconds = (value: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
-export type CallLine = { key: string; ids: number[]; call: RecentCall; count: number };
-export type CallDay = { day: string; lines: CallLine[] };
+type CallLine = { key: string; ids: number[]; call: RecentCall; count: number };
+type CallDay = { day: string; lines: CallLine[] };
 
 /** Groups calls by day and folds back-to-back calls with the same number and kind. */
 export function groupCalls(calls: RecentCall[], t: T): CallDay[] {

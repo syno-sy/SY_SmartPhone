@@ -160,7 +160,9 @@ export default defineConfig(() => {
             if (FONT_EXTENSIONS.has(ext)) return 'fonts/[name]-[hash][extname]';
             if (IMAGE_EXTENSIONS.has(ext)) {
               // Imported images share the static copy's path, including the icon theme.
-              const image = assetInfo.originalFileNames.map(toPosixPath).find((file) => file.startsWith('img/'));
+              const image = assetInfo.originalFileNames
+                .map(toPosixPath)
+                .find((file) => file.startsWith('img/'));
               return image ?? 'img/[name]-[hash][extname]';
             }
             if (AUDIO_EXTENSIONS.has(ext)) return 'sounds/[name]-[hash][extname]';

@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react';
  * What the Music app is playing, for the Music widget. The Music app owns playback:
  * it calls setNowPlaying when the track or play state changes and setMusicControls once.
  */
-export type Track = { title: string; artist: string; artwork?: string; duration: number };
-export type NowPlaying = {
+type Track = { title: string; artist: string; artwork?: string; duration: number };
+type NowPlaying = {
   track?: Track;
   playing: boolean;
   /** Seconds into the track at `at` (Date.now()). */

@@ -1,8 +1,8 @@
-import { settings as phoneSettings } from '../../../publicConfig';
 import { Icon } from '@iconify/react';
 import { usePhoneClipboard } from '../../../hooks/usePhoneClipboard';
 import { useLocales } from '../../../providers/LocaleProvider';
 import { usePhoneDrawer } from '../../../providers/PhoneDrawerProvider';
+import { settings as phoneSettings } from '../../../publicConfig';
 import {
   setPhonePositionEditing,
   usePhonePositionEditing,

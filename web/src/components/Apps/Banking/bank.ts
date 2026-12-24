@@ -6,7 +6,7 @@ import { mockContacts } from '../Phone/phone.mock';
 import type { PhoneContact } from '../Phone/phone.types';
 import { findContact, normalizeContacts } from '../Phone/phoneFormat';
 
-export type Transaction = {
+type Transaction = {
   id: number;
   number: string;
   /** Negative when you sent it. */

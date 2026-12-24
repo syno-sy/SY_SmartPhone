@@ -1,7 +1,7 @@
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 
-export type Holder = {
+type Holder = {
   firstname?: string;
   lastname?: string;
   dob?: string;

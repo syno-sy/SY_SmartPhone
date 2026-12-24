@@ -39,7 +39,6 @@ const apps = configuredApps.flatMap((app) => {
   return [{ ...app, id: app.name, load, component: lazy(load) }];
 });
 
-export type AppMeta = (typeof apps)[number];
 export const APP_LIST = apps.filter((app) => app.defaultapp).sort((a, b) => a.slot - b.slot);
 export const DEFAULT_DOCK_APP_IDS = APP_LIST.filter((app) => app.slot === 9999).map(
   (app) => app.id

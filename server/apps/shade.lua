@@ -3,7 +3,6 @@
 local USERS, ROOMS, MEMBERS, MESSAGES = 'sy_phone_shade_users', 'sy_phone_shade_rooms', 'sy_phone_shade_members', 'sy_phone_shade_messages'
 local options = Config.Shade
 local NAME_LIMIT, CODE_LENGTH, PAGE = 30, 6, 100
-local CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 local ready = promise.new()
 -- One collation for every Shade table: the chat queries compare their phone columns.
 local COLLATION = 'utf8mb4_unicode_ci'
@@ -66,17 +65,7 @@ local function toHandle(value)
 end
 
 ---@return string
-local function newCode()
-    while true do
-        local code = {}
-        for i = 1, CODE_LENGTH do
-            local n = math.random(1, #CODE_CHARS)
-            code[i] = CODE_CHARS:sub(n, n)
-        end
-        local text = table.concat(code)
-        if not MySQL.scalar.await(('SELECT 1 FROM %s WHERE code = ?'):format(ROOMS), { text }) then return text end
-    end
-end
+local function newCode() return NewInviteCode(ROOMS, CODE_LENGTH) end
 
 --- The room, when `me` is in it.
 ---@param me ShadeMe

@@ -1,5 +1,5 @@
 // src/messages/types.ts
-export type ChannelType = 'private' | 'group';
+type ChannelType = 'private' | 'group';
 
 export type MessageType =
   'text' | 'media' | 'audio' | 'file' | 'audiofile' | 'contact' | 'location' | 'money' | 'notes';

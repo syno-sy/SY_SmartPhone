@@ -5,11 +5,7 @@ local delivery
 local DRIVE_SPEED = 17.0 -- m/s, also the speed the app's ETA assumes
 local DRIVER_MODEL = `s_m_y_xmech_01`
 
----@param plate string
----@return string
-local function plateKey(plate)
-  return tostring(plate or ''):gsub('%s+', ''):upper()
-end
+local plateKey = PlateKey
 
 ---@param name string
 ---@return string?

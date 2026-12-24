@@ -20,7 +20,7 @@ import { normalizePhoneKey } from './messageFormat';
 import { MessageSheet } from './MessageSheet';
 import classes from './Messages.module.css';
 
-export type Recipient = { name: string; number: string };
+type Recipient = { name: string; number: string };
 
 export type NewConversation = { recipients: Recipient[]; groupName: string };
 

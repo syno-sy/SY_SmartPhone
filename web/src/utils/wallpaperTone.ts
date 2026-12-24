@@ -1,6 +1,6 @@
 import type { StatusBarStyle } from '../stores/statusBar';
 
-export type WallpaperTone = { top: StatusBarStyle; bottom: StatusBarStyle };
+type WallpaperTone = { top: StatusBarStyle; bottom: StatusBarStyle };
 
 const FALLBACK: WallpaperTone = { top: 'light', bottom: 'light' };
 // Above this average luminance (0–1) white icons get hard to read, so use black ones.

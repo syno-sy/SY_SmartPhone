@@ -35,7 +35,7 @@ export type ServerInfo = Omit<ServerRow, 'unread'> & {
   channels: Channel[];
   roles: Role[];
 };
-export type Reaction = { emoji: string; count: number; mine: boolean };
+type Reaction = { emoji: string; count: number; mine: boolean };
 export type Message = {
   id: number;
   sender: number;

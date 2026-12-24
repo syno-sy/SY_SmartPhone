@@ -1,6 +1,6 @@
 // A compact built-in emoji set for the picker. Each entry is "emoji keywords...".
 
-export type EmojiCategory = {
+type EmojiCategory = {
   key: string;
   icon: string;
   items: { emoji: string; words: string }[];

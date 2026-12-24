@@ -3,7 +3,7 @@
 export type Operator = '+' | '-' | '*' | '/';
 export type CalcKey = `${number}` | '.' | Operator | '=' | 'clear' | 'sign' | 'percent' | 'back';
 
-export type CalcState = {
+type CalcState = {
   /** What the display shows, as typed ("12.", "-3") or 'error'. */
   display: string;
   /** The left side of a pending operation. */

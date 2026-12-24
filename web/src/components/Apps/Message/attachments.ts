@@ -3,7 +3,7 @@ import { settings as phoneSettings } from '../../../publicConfig';
 // Shapes of attachment message content. The server stores them as JSON strings
 // (see sanitizeContent in server/apps/message.lua); older rows may hold plain text.
 
-export type LocationContent = {
+type LocationContent = {
   x?: number;
   y?: number;
   z?: number;
@@ -11,9 +11,9 @@ export type LocationContent = {
   area?: string;
 };
 
-export type ContactContent = { number: string; name?: string };
+type ContactContent = { number: string; name?: string };
 
-export type MoneyContent = {
+type MoneyContent = {
   kind: 'send' | 'request';
   amount: number;
   status: 'paid' | 'pending';

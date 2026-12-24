@@ -4,7 +4,7 @@ export function pageSlotId(pageIndex: number, x: number, y: number) {
 export function dockSlotId(x: number) {
   return `slot:dock:${x}:0`;
 }
-export type ParsedSlot =
+type ParsedSlot =
   | {
       type: 'page';
       pageIndex: number;

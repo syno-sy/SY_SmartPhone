@@ -14,7 +14,7 @@ const hues = [
 ];
 
 /** A stable colour for a name, so the same issuer or customer always looks the same. */
-export const hueOf = (name: string) =>
+const hueOf = (name: string) =>
   hues[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % hues.length];
 
 /** A rounded square with the name's first letter, or an icon, on the name's colour. */

@@ -11,7 +11,7 @@ import { PostList } from './PostCard';
 import { Empty, PersonRow, useChirp, usePoll } from './ui';
 import css from './Chirp.module.css';
 
-export function TagRows({ tags, onPick }: { tags: Tag[]; onPick: (tag: string) => void }) {
+function TagRows({ tags, onPick }: { tags: Tag[]; onPick: (tag: string) => void }) {
   const { t } = useLocales();
   return (
     <>

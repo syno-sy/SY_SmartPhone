@@ -69,7 +69,7 @@ export function useAgo() {
   };
 }
 
-export const badgeColor = (badge: Badge) => (badge === 'gov' ? colors.government : colors[badge]);
+const badgeColor = (badge: Badge) => (badge === 'gov' ? colors.government : colors[badge]);
 
 export function BadgeIcon({ badge }: { badge?: Badge | null }) {
   const { t } = useLocales();

@@ -21,7 +21,7 @@ import Wallpaper from './modules/Wallpaper/Wallpaper';
 import Widgets from './modules/Widgets/Widgets';
 import classes from './Settings.module.css';
 
-export type SettingsRouteName = 'home' | SettingsPageId;
+type SettingsRouteName = 'home' | SettingsPageId;
 
 const PAGES: Record<
   SettingsPageId,

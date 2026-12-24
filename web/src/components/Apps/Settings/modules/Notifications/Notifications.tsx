@@ -167,7 +167,7 @@ function Notifications({ onBack }: { onBack: () => void }) {
   );
 }
 
-export const NOTIFY_TONES = [
+const NOTIFY_TONES = [
   { id: 'default', nameKey: 'settings.toneDefault', src: './sounds/phone_notification.mp3' },
 ];
 

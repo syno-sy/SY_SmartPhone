@@ -177,7 +177,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
         config: mockConfig,
       });
       if (response?.ok !== true || !response.config) {
-        setError(response?.error || errorMessage);
+        setError(response?.error ? t(response.error) : errorMessage);
         return;
       }
       applyPhoneUiConfigFromLua(response.config);
@@ -511,7 +511,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
             </UnstyledButton>
             <UnstyledButton
               className={`${classes.key} ${classes.keyText}`}
-              aria-label="Delete"
+              aria-label={t('common.delete')}
               onClick={() => pressKey('del')}
             >
               <Icon icon="solar:backspace-linear" className={classes.keyIcon} />
@@ -578,7 +578,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
               />
               <UnstyledButton
                 className={classes.eye}
-                aria-label="Toggle password visibility"
+                aria-label={t('setup.togglePassword')}
                 onClick={() => setShowPassword((v) => !v)}
               >
                 <Icon icon={showPassword ? 'solar:eye-closed-linear' : 'solar:eye-linear'} />
@@ -595,7 +595,7 @@ export default function SetupFlow({ onCompleted }: SetupFlowProps) {
                 />
                 <UnstyledButton
                   className={classes.eye}
-                  aria-label="Toggle password visibility"
+                  aria-label={t('setup.togglePassword')}
                   onClick={() => setShowPasswordAgain((v) => !v)}
                 >
                   <Icon icon={showPasswordAgain ? 'solar:eye-closed-linear' : 'solar:eye-linear'} />

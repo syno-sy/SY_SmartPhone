@@ -22,7 +22,7 @@ export type Story = Person & {
   kind: 'image' | 'video';
 };
 const viewed = new Map<number, Set<number>>();
-export function seenBy(id: number) {
+function seenBy(id: number) {
   if (!viewed.has(id)) {
     let ids: number[] = [];
     try {
@@ -41,7 +41,7 @@ export function markSeen(id: number, story: number) {
     localStorage.setItem('framez:seen:' + id, JSON.stringify([...seen].slice(-500)));
   } catch {}
 }
-export function viewedAll(stories: Story[], viewer: number, author: number) {
+function viewedAll(stories: Story[], viewer: number, author: number) {
   const slides = stories.filter((s) => s.id === author);
   const seen = seenBy(viewer);
   return slides.length > 0 && slides.every((s) => seen.has(s.storyId));

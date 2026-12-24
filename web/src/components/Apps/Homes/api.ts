@@ -1,7 +1,7 @@
 import { fetchNui } from '../../../utils/fetchNui';
 import { isEnvBrowser } from '../../../utils/misc';
 
-export type Resident = {
+type Resident = {
   removable?: boolean;
   key: string;
   name?: string;

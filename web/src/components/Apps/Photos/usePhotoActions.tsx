@@ -40,7 +40,7 @@ export function useCreateCollection() {
   };
 }
 
-export function useAddToCollection(albums: Album[]) {
+function useAddToCollection(albums: Album[]) {
   const { t } = useLocales();
   const { openDrawer, closeDrawer } = usePhoneDrawer();
 

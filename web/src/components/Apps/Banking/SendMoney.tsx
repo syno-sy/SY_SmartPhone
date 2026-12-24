@@ -52,7 +52,7 @@ export default function SendMoney({ balance, onSent }: { balance: number; onSent
     ).catch(() => ({ ok: false, error: undefined }));
     if (!result.ok) {
       setSending(false);
-      setError(result.error ?? t('bank.unavailable'));
+      setError(t(result.error ?? 'bank.unavailable'));
       return;
     }
     notifyAction(

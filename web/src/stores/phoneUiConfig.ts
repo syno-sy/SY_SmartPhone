@@ -9,7 +9,7 @@ import { isEnvBrowser } from '../utils/misc';
 import { playVibrate } from '../utils/vibrate';
 import { flashIsland } from './islandFlash';
 
-export type PhoneAccount = {
+type PhoneAccount = {
   avatar?: string;
   name: string;
   number: string;
@@ -155,7 +155,7 @@ export type PhoneUiConfig = {
   quickControls: QuickControls;
 };
 
-export type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount' | 'quickControls'>> & {
+type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount' | 'quickControls'>> & {
   phoneAccount?: Partial<PhoneAccount>;
   quickControls?: Partial<QuickControls>;
 };
@@ -163,7 +163,7 @@ export type PhoneUiConfigPatch = Partial<Omit<PhoneUiConfig, 'phoneAccount' | 'q
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 1.5;
 
-export const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
+const DEFAULT_PHONE_UI_CONFIG: PhoneUiConfig = {
   wallpaperSrc: phoneSettings.defaults.wallpaperSrc,
   brightness: phoneSettings.defaults.brightness,
   volume: phoneSettings.defaults.volume,
@@ -312,7 +312,7 @@ function normalizeChoiceMap<T extends string>(
 }
 
 /** Case colours of Config.PhoneCases; each has a frame in img/frames. */
-export const PHONE_CASES = [
+const PHONE_CASES = [
   'black',
   'white',
   'cream',

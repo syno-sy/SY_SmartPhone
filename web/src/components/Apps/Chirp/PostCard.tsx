@@ -91,7 +91,7 @@ export function QuoteCard({ post }: { post: Post | false }) {
 }
 
 /** Likes, reposts and the menus every post shares, wherever it is shown. */
-export type Removed = 'post' | 'author';
+type Removed = 'post' | 'author';
 
 export function usePostActions(
   post: Post,

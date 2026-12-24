@@ -32,7 +32,7 @@ const subscribe = (listener: () => void) => {
 
 const covered = () => layers.screen ?? layers.override ?? layers.app;
 export const getStatusBarStyle = (): StatusBarStyle => covered() ?? layers.base;
-export const getHomeBarStyle = (): StatusBarStyle => covered() ?? layers.baseBottom;
+const getHomeBarStyle = (): StatusBarStyle => covered() ?? layers.baseBottom;
 
 export const setStatusBarWallpaper = (top: StatusBarStyle, bottom: StatusBarStyle) => {
   layers.base = top;

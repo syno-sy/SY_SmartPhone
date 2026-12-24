@@ -147,7 +147,7 @@ Config.PhoneProps         = {
 Config.OpenPhoneKey       = 'F1' -- Key to open/close
 
 -- Allow framework admins in addition to explicit ACE grants per permission.
-Config.FrameworkAdmin     = { ['sy_phone.events.create'] = true, ['sy_phone.billing.admin'] = true, ['sy_phone.admin'] = true, ['sy_phone.news.publish'] = true }
+Config.FrameworkAdmin     = { ['sy_phone.events.create'] = true, ['sy_phone.billing.admin'] = true, ['sy_phone.admin'] = true, ['sy_phone.news.publish'] = true, ['sy_phone.chirp.verify'] = true }
 
 -- Auto selects one running housing provider. Pin its resource name when running multiple systems.
 Config.Home                = { enable = true, provider = 'auto' }

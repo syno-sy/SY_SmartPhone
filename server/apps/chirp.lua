@@ -84,12 +84,7 @@ local toId = ToPositiveInt
 ---@param limit integer
 ---@return string?
 local function toText(value, limit)
-    if value == nil then return '' end
-    if type(value) ~= 'string' or #value > limit * 4 then return nil end
-    local text = ToCleanString(value) or ''
-    local length = utf8.len(text)
-    if not length or length > limit or PhoneTextBlocked('chirp', text) then return nil end
-    return text
+    return PhoneText('chirp', value == nil and '' or value, limit, true)
 end
 
 ---@param value any
@@ -100,13 +95,7 @@ local function toHandle(value)
     if #handle >= 3 and #handle <= 15 and handle:match('^[a-z0-9_]+$') then return handle end
 end
 
----@param value any
----@return string?
-local function toPassword(value)
-    if type(value) == 'string' and #value <= 72 and not value:find('%z') and (utf8.len(value) or 0) >= 8 then
-        return value
-    end
-end
+local toPassword = PasswordText
 
 ---@param id integer
 ---@return string?
@@ -328,7 +317,7 @@ local public = {}
 function public.session(source, _, _, session)
     local me = session and account(session.id)
     if not me then return { ok = true, limit = options.PostLimit } end
-    return { ok = true, limit = options.PostLimit, me = me, canVerify = IsPlayerAceAllowed(source, 'chirp.verify') }
+    return { ok = true, limit = options.PostLimit, me = me, canVerify = Framework.IsAdmin(source, 'sy_phone.chirp.verify') }
 end
 
 ---@param phone string
@@ -774,7 +763,7 @@ end
 function actions.badge(source, me, data)
     local badge = data.badge
     if badge ~= '' and not BADGES[badge] then return fail() end
-    if not IsPlayerAceAllowed(source, 'chirp.verify') then return fail('chirp.errors.permission') end
+    if not Framework.IsAdmin(source, 'sy_phone.chirp.verify') then return fail('chirp.errors.permission') end
     MySQL.update.await(("UPDATE %s SET badge = NULLIF(?, '') WHERE id = ?"):format(ACCOUNTS), { badge, me })
     PhoneLog('chirp', source, badge == '' and 'Badge removed' or ('Badge set: %s'):format(badge))
     return { ok = true }

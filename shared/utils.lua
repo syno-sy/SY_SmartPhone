@@ -196,6 +196,20 @@ function SanitizeTableName(value, fallback)
     return fallback
 end
 
+--- A number plate without spaces, in capitals, for comparing plates.
+---@param plate any
+---@return string
+function PlateKey(plate)
+    return (tostring(plate or ''):gsub('%s+', ''):upper())
+end
+
+--- A plain https:// link with no spaces, quotes or angle brackets.
+---@param value any
+---@return boolean
+function IsHttpsUrl(value)
+    return type(value) == 'string' and value:match('^https://[^%s"\'<>]+$') ~= nil
+end
+
 --- Server: the player's `license:` identifier, the fallback when the framework has none.
 ---@param src integer Server player ID.
 ---@return string?

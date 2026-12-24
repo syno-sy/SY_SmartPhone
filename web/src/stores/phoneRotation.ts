@@ -11,8 +11,6 @@ export function setPhoneRotation(next: number) {
   listeners.forEach((listener) => listener());
 }
 
-export const getPhoneRotation = () => rotation;
-
 export const usePhoneRotation = () =>
   useSyncExternalStore(
     (listener) => {

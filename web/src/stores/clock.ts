@@ -13,14 +13,14 @@ export type Timer = {
   endsAt: number | null;
   left: number;
 };
-export type RecentTimer = { total: number; label: string };
+type RecentTimer = { total: number; label: string };
 /** What is ringing now; `key` tells one ring from the next. */
 export type Ringing =
   { key: string; kind: 'alarm'; alarm: Alarm } | { key: string; kind: 'timer'; timer: Timer };
-export type Snoozed = { alarm: Alarm; until: number };
+type Snoozed = { alarm: Alarm; until: number };
 
 /** iOS snoozes for 9 minutes (real time). */
-export const SNOOZE_MINUTES = phoneSettings.clock.SnoozeMinutes;
+const SNOOZE_MINUTES = phoneSettings.clock.SnoozeMinutes;
 
 type ClockState = {
   now: PhoneClock;
@@ -32,7 +32,7 @@ type ClockState = {
   /** The Clock app is on screen, so the island leaves timers to it. */
   appOpen: boolean;
 };
-export type ClockTab = 'alarms' | 'stopwatch' | 'timers';
+type ClockTab = 'alarms' | 'stopwatch' | 'timers';
 
 const today = new Date();
 // shortcut: the stopwatch and timers live in memory, so a resource restart clears them; save them like alarms if players ask.
@@ -51,8 +51,6 @@ function set(patch: Partial<ClockState>) {
   state = { ...state, ...patch };
   listeners.forEach((listener) => listener());
 }
-
-export const getClock = () => state;
 
 export const useClock = () =>
   useSyncExternalStore(

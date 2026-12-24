@@ -42,7 +42,7 @@ Config.Huddle                = {
     MessageLimit = 1000,
 }
 
--- Chirp: short public posts. Verified badges need the ace `chirp.verify`.
+-- Chirp: short public posts. Verified badges need the ace `sy_phone.chirp.verify` (or the framework admin group).
 Config.Chirp               = {
 
     PostLimit = 280,

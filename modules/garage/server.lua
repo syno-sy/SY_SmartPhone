@@ -150,11 +150,7 @@ local function isImpounded(system, row, outside)
     return system.impoundValue ~= nil and tonumber(row[system.column]) == system.impoundValue
 end
 
----@param plate string
----@return string
-local function plateKey(plate)
-    return tostring(plate or ''):gsub('%s+', ''):upper()
-end
+local plateKey = PlateKey
 
 --- Plates of every car in the world, so a car that is out never reads as parked.
 ---@return table<string,integer>

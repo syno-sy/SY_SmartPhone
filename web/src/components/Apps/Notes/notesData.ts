@@ -6,7 +6,7 @@ export const NOTE_TITLE_LIMIT = 120;
 export const NOTE_BODY_LIMIT = 4000;
 
 export type Note = { id: number; title: string; body: string; updatedAt: number };
-export type NoteDraft = Pick<Note, 'title' | 'body'>;
+type NoteDraft = Pick<Note, 'title' | 'body'>;
 
 const PREVIEW_KEY = 'sy-smartphone:notes';
 

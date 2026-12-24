@@ -361,7 +361,7 @@ export default function Message() {
       );
       if (request !== latestChannelsRequest.current) return;
       if (response?.ok !== true) {
-        setChannelsError(response?.error || t('message.failedToLoadChannels'));
+        setChannelsError(t(response?.error || 'message.failedToLoadChannels'));
         return;
       }
       applyChannels(normalizeChannels(response.channels), response.selfPhone);
@@ -402,7 +402,7 @@ export default function Message() {
         );
         if (!isCurrent()) return;
         if (response?.ok !== true) {
-          setMessagesError(response?.error || t('message.failedToLoadMessages'));
+          setMessagesError(t(response?.error || 'message.failedToLoadMessages'));
           return;
         }
         if (Array.isArray(response.channels)) {
@@ -638,7 +638,7 @@ export default function Message() {
           isEnvBrowser() ? buildBrowserSendFallback(payload) : undefined
         );
         if (response?.ok !== true) {
-          const error = response?.error || t('message.failedToSend');
+          const error = t(response?.error || 'message.failedToSend');
           return activeConversation.current === conversation ? fail(error) : error;
         }
 
@@ -722,7 +722,7 @@ export default function Message() {
           : undefined
       ).catch(() => null);
       if (response?.ok !== true || !Array.isArray(response.channels)) {
-        setChannelsError(response?.error || t('message.deleteFailed'));
+        setChannelsError(t(response?.error || 'message.deleteFailed'));
         return false;
       }
       applyChannels(normalizeChannels(response.channels), response.selfPhone);
@@ -869,7 +869,7 @@ export default function Message() {
           })
         : undefined
     ).catch(() => null);
-    if (response?.ok !== true) return response?.error || t('message.failedToSend');
+    if (response?.ok !== true) return t(response?.error || 'message.failedToSend');
     const rows = normalizeMessages(response.messages).filter((row) => row.channel_id === channelId);
     if (rows.length > 0 && activeConversation.current.id === channelId) {
       latestMessagesRequest.current++;
@@ -886,7 +886,7 @@ export default function Message() {
         { messageId, channelIds },
         isEnvBrowser() ? { ok: true, channels, selfPhone: MOCK_SELF_PHONE } : undefined
       ).catch(() => null);
-      if (response?.ok !== true) return response?.error || t('message.failedToSend');
+      if (response?.ok !== true) return t(response?.error || 'message.failedToSend');
       if (Array.isArray(response.channels)) {
         applyChannels(normalizeChannels(response.channels), response.selfPhone);
       }
@@ -969,7 +969,7 @@ export default function Message() {
       const channelId = asPositiveNumber(response?.channelId);
       return response?.ok === true && channelId
         ? { channelId }
-        : { error: response?.error || t('message.failedToSend') };
+        : { error: t(response?.error || 'message.failedToSend') };
     }
 
     const name =
@@ -1012,7 +1012,7 @@ export default function Message() {
     const channelId = asPositiveNumber(response?.channelId);
     return response?.ok === true && channelId
       ? { channelId }
-      : { error: response?.error || t('message.groupActionFailed') };
+      : { error: t(response?.error || 'message.groupActionFailed') };
   };
 
   const submitNewMessage = async (

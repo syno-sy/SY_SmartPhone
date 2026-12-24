@@ -118,13 +118,7 @@ end
 ---@param limit integer
 ---@return string?
 local function toText(value, limit)
-    -- The byte check keeps a huge client string away from the trim.
-    if type(value) ~= 'string' or #value > limit * 4 then return nil end
-    local text = ToCleanString(value) or ''
-    if PhoneTextBlocked('framez', text) then return nil end
-    local length = utf8.len(text)
-    if not length or length > limit then return nil end
-    return text
+    return PhoneText('framez', value, limit, true)
 end
 
 -- Saves which profile the phone is signed in as, so a rejoin or restart keeps it until logout.

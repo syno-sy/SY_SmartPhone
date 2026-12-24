@@ -35,11 +35,7 @@ local function buildUrl(name, key, query)
         :format(base, key, limit(), query and '&q=' .. UrlEncode(query) or '')
 end
 
----@param value any
----@return boolean
-local function isHttps(value)
-    return type(value) == 'string' and value:match('^https://[^%s"\'<>]+$') ~= nil
-end
+local isHttps = IsHttpsUrl
 
 -- Both providers become { url = full gif, preview = small gif }.
 ---@param name string
@@ -80,14 +76,14 @@ lib.callback.register('SY_SmartPhone:server:gif:search', function(source, query)
     end
 
     if TooSoon(source, 'gifSearch', 300) then
-        return { ok = false, error = 'Slow down.' }
+        return { ok = false, error = 'errors.slowDown' }
     end
 
     local text = type(query) == 'string' and query:gsub('^%s+', ''):gsub('%s+$', ''):sub(1, 60) or ''
     local status, body = HttpRequestAwait(buildUrl(name, key, text ~= '' and text or nil), 'GET', TIMEOUT_MS)
     local gifs = status == 200 and parse(name, body)
     if not gifs then
-        return { ok = false, error = 'Could not load GIFs.' }
+        return { ok = false, error = 'errors.gifsFailed' }
     end
     return { ok = true, provider = name, gifs = gifs }
 end)
