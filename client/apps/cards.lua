@@ -38,7 +38,9 @@ end
 ---@param cb SYNuiReply
 RegisterNUICallback('cards:request', function(data, cb)
     local ok, result = pcall(lib.callback.await, 'SY_SmartPhone:cards', false, data)
-    if ok and type(result) == 'table' then fillPhotos(result.cards, PlayerPedId()) end
+    -- A borrowed phone shows its owner's face, and none while they are offline or out of range.
+    local player = ok and type(result) == 'table' and GetPlayerFromServerId(tonumber(result.face) or -1) or -1
+    if player ~= -1 then fillPhotos(result.cards, GetPlayerPed(player)) end
     cb(ok and result or { error = 'failed' })
 end)
 

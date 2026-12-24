@@ -65,7 +65,7 @@ lib.callback.register('SY_SmartPhone:fetch', function(src, data)
             if TooSoon(src, 'fetchCreate', options.PostCooldownSeconds * 1000) then
                 return { error = true, reason = 'fetch.cooldown' }
             end
-            if fee > 0 and ((Framework.GetBankBalance(src) or 0) < fee or not Framework.RemoveBankMoney(src, fee, 'Fetch post')) then
+            if fee > 0 and ((Framework.PhoneBankBalance(src) or 0) < fee or not Framework.PhoneRemoveBank(src, fee, 'Fetch post')) then
                 return { error = true, reason = 'fetch.insufficientFunds' }
             end
             local seller = ToStrictString(Framework.GetPlayerName(src, GetPlayerName(src)), 100) or '—'

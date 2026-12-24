@@ -63,15 +63,16 @@ local function passCard(row)
     }
 end
 
---- Every card the player holds, built on the server so Show never trusts what the client sends.
+--- Every card on the player's phone (its owner's, when borrowed), built on the server so Show never trusts the client.
 ---@param src integer
----@return SYWalletCard[]?
+---@return SYWalletCard[]? cards
+---@return integer? face The server ID whose ped the mugshot shows, nil while the owner is offline.
 local function cardsOf(src)
-    local owner = Framework.GetCharacterId(src)
+    local owner, online = Framework.PhoneCharacterId(src)
     if not owner then
         return
     end
-    local holder = Framework.GetIdentity(src) or {}
+    local holder = Framework.GetIdentity(online, owner) or {}
     local phone = SySmartPhone.GetPhoneBySource(src)
     local key = ToPhoneKey(phone)
     local avatar = key and (GetPhoneProfiles({ phone })[key] or {}).avatar
@@ -80,7 +81,7 @@ local function cardsOf(src)
     local cards = {
         { key = 'id', type = 'id_card', holder = holder, photo = photo, number = documentNumber(owner, 'id') },
     }
-    for _, licence in ipairs(Framework.GetLicenses(src)) do
+    for _, licence in ipairs(Framework.GetLicenses(online, owner)) do
         cards[#cards + 1] = {
             key = 'license:' .. licence.type,
             type = 'license',
@@ -91,14 +92,14 @@ local function cardsOf(src)
             number = documentNumber(owner, licence.type),
         }
     end
-    local job = Framework.GetCharacter(src)
+    local job = Framework.PhoneCharacter(src)
     if job and job.job ~= 'unemployed' then
         cards[#cards + 1] = {
             key = 'business',
             type = 'business_card',
             job = job.label,
             role = job.role,
-            name = Framework.GetPlayerName(src),
+            name = job.name,
             phone = phone,
             photo = photo,
             number = documentNumber(owner, job.job),
@@ -111,7 +112,7 @@ local function cardsOf(src)
     for _, row in ipairs(rows) do
         cards[#cards + 1] = passCard(row)
     end
-    return cards
+    return cards, online
 end
 
 --- What the receiver's island calls the card.
@@ -153,24 +154,25 @@ lib.callback.register('SY_SmartPhone:cards', function(src, data)
     if type(data) ~= 'table' or TooSoon(src, 'cards', 250) then
         return { error = 'busy' }
     end
-    local cards = cardsOf(src)
+    local cards, face = cardsOf(src)
     if not cards then
         return { error = 'failed' }
     end
     if data.action == 'list' then
-        return { cards = cards }
+        return { cards = cards, face = face }
     end
     local card = find(cards, data.key)
     if not card then
         return { error = 'missing' }
     end
-    local owner = Framework.GetCharacterId(src)
+    local owner = Framework.PhoneCharacterId(src)
     if data.action == 'discard' then
         if not card.id then
             return { error = 'denied' }
         end
         MySQL.update.await('DELETE FROM sy_phone_wallet_passes WHERE id = ? AND owner = ?', { card.id, owner })
-        return { cards = cardsOf(src) }
+        local left = cardsOf(src)
+        return { cards = left, face = face }
     end
     local target = tonumber(data.target)
     if not target or not CanShareWith(src, target) then
@@ -179,13 +181,13 @@ lib.callback.register('SY_SmartPhone:cards', function(src, data)
     local phone = SySmartPhone.GetPhoneBySource(src)
     if data.action == 'show' then
         local offered = OfferSDrop(src, target, 'card', { title = cardName(card) }, function()
-            TriggerClientEvent('SY_SmartPhone:cardShown', target, { card = card, phone = phone, from = src })
+            TriggerClientEvent('SY_SmartPhone:cardShown', target, { card = card, phone = phone, from = face })
         end)
         return offered and { ok = true } or { error = 'failed' }
     end
     if data.action == 'give' and card.id then
         local offered = OfferSDrop(src, target, 'card', { title = card.title }, function()
-            local receiver = Framework.GetCharacterId(target)
+            local receiver = Framework.PhoneCharacterId(target)
             local held = receiver and MySQL.scalar.await('SELECT COUNT(*) FROM sy_phone_wallet_passes WHERE owner = ?', { receiver })
             if not held or held >= cfg.MaxPasses then
                 return

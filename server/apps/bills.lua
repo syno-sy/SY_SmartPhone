@@ -94,15 +94,17 @@ end
 ---@param src integer Server player ID.
 ---@return SYBillingAccess?
 local function access(src)
-    local p = Framework.GetCharacter(src)
+    -- A borrowed phone holds its owner's personal bills and bank, but never their company or admin billing.
+    local p, me = Framework.PhoneCharacter(src)
     if not p then return end
-    local boss = p.boss
+    local own = me == src
+    local boss = own and p.boss
     local rights = MySQL.query.await('SELECT scope FROM sy_phone_bill_access WHERE owner = ?', { p.identifier })
     local a = { player = p, owner = p.identifier, job = p.job, label = p.label,
-        boss = boss, company = boss, admin = Framework.IsAdmin(src, 'sy_phone.billing.admin') }
+        boss = boss, company = boss, admin = own and Framework.IsAdmin(src, 'sy_phone.billing.admin') }
     for _, right in ipairs(rights) do
         if right.scope == 'individual' then a.individual = true end
-        if right.scope == 'job:' .. p.job and p.job ~= 'unemployed' then a.company = true end
+        if own and right.scope == 'job:' .. p.job and p.job ~= 'unemployed' then a.company = true end
     end
     return a
 end
@@ -113,7 +115,7 @@ end
 ---@param a SYBillingAccess
 ---@return SYCharacter?
 local function currentPlayer(src, a)
-    local player = Framework.GetCharacter(src)
+    local player = Framework.PhoneCharacter(src)
     if not player or player.identifier ~= a.owner then return end
     if player.job ~= a.job or (a.boss and not player.boss) then return end
     return player
@@ -146,6 +148,35 @@ local function balance(id, company)
     return credit + (tonumber(movement) or 0)
 end
 
+-- While the society resource is stopped, money stays in the ledger until the next sweep.
+---@return boolean
+local function useSociety()
+    return Config.Jobby.VaultProvider == 'society' and Framework.SocietyAvailable()
+end
+
+--- Move what the ledger holds for a job (paid invoices, older funds) into its society account.
+---@param job string
+local function sweep(job)
+    local amount = math.floor(balance(job, true))
+    if amount < 1 then return end
+    local entry = MySQL.insert.await([[INSERT INTO sy_phone_bill_movements (wallet, amount, actor, kind, created)
+        VALUES (?, ?, ?, 'society', UNIX_TIMESTAMP())]], { 'job:' .. job, -amount, job })
+    if not entry then return end
+    local sent, credited = pcall(Framework.CreditSociety, job, amount)
+    if not (sent and credited) then
+        MySQL.update.await('DELETE FROM sy_phone_bill_movements WHERE id = ?', { entry })
+    end
+end
+
+---@param job string
+---@param amount integer Signed change.
+---@param actor string
+---@param kind string
+local function logSociety(job, amount, actor, kind)
+    pcall(MySQL.insert.await, [[INSERT INTO sy_phone_bill_movements (wallet, amount, actor, kind, created)
+        VALUES (?, ?, ?, ?, UNIX_TIMESTAMP())]], { 'society:' .. job, amount, actor, kind })
+end
+
 ---@param src integer
 ---@param a SYBillingAccess
 ---@param kind string
@@ -157,17 +188,17 @@ local function societyTransfer(src,a,kind,amount)
     local funds = Framework.SocietyBalance(job)
     if not funds or not currentPlayer(src,a) then return end
     if kind == 'deposit' then
-        if (Framework.GetBankBalance(src) or 0) < amount or not Framework.RemoveBankMoney(src,amount,'Job deposit') then return end
+        if (Framework.PhoneBankBalance(src) or 0) < amount or not Framework.PhoneRemoveBank(src,amount,'Job deposit') then return end
         local ok,credited = pcall(Framework.ChangeSociety,job,amount)
-        if ok and credited then return true end
+        if ok and credited then logSociety(job,amount,a.player.name,kind) return true end
         if not Framework.RefundBank(src,a.owner,amount,'Job deposit reversal') then
-            print('[Jobby] Deposit reversal failed for '..job..' amount '..amount)
+            print('[Job] Deposit reversal failed for '..job..' amount '..amount)
         end
     elseif kind == 'withdraw' and amount <= funds and Framework.ChangeSociety(job,-amount) then
         local ok,credited = pcall(Framework.RefundBank,src,a.owner,amount,'Job withdrawal')
-        if ok and credited then return true end
+        if ok and credited then logSociety(job,-amount,a.player.name,kind) return true end
         if not Framework.ChangeSociety(job,amount) then
-            print('[Jobby] Withdrawal reversal failed for '..job..' amount '..amount)
+            print('[Job] Withdrawal reversal failed for '..job..' amount '..amount)
         end
     end
 end
@@ -188,8 +219,8 @@ local function transfer(src, a, kind, amount)
     if not p then return end
     local delta = kind == 'deposit' and amount or -amount
     if delta > 0 then
-        if (Framework.GetBankBalance(src) or 0) < amount then return end
-        if not Framework.RemoveBankMoney(src, amount, 'Vault deposit') then return end
+        if (Framework.PhoneBankBalance(src) or 0) < amount then return end
+        if not Framework.PhoneRemoveBank(src, amount, 'Vault deposit') then return end
     end
     local ok, entry = pcall(MySQL.insert.await, [[INSERT INTO sy_phone_bill_movements
         (wallet, amount, actor, kind, created) VALUES (?, ?, ?, ?, UNIX_TIMESTAMP())]],
@@ -204,7 +235,7 @@ local function transfer(src, a, kind, amount)
         if recipient and kind == 'society' then
             sent, result = pcall(Framework.CreditSociety, id, amount)
         elseif recipient then
-            sent, result = pcall(Framework.AddBankMoney, src, amount, 'Billing payout')
+            sent, result = pcall(Framework.RefundBank, src, a.owner, amount, 'Billing payout')
         end
         if not sent or not result then
             MySQL.update.await('DELETE FROM sy_phone_bill_movements WHERE id = ?', { entry })
@@ -234,6 +265,8 @@ local function settle(src, a, data, owner)
     if #rows ~= #ids then return end
     local total, updates, now = 0, {}, os.time()
     local split = cfg.CommissionSystem
+    local society = useSociety()
+    local businesses = {}
     for _, row in ipairs(rows) do
         price(row, now)
         total = total + row.amount + row.vat
@@ -243,6 +276,7 @@ local function settle(src, a, data, owner)
             elseif split.enabled then rate = split.jobs[row.business] or 0 end
         end
         local share = math.floor(row.amount * math.min(100, math.max(rate, 0)) / 100)
+        if society and row.business then businesses[row.business] = true end
         updates[#updates + 1] = {
             query = 'UPDATE sy_phone_bills SET paid=?, overdue=?, vat=?, commission=? WHERE id=? AND paid IS NULL',
             values = { now, row.overdue, row.vat, share, row.id }
@@ -252,23 +286,30 @@ local function settle(src, a, data, owner)
     local vault = owner ~= a.owner
     local p = a.player
     if vault then
-        if balance(a.job, true) < total then return { ok=false, error='funds' } end
+        local funds = society and Framework.SocietyBalance(a.job) or not society and balance(a.job, true) or 0
+        if funds < total then return { ok=false, error='funds' } end
         updates[#updates+1] = {
             query = "INSERT INTO sy_phone_bill_movements (wallet, amount, actor, kind, created) VALUES (?, ?, ?, 'tax', ?)",
-            values = { owner, -total, p.name, now }
+            values = { society and 'society:' .. a.job or owner, -total, p.name, now }
         }
     end
     local p = currentPlayer(src, a)
     if not p then return end
     if not vault then
-        if (Framework.GetBankBalance(src) or 0) < total then return { ok=false, error='funds' } end
-        if not Framework.RemoveBankMoney(src, total, 'Phone bills') then return end
+        if (Framework.PhoneBankBalance(src) or 0) < total then return { ok=false, error='funds' } end
+        if not Framework.PhoneRemoveBank(src, total, 'Phone bills') then return end
+    elseif society and not Framework.ChangeSociety(a.job, -total) then
+        return
     end
     local ok, saved = pcall(MySQL.transaction.await, updates)
     if not ok or not saved then
-        if not vault then Framework.RefundBank(src, a.owner, total, 'Phone bills reversal') end
+        if not vault then Framework.RefundBank(src, a.owner, total, 'Phone bills reversal')
+        elseif society and not Framework.ChangeSociety(a.job, total) then
+            print('[Bills] Tax reversal failed for ' .. a.job .. ' amount ' .. total)
+        end
         return
     end
+    for job in pairs(businesses) do locked('job:' .. job, sweep, job) end
     return { ok=true }
 end
 
@@ -316,9 +357,11 @@ end
 ---@param job string
 ---@param out table
 function SySmartPhone.ReadJobVault(job, out)
-    out.balance = balance(job, true)
+    local society = useSociety()
+    if society then locked('job:' .. job, sweep, job) end
+    out.balance = society and Framework.SocietyBalance(job) or not society and balance(job, true) or 0
     out.activity = MySQL.query.await([[SELECT actor, amount, kind, created FROM sy_phone_bill_movements
-        WHERE wallet=? ORDER BY id DESC LIMIT 100]], { 'job:' .. job })
+        WHERE wallet=? ORDER BY id DESC LIMIT 100]], { (society and 'society:' or 'job:') .. job })
 end
 
 ---@param a SYBillingAccess
@@ -366,7 +409,7 @@ local function dashboard(a, mode)
     if company and a.boss then
         SySmartPhone.ReadJobVault(a.job, out)
         out.taxes = list('job:' .. a.job)
-        out.society = Framework.SocietyAvailable()
+        out.society = Framework.SocietyAvailable() and not useSociety()
     end
     return out
 end
@@ -403,7 +446,7 @@ local function manage(src, a, d)
     end
     if company and a.boss and (action == 'deposit' or action == 'withdraw' or action == 'society') then
         if d.job and (d.job ~= a.job or not Config.Jobby.AllowVault or Config.Jobby.DisabledJobs[a.job]) then return end
-        if d.job and Config.Jobby.VaultProvider == 'society' then
+        if useSociety() then
             return locked('job:' .. a.job, societyTransfer, src,a,action,d.amount)
         end
         return locked('job:' .. a.job, transfer, src,a,action,d.amount)

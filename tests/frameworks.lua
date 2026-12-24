@@ -1,7 +1,7 @@
 -- Run from the resource root with Lua 5.4. No live framework or database required.
 dofile('shared/utils.lua')
 for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
-    Config = {Framework=core, Valet={GarageScript='default'}, Billing={
+    Config = {Framework=core, Valet={GarageScript='default'}, Jobby={}, Billing={
         TaxRate=0.15, OverdueDate=2, CommissionSystem={enabled=false}, DefaultTaxes={DisableVehicleModal={}},
         DisableTaxesJobs={'police'}
     }}
@@ -87,6 +87,10 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     ---@return nil, boolean?
     function GetSourceByPhoneNumber() return nil end
     lib={callback={register=function(name,f) handlers[name]=f end}}
+    ---@type integer?
+    local lender
+    -- Player 2 holds char1's unlocked phone while `lender` is set.
+    PhoneInventory={borrowed=function(src) return lender and src==2 and {character='char'..lender} or nil end}
     SySmartPhone={}
     json={decode=function() return {model=42} end}
     ---@param sql string
@@ -213,6 +217,21 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     assert(portal(1,{action='post',job='mechanic',title='test',body='test'}).ok)
     local edit={action='promote',job='mechanic',target=2,name=roster.team[2].name,grade=0}
     assert(portal(1,edit).ok and recruit.grade==1)
+    lender=1
+    assert(Framework.PhoneCharacterId(2)=='char1' and PhoneGarage.list(2)[1].plate=='ABC')
+    local copy=portal(2,{action='view'})
+    assert(copy.job=='mechanic' and copy.label=='Mechanic' and not copy.boss and not copy.manage and not copy.balance)
+    assert(copy.team[1].self and not copy.team[2].self)
+    assert(portal(2,{action='post',job='mechanic',title='test',body='test'}).error)
+    assert(service(2,{action='preferences',job='mechanic',key='available',value=false}).error)
+    -- An offline owner's bank is read and debited in the saved account.
+    lender=3
+    local savedScalar, savedUpdate = MySQL.scalar.await, MySQL.update.await
+    MySQL.scalar.await=function(_,args) assert(args[1]=='char3') return '40' end
+    MySQL.update.await=function(sql,args) assert(sql:find('>= %?') and args[1]==5 and args[2]=='char3') return 1 end
+    assert(Framework.PhoneBankBalance(2)==40 and Framework.PhoneRemoveBank(2,5,'test'))
+    MySQL.scalar.await, MySQL.update.await = savedScalar, savedUpdate
+    lender=nil
     assert(Framework.FindCharacter('char1')==1 and not Framework.FindCharacter('char3'))
     assert(Framework.CountJob('mechanic')==2)
     assert(not Framework.IsAdmin(1,'sy_phone.admin'))
@@ -280,6 +299,22 @@ for _, core in ipairs({'esx', 'qbcore', 'qbox'}) do
     assert(move(1,transfer).ok and cash==initial and funds==80)
     transfer.amount=100
     assert(not move(1,transfer).ok and funds==80)
+    local billQuery,billScalar,business,ledger=MySQL.query.await,MySQL.scalar.await,'mechanic',100
+    ---@param sql string
+    ---@return number
+    MySQL.scalar.await=function(sql) return sql:find('business = %?') and ledger or 0 end
+    ---@param sql string
+    ---@return table[]
+    MySQL.query.await=function(sql)
+        if sql:find('SELECT id, amount, deadline') then
+            return {{id=2,amount=100,deadline=os.time()+60,business=business}}
+        end
+        return {}
+    end
+    assert(pay(1,{ids={2},total=115}).ok and cash==initial-115 and funds==180)
+    business,ledger=nil,0
+    assert(pay(1,{vault=true,ids={2},total=115}).ok and cash==initial-115 and funds==65)
+    MySQL.query.await,MySQL.scalar.await=billQuery,billScalar
     Config.Jobby.VaultProvider='billing'
     TriggerEvent=previous
     edit.grade=1

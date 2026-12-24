@@ -14,7 +14,7 @@ Start with [Config.lua](config/Config.lua). FiveM loads the following files in o
 |---|---|
 | [Config.lua](config/Config.lua) | Framework, inventory, models, permissions, housing and disabled apps |
 | [Phone.lua](config/Phone.lua) | Device ownership, accounts, number formats, profile images, Face Pass and battery |
-| [Apps.lua](config/Apps.lua) | Jobby, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards |
+| [Apps.lua](config/Apps.lua) | Job, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards |
 | [Social.lua](config/Social.lua) | Fetch, Shade, Huddle, Chirp and News |
 | [Valet.lua](config/Valet.lua) | Garage integration, delivery and fees |
 | [Bank.lua](config/Bank.lua) | Transfer limits and banking settings |

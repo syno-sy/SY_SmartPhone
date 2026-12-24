@@ -11,11 +11,15 @@
 ---@field label string?
 
 ---@class SYFramework
----@field GetIdentity fun(src: integer): SYIdentity?
----@field GetLicenses fun(src: integer): SYLicense[]
+---@field GetIdentity fun(src: integer?, identifier?: string): SYIdentity?
+---@field GetLicenses fun(src: integer?, identifier?: string): SYLicense[]
 ---@field AssignOffline fun(src:integer,boss:SYCharacter,member:table,job:string,grade:integer):boolean
 ---@field SetDuty fun(src:integer, value:boolean):boolean
 ---@field FindCharacter fun(identifier:string):integer?
+---@field PhoneCharacterId fun(src:integer):string?,integer?
+---@field PhoneCharacter fun(src:integer):SYCharacter?,integer?
+---@field PhoneBankBalance fun(src:integer):number?
+---@field PhoneRemoveBank fun(src:integer, amount:number, reason:string):boolean
 ---@field IsAdmin fun(src:integer, ace:string):boolean
 ---@field OfflineCharacter fun(identifier:string):table?
 ---@field CountJob fun(job:string):integer
@@ -28,7 +32,7 @@
 ---@field SocietyAvailable fun(): boolean
 ---@field CreditSociety fun(job: string?, amount: number): boolean
 ---@field AddOfflineBankMoney fun(phone: SYPhoneNumber, amount: number): boolean
----@field RefundBank fun(src: integer, identifier: string, amount: number, reason: string): boolean
+---@field RefundBank fun(src: integer, identifier: string?, amount: number, reason: string): boolean
 ---@field GetPlayerObject fun(src: integer): table?
 ---@field GetPlayerIdentifier fun(src: integer): string?
 ---@field GetPhoneBySource fun(src: integer): string?
@@ -221,7 +225,7 @@ end
 -- A failed operation can resume after its source has switched character or disconnected.
 --- Reverse a failed debit without crediting a replacement character.
 ---@param src integer Server player ID.
----@param identifier string Persistent owner key.
+---@param identifier string? Persistent owner key; nil refunds nothing.
 ---@param amount number
 ---@param reason string Transaction description.
 ---@return boolean
@@ -245,6 +249,42 @@ function Framework.RefundBank(src, identifier, amount, reason)
         owner
     )
     return MySQL.update.await(sql, { amount, identifier }) == 1
+end
+
+-- The bank of the phone's owner (Framework.PhoneCharacterId). Credit it with Framework.RefundBank.
+-- shortcut: an offline owner's bank is the saved `bank` value; a banking resource with its own ledger is missed,
+-- and an owner who logs in mid-payment can have it overwritten by their first save, as with RefundBank.
+---@param src integer Server player ID.
+---@return number?
+function Framework.PhoneBankBalance(src)
+    local id, online = Framework.PhoneCharacterId(src)
+    if online then
+        return Framework.GetBankBalance(online)
+    end
+    if not id then
+        return
+    end
+    local sql = ("SELECT JSON_EXTRACT(%s, '$.bank') FROM %s WHERE %s = ?"):format(wallet, accounts, owner)
+    local value = tonumber(MySQL.scalar.await(sql, { id }))
+    return value and math.floor(value) or nil
+end
+
+--- Debit the phone owner's bank; refuses when it holds less than `amount`.
+---@param src integer Server player ID.
+---@param amount number
+---@param reason string Transaction description.
+---@return boolean
+function Framework.PhoneRemoveBank(src, amount, reason)
+    local id, online = Framework.PhoneCharacterId(src)
+    if online then
+        return Framework.RemoveBankMoney(online, amount, reason)
+    end
+    if not id then
+        return false
+    end
+    local sql = ([[UPDATE %s SET %s = JSON_SET(%s, '$.bank', JSON_EXTRACT(%s, '$.bank') - ?)
+        WHERE %s = ? AND JSON_EXTRACT(%s, '$.bank') + 0 >= ?]]):format(accounts, wallet, wallet, wallet, owner, wallet)
+    return MySQL.update.await(sql, { amount, id, amount }) == 1
 end
 
 ---@param identifier string
@@ -292,6 +332,56 @@ function Framework.OfflineCharacter(identifier)
     return row
 end
 
+--- An offline character shaped like Framework.GetCharacter, off duty.
+---@param identifier string
+---@return SYCharacter?
+local function offlineProfile(identifier)
+    local row = Framework.OfflineCharacter(identifier)
+    if not row or not row.job then
+        return
+    end
+    local def = Framework.GetJobs()[row.job] or {}
+    local grades = def.grades or {}
+    local grade = row.grade or 0
+    local rank = grades[grade] or grades[tostring(grade)] or {}
+    return {
+        grade = grade,
+        role = rank.label or rank.name or def.label or row.job,
+        salary = tonumber(rank.salary or rank.payment) or 0,
+        identifier = row.identifier,
+        name = ToCleanString(row.name) or row.identifier,
+        job = row.job,
+        label = def.label or row.job,
+        boss = row.job ~= 'unemployed' and (rank.isboss == true or rank.name == 'boss'),
+        duty = false,
+    }
+end
+
+--- The character a phone belongs to: an unlocked borrowed handset's owner, else the player.
+--- Personal apps and the bank show that character; job changes stay with the player holding it.
+---@param src integer Server player ID.
+---@return string? character
+---@return integer? online That character's server ID, nil while they are offline.
+function Framework.PhoneCharacterId(src)
+    local device = PhoneInventory.borrowed(src)
+    if not device then
+        return Framework.GetCharacterId(src), src
+    end
+    return device.character, Framework.FindCharacter(device.character)
+end
+
+--- Framework.GetCharacter for the phone's owner, read from the database while they are offline.
+---@param src integer Server player ID.
+---@return SYCharacter? character
+---@return integer? online
+function Framework.PhoneCharacter(src)
+    local id, online = Framework.PhoneCharacterId(src)
+    if online then
+        return Framework.GetCharacter(online), online
+    end
+    return id and offlineProfile(id) or nil, nil
+end
+
 ---@param src integer
 ---@param ace string
 ---@return boolean
@@ -336,15 +426,39 @@ function Framework.SetDuty(src, value)
     return current ~= nil and current.duty == value
 end
 
+--- A QB/Qbox JSON column of an offline character.
+---@param column 'charinfo'|'metadata'
+---@param identifier string
+---@return table?
+local function offlineColumn(column, identifier)
+    local row = MySQL.single.await(('SELECT %s FROM players WHERE citizenid = ?'):format(column), { identifier })
+    local ok, value = pcall(json.decode, row and row[column] or '')
+    return ok and type(value) == 'table' and value or nil
+end
+
 --- The character's identity for the Cards app: QB/Qbox charinfo, or the ESX esx_identity variables.
----@param src integer Server player ID.
+---@param src integer? Server player ID; nil reads the offline character `identifier`.
+---@param identifier? string
 ---@return SYIdentity?
-function Framework.GetIdentity(src)
-    local player = Framework.GetPlayerObject(src)
-    if not player then
-        return
+function Framework.GetIdentity(src, identifier)
+    local player = src and Framework.GetPlayerObject(src)
+    local info, get
+    if player then
+        info = player.PlayerData and player.PlayerData.charinfo
+        get = IsCallable(player.get) and player.get or nil
+    elseif identifier and esx then
+        local row = MySQL.single.await(
+            'SELECT firstname AS firstName, lastname AS lastName, dateofbirth, sex, height FROM users WHERE identifier = ?',
+            { identifier }
+        )
+        ---@param key string
+        ---@return any
+        get = row and function(key)
+            return row[key]
+        end
+    elseif identifier then
+        info = offlineColumn('charinfo', identifier)
     end
-    local info = player.PlayerData and player.PlayerData.charinfo
     if type(info) == 'table' then
         local gender = tonumber(info.gender)
         return {
@@ -355,29 +469,35 @@ function Framework.GetIdentity(src)
             nationality = ToOptionalString(info.nationality, 40),
         }
     end
-    if not IsCallable(player.get) then
+    if not get then
         return
     end
-    local sex = player.get('sex')
+    local sex = get('sex')
     return {
-        firstname = ToOptionalString(player.get('firstName'), 40),
-        lastname = ToOptionalString(player.get('lastName'), 40),
-        dob = ToOptionalString(player.get('dateofbirth'), 20),
+        firstname = ToOptionalString(get('firstName'), 40),
+        lastname = ToOptionalString(get('lastName'), 40),
+        dob = ToOptionalString(get('dateofbirth'), 20),
         gender = sex == 'm' and 'male' or sex == 'f' and 'female' or nil,
-        height = tonumber(player.get('height')),
+        height = tonumber(get('height')),
     }
 end
 
 --- The licences the character holds: QB/Qbox metadata.licences, or ESX esx_license rows.
----@param src integer Server player ID.
+---@param src integer? Server player ID; nil reads the offline character `identifier`.
+---@param identifier? string
 ---@return SYLicense[]
-function Framework.GetLicenses(src)
+function Framework.GetLicenses(src, identifier)
     local list = {}
-    local player = Framework.GetPlayerObject(src)
-    if not player then
+    local player = src and Framework.GetPlayerObject(src)
+    local metadata
+    if src and player then
+        metadata = player.PlayerData and player.PlayerData.metadata
+        identifier = Framework.GetCharacterId(src, player)
+    elseif not identifier then
         return list
+    elseif not esx then
+        metadata = offlineColumn('metadata', identifier)
     end
-    local metadata = player.PlayerData and player.PlayerData.metadata
     if type(metadata) == 'table' then
         local held = metadata.licences or metadata.licenses
         if type(held) == 'table' then
@@ -397,7 +517,7 @@ function Framework.GetLicenses(src)
     end
     local rows = MySQL.query.await(
         'SELECT ul.type, l.label FROM user_licenses ul LEFT JOIN licenses l ON l.type = ul.type WHERE ul.owner = ? ORDER BY ul.type',
-        { Framework.GetCharacterId(src, player) }
+        { identifier }
     ) or {}
     for _, row in ipairs(rows) do
         local kind = ToOptionalString(row.type, 60)

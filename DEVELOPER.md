@@ -119,7 +119,7 @@ All of these are shared scripts: players download them. Initialize `Config` only
 |---|---|
 | `Config.lua` | Creates `Config`. Framework, inventory, phone models and props, admin permissions (`Config.FrameworkAdmin`), housing, disabled apps. Holds the `---@field` list for every `Config` table. |
 | `Phone.lua` | Device ownership, accounts, phone number format (`PhoneFormatType`, `PhoneNumberFormats`), default profile image, Face Pass, battery. The web build reads the avatar and number format from here, so rebuild the UI after changing them. |
-| `Apps.lua` | Jobby, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards. |
+| `Apps.lua` | Job, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards. |
 | `Social.lua` | Fetch, Shade, Huddle, Chirp and News. |
 | `Valet.lua` | Garage integration, delivery and fees. |
 | `Bank.lua` | Transfer limits and banking. |
@@ -197,7 +197,7 @@ Standalone Lua 5.4 scripts that stub the framework and database, run from the re
 
 | File | Checks |
 |---|---|
-| `frameworks.lua` | Each framework adapter: money, jobs, Jobby hiring and billing paths for ESX, QBCore and Qbox. |
+| `frameworks.lua` | Each framework adapter: money, jobs, Job app hiring and billing paths for ESX, QBCore and Qbox. |
 | `devices.lua` | Handset binding with two inventory slots. |
 | `clientModules.lua` | Client module loading. |
 
@@ -285,7 +285,7 @@ Each app is a folder whose entry file is named in `DefaultPhoneData.json`. Apps 
 | `health` | `Health.tsx` | none | |
 | `huddle` | `Huddle/` | `huddle.lua` | Community servers and channels. |
 | `homes` | `Homes/` | `modules/housing/` | |
-| `jobby` | `Jobby/` | `jobby.lua`, `modules/jobby/` | Job management for bosses. |
+| `jobby` | `Jobby/` | `jobby.lua`, `modules/jobby/` | The Job app: job management for bosses. |
 | `mail` | `Mail/` | `mail.lua` | |
 | `maps` | `Maps/` | none | |
 | `message` | `Message/` | `message.lua` | The biggest app: chats, groups, attachments, forwarding. |

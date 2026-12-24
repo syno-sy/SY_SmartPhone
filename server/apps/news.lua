@@ -43,7 +43,7 @@ end
 ---@param src integer
 ---@return boolean
 local function canPost(src)
-    local character = Framework.GetCharacter(src)
+    local character = Framework.PhoneCharacter(src)
     return character ~= nil and jobs[character.job] == true or isAdmin(src)
 end
 
@@ -91,7 +91,7 @@ local function save(src, owner, data)
     MySQL.insert.await([[
         INSERT INTO sy_phone_news_articles (owner, phone, author, title, body, photos, video, breaking, created)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ]], { owner, GetOwnPhoneKey(src), SySmartPhone.GetPlayerName(src), title, body, json.encode(photos), video,
+    ]], { owner, GetOwnPhoneKey(src), (Framework.PhoneCharacter(src) or {}).name or SySmartPhone.GetPlayerName(src), title, body, json.encode(photos), video,
         breaking, os.time() })
     PhoneLog('news', src, (breaking and 'Published breaking: %s' or 'Published: %s'):format(title))
     if breaking then broadcast(src, title) end
@@ -102,7 +102,7 @@ end
 ---@return table
 lib.callback.register('SY_SmartPhone:news', function(src, data)
     if not ready or type(data) ~= 'table' then return { error = true } end
-    local owner = Framework.GetCharacterId(src)
+    local owner = Framework.PhoneCharacterId(src)
     if not owner or TooSoon(src, 'news', 200) then return { error = true } end
     local id = tonumber(data.id)
     local reason

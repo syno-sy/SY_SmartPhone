@@ -1,9 +1,9 @@
--- Jobby, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards.
+-- Job, Services, Clock, Health, Browser, Weather, Events, Calendar, Maps and Cards.
 
--- Jobby uses the active job and the same business vault as Bills.
+-- The Job app uses the active job and the same business vault as Bills.
 Config.Jobby              = {
     SocietyResource = 'auto',  -- esx_addonaccount, qb-banking or Renewed-Banking
-    VaultProvider = 'billing', -- billing or society (esx_addonaccount / qb-banking)
+    VaultProvider = 'society', -- society: the Job app and Bills use the job account (falls back to billing while it is stopped)
     AllowOfflineManagement = true,
     AllowRecruit = true,
     AllowQuit = true,

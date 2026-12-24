@@ -110,11 +110,14 @@ local directory = Config.Framework == 'esx'
     WHERE JSON_UNQUOTE(JSON_EXTRACT(job,'$.name')) = ?
 ]]
 
+--- A borrowed phone shows its owner's portal read-only: `me` is the owner's server ID, nil while offline.
 ---@param src integer
 ---@param p SYCharacter
 ---@param grades table
+---@param me integer?
 ---@return table
-local function view(src, p, grades)
+local function view(src, p, grades, me)
+    local own = me == src
     local rows = MySQL.query.await(directory, { p.job })
     local out = {
         job = p.job,
@@ -124,10 +127,10 @@ local function view(src, p, grades)
         grade = p.grade,
         role = p.role,
         duty = p.duty,
-        boss = p.boss,
-        quit = cfg.AllowQuit,
-        recruit = p.boss and cfg.AllowRecruit,
-        manage = p.boss and cfg.AllowManagement,
+        boss = own and p.boss,
+        quit = own and cfg.AllowQuit,
+        recruit = own and p.boss and cfg.AllowRecruit,
+        manage = own and p.boss and cfg.AllowManagement,
         team = {},
         maxGrade = p.grade,
         notices = MySQL.query.await(
@@ -139,12 +142,8 @@ local function view(src, p, grades)
     for key in pairs(grades) do
         out.maxGrade = math.max(out.maxGrade, tonumber(key) or 0)
     end
-    if p.boss and cfg.AllowVault and SySmartPhone.BillingReady() then
-        if cfg.VaultProvider == 'society' then
-            out.balance = Framework.SocietyBalance(p.job)
-        else
-            SySmartPhone.ReadJobVault(p.job, out)
-        end
+    if own and p.boss and cfg.AllowVault and SySmartPhone.BillingReady() then
+        SySmartPhone.ReadJobVault(p.job, out)
         out.bank = Framework.GetBankBalance(src)
     end
     local seen, handles = {}, {}
@@ -161,8 +160,8 @@ local function view(src, p, grades)
                     grade = member.grade,
                     duty = member.duty,
                     boss = member.boss,
-                    self = id == src,
-                    phone = p.boss and id ~= src and SySmartPhone.GetPhoneBySource(id) or nil,
+                    self = id == me,
+                    phone = p.boss and id ~= me and SySmartPhone.GetPhoneBySource(id) or nil,
                 }
             end
         end
@@ -192,8 +191,8 @@ local function view(src, p, grades)
             out.team[#out.team + 1] = member
         end
     end
-    local current = Framework.GetCharacter(src)
-    if not current or current.identifier ~= p.identifier or current.job ~= p.job or current.boss ~= p.boss then
+    local current = me and Framework.GetCharacter(me)
+    if me and (not current or current.identifier ~= p.identifier or current.job ~= p.job or current.boss ~= p.boss) then
         return failed
     end
     offline[src] = handles
@@ -207,7 +206,7 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
     if not ready or type(data) ~= 'table' or type(data.action) ~= 'string' then
         return failed
     end
-    local p = Framework.GetCharacter(src)
+    local p, me = Framework.PhoneCharacter(src)
     if not p or p.job == 'unemployed' or cfg.DisabledJobs[p.job] then
         return { unemployed = true }
     end
@@ -220,9 +219,9 @@ lib.callback.register('SY_SmartPhone:server:jobby:request', function(src, data)
         if TooSoon(src, 'jobbyView', 100) then
             return failed
         end
-        return view(src, p, job.grades or {})
+        return view(src, p, job.grades or {}, me)
     end
-    if data.job ~= p.job or TooSoon(src, 'jobbyWrite', 500) then
+    if me ~= src or data.job ~= p.job or TooSoon(src, 'jobbyWrite', 500) then
         return failed
     end
     if action == 'post' or action == 'delete' or action == 'alert' then

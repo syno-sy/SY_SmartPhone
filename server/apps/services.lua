@@ -23,11 +23,13 @@ MySQL.ready(function()
 end)
 
 --- Resolve the current service job and session availability preferences.
----@param src integer Server player ID.
+---@param src integer? Server player ID; nil for an offline phone owner, given as `character`.
+---@param character? SYCharacter
 ---@return table?
-local function employee(src)
-    local character = Framework.GetCharacter(src)
+local function employee(src, character)
+    character = character or src and Framework.GetCharacter(src)
     if not character or not Config.Services[character.job] then return end
+    if not src then return { owner = character.identifier, job = character.job, duty = false, available = false, calls = false } end
     local pref = preferences[src]
     if not pref or pref.job ~= character.job or pref.owner ~= character.identifier then
         pref = { owner = character.identifier, job = character.job, available = true, calls = true }
@@ -94,9 +96,11 @@ end
 ---@return table
 lib.callback.register('sy_smartphone:services', function(src, data)
     if not ready or type(data) ~= 'table' then return failed end
-    local owner = Framework.GetCharacterId(src)
+    -- A borrowed phone shows its owner's tickets and staff tab. Duty and staff replies stay with the owner.
+    local owner, me = Framework.PhoneCharacterId(src)
     if not owner then return failed end
-    local staff, action, job = employee(src), data.action, data.job
+    local own = me == src
+    local staff, action, job = employee(me, not me and Framework.PhoneCharacter(src) or nil), data.action, data.job
     if action == 'list' then
         if TooSoon(src, 'servicesList', 150) then return failed end
         return directory(src, staff)
@@ -138,6 +142,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
     end
 
     if TooSoon(src, action == 'create' and 'servicesCreate' or 'servicesWrite', action == 'create' and 3000 or 300) then return { error = 'slow' } end
+    if action == 'preferences' and not own then return failed end
     if action == 'preferences' and member and data.key == 'duty' and type(data.value) == 'boolean' then
         return Framework.SetDuty(src, data.value) and {ok=true} or failed
     end
@@ -150,7 +155,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
         MySQL.update.await('DELETE FROM sy_phone_service_reviews WHERE job = ? AND id = ? AND owner = ?', {job, id, owner})
         return { ok = true }
     end
-    local name = SySmartPhone.GetPlayerName(src)
+    local name = own and SySmartPhone.GetPlayerName(src) or (Framework.PhoneCharacter(src) or {}).name or ''
     local body = ToStrictString(data.body) or ''
     if #body > 2000 or PhoneTextBlocked('services', body) then return { error = 'invalid' } end
     if action == 'review' and not member then
@@ -179,6 +184,7 @@ lib.callback.register('sy_smartphone:services', function(src, data)
     local ticket = MySQL.single.await('SELECT owner, phone FROM sy_phone_service_tickets WHERE id = ? AND job = ?', {id, job})
     if not ticket or (ticket.owner ~= owner and not authorized) then return failed end
     local agent = ticket.owner ~= owner
+    if agent and not own then return failed end
     local changed
     if action == 'close' then
         changed = MySQL.update.await("UPDATE sy_phone_service_tickets SET status = 'closed' WHERE id = ? AND status <> 'closed'", { id })

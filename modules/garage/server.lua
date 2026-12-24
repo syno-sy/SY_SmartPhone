@@ -204,11 +204,11 @@ function PhoneGarage.name()
     return garage().name
 end
 
---- The player's cars: { plate, props, inGarage, impounded, garage, engine, body, fuel, coords }.
+--- The cars of the phone's owner (Framework.PhoneCharacterId): { plate, props, inGarage, impounded, garage, engine, body, fuel, coords }.
 ---@param src integer Server player ID.
 ---@return table[]
 function PhoneGarage.list(src)
-    local identifier = Framework.GetCharacterId(src)
+    local identifier = Framework.PhoneCharacterId(src)
     if not identifier then
         return {}
     end
@@ -259,7 +259,7 @@ local reserved = {}
 ---@param plate string
 ---@return table? properties, string? error, SYGarageReservation? reservation
 function PhoneGarage.take(src, plate)
-    local identifier = Framework.GetCharacterId(src)
+    local identifier = Framework.PhoneCharacterId(src)
     if not identifier then
         return nil, 'valet.requestFailed'
     end
@@ -342,7 +342,7 @@ local PARK_UNSUPPORTED = { [v2] = true, ['qs-advancedgarages'] = true, ['tgiann-
 ---@param plate string
 ---@return boolean? parked, string? error
 function PhoneGarage.park(src, plate)
-    local identifier = Framework.GetCharacterId(src)
+    local identifier = Framework.PhoneCharacterId(src)
     local system = garage()
     if not identifier then
         return nil, 'valet.requestFailed'

@@ -950,12 +950,12 @@ local function bankAvailable()
         and Framework.RemoveBankMoney ~= nil and Framework.AddBankMoney ~= nil
 end
 
---- Read the bank balance and handle provider failures.
+--- Read the bank balance of the phone's owner and handle provider failures.
 ---@param src integer Server player ID.
 ---@return number?
 local function getBankBalance(src)
     if not bankAvailable() then return nil end
-    local ok, balance = pcall(Framework.GetBankBalance, src)
+    local ok, balance = pcall(Framework.PhoneBankBalance, src)
     return ok and tonumber(balance) or nil
 end
 
@@ -973,7 +973,8 @@ end
 ---@return boolean, string?
 local function performTransfer(fromSrc, toPhone, amount, reason, sender, phone)
     local toSrc, ambiguous = getSourceByPhoneNumber(toPhone,true)
-    if ambiguous or toSrc == fromSrc or Framework.GetCharacterId(fromSrc) ~= sender or ToPhoneKey(Framework.GetPhoneBySource(fromSrc)) ~= phone then
+    if ambiguous or toPhoneKey(toPhone) == phone or toSrc and Framework.GetCharacterId(toSrc) == sender
+        or Framework.PhoneCharacterId(fromSrc) ~= sender or ToPhoneKey(Framework.GetPhoneBySource(fromSrc)) ~= phone then
         return false, 'errors.recipientUnavailable'
     end
     if not toSrc and not Framework.AddOfflineBankMoney then return false, 'errors.recipientUnavailable' end
@@ -982,7 +983,7 @@ local function performTransfer(fromSrc, toPhone, amount, reason, sender, phone)
     if not balance then return false, 'errors.bankUnavailable' end
     if balance < amount then return false, 'errors.insufficientFunds' end
 
-    local okRemove, removed = pcall(Framework.RemoveBankMoney, fromSrc, amount, reason)
+    local okRemove, removed = pcall(Framework.PhoneRemoveBank, fromSrc, amount, reason)
     if not okRemove or not removed then return false, 'errors.paymentFailed' end
 
     local okAdd, added
@@ -1015,7 +1016,7 @@ local transferring = {}
 ---@return boolean, string?
 local function transferBank(fromSrc, toPhone, amount, reason)
     local phone = ToPhoneKey(Framework.GetPhoneBySource(fromSrc))
-    local sender = Framework.GetCharacterId(fromSrc)
+    local sender = Framework.PhoneCharacterId(fromSrc)
     if not sender or not phone or transferring[phone] then return false, 'errors.bankUnavailable' end
     transferring[phone] = true
     local ok, paid, err = pcall(function()

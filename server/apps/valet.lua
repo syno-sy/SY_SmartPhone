@@ -44,7 +44,8 @@ end)
 ---@param src integer
 ---@return string?
 lib.callback.register('valet:playerName', function(src)
-  return Framework and Framework.GetPlayerName and Framework.GetPlayerName(src, nil) or nil
+  local owner = Framework.PhoneCharacter(src)
+  return owner and owner.name or nil
 end)
 
 --- Validate the requested delivery point against the player position.
@@ -75,7 +76,7 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
   local coords, heading = validSpawn(src, spawn)
   if not coords or not heading then return { ok = false, error = 'valet.tooFar' } end
 
-  if (Framework.GetBankBalance(src) or 0) < TOTAL_COST then
+  if (Framework.PhoneBankBalance(src) or 0) < TOTAL_COST then
     return { ok = false, error = 'valet.insufficientFunds' }
   end
 
@@ -83,7 +84,7 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
   if not props or not reservation then return { ok = false, error = err } end
 
   -- The car is out now; charge, or park it again.
-  if Framework.GetCharacterId(src) ~= reservation.owner then
+  if Framework.PhoneCharacterId(src) ~= reservation.owner then
     PhoneGarage.restore(reservation, plate)
     return { ok = false, error = 'valet.requestFailed' }
   end
@@ -92,7 +93,7 @@ lib.callback.register('valet:requestVehicle', function(src, plate, spawn)
     PhoneGarage.restore(reservation, plate)
     return { ok = false, error = 'valet.tooFar' }
   end
-  if (Framework.GetBankBalance(src) or 0) < TOTAL_COST or not Framework.RemoveBankMoney(src, TOTAL_COST, 'Valet delivery') then
+  if (Framework.PhoneBankBalance(src) or 0) < TOTAL_COST or not Framework.PhoneRemoveBank(src, TOTAL_COST, 'Valet delivery') then
     PhoneGarage.restore(reservation, plate)
     return { ok = false, error = 'valet.insufficientFunds' }
   end
@@ -121,9 +122,9 @@ lib.callback.register('valet:returnVehicle', function(src, plate)
   if type(plate) ~= 'string' or not plate:find('%S') or TooSoon(src, 'valetReturn', 3000) then
     return { ok = false }
   end
-  local owner = Framework.GetCharacterId(src)
+  local owner = Framework.PhoneCharacterId(src)
   if not owner then return { ok = false } end
-  if RETURN_TOTAL > 0 and not Framework.RemoveBankMoney(src, RETURN_TOTAL, 'Valet return') then
+  if RETURN_TOTAL > 0 and not Framework.PhoneRemoveBank(src, RETURN_TOTAL, 'Valet return') then
     return { ok = false, error = 'valet.insufficientFunds' }
   end
   local parked, err = PhoneGarage.park(src, plate)
