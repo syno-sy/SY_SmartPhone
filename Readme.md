@@ -1,6 +1,18 @@
 # SY_SmartPhone
 
-# WIP
+A modern smartphone for FiveM roleplay servers, supporting ESX, QBCore and Qbox.
+
+📖 **[Documentation](https://sy-docs.vercel.app/docs/smartphone/)**: installation, configuration and integrations.
+
+## Preview
+
+<p align="center">
+  <img src=".github/preview/lock-screen.png" alt="Lock screen" width="180">
+  <img src=".github/preview/home-screen.webp" alt="Home screen" width="180">
+  <img src=".github/preview/messages.png" alt="Messages app" width="180">
+  <img src=".github/preview/banking.png" alt="Banking app" width="180">
+  <img src=".github/preview/weather.png" alt="Weather app" width="180">
+</p>
 
 ## Configuration
 
