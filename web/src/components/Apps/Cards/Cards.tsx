@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Box, Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useNuiEvent } from '../../../hooks/useNuiEvent';
 import { useStackNav } from '../../../hooks/useStackNav';
 import { useLocales } from '../../../providers/LocaleProvider';
@@ -128,19 +128,15 @@ export default function Cards() {
 
   if (current && card)
     return (
-      <PhoneAppPage
-        className={css.root}
-        inlinePadding={u(20)}
-        header={
-          <Group wrap="nowrap" className={css.header}>
-            <BackButton onClick={back} />
-            <Text flex={1} ta="center" fw={600} fz={u(20)} truncate>
-              {title(card)}
-            </Text>
-            <span className={css.spacer} />
-          </Group>
-        }
-      >
+      <PhoneAppPage className={css.root} inlinePadding={u(20)}>
+        {/* Headers scroll with the page and fade under the status bar. */}
+        <Group wrap="nowrap" className={css.header}>
+          <BackButton onClick={back} />
+          <Text flex={1} ta="center" fw={600} fz={u(20)} truncate>
+            {title(card)}
+          </Text>
+          <span className={css.spacer} />
+        </Group>
         <Stack gap={u(18)} key={card.key}>
           <div className={css.enter}>
             <WalletCard card={card} />
@@ -197,32 +193,34 @@ export default function Cards() {
           <Text className={css.dim} fz={u(14)}>
             {t('cards.subtitle')}
           </Text>
-          {cards && (
-            <Stack gap={u(16)} mt={u(14)}>
-              {idCard && (
-                <UnstyledButton
-                  className={css.tap}
-                  aria-label={title(idCard)}
-                  onClick={() => push(idCard.key)}
-                >
-                  <WalletCard card={idCard} />
-                </UnstyledButton>
-              )}
-              <OffsetSegmentedControl
-                className={css.tabs}
-                fullWidth
-                value={tab}
-                onChange={(value) => setTab(value as Tab)}
-                data={TABS.map((value) => ({
-                  value,
-                  label: <SegmentLabel label={t(`cards.${value}`)} count={count(value)} />,
-                }))}
-              />
-            </Stack>
+          {idCard && (
+            <UnstyledButton
+              className={css.tap}
+              mt={u(14)}
+              aria-label={title(idCard)}
+              onClick={() => push(idCard.key)}
+            >
+              <WalletCard card={idCard} />
+            </UnstyledButton>
           )}
         </div>
       }
     >
+      {/* The title and ID card stay put; the tabs scroll away with the list. */}
+      {cards && (
+        <Box mb={u(16)}>
+          <OffsetSegmentedControl
+            className={css.tabs}
+            fullWidth
+            value={tab}
+            onChange={(value) => setTab(value as Tab)}
+            data={TABS.map((value) => ({
+              value,
+              label: <SegmentLabel label={t(`cards.${value}`)} count={count(value)} />,
+            }))}
+          />
+        </Box>
+      )}
       {!cards ? (
         <Stack align="center" py={u(60)} gap={u(10)}>
           {failed ? (

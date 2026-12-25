@@ -2,6 +2,8 @@
   --pill-accent: #3478f6;
   --cards-dim: #8e8e93;
   --cards-shadow: 0 calc(10 * var(--u)) calc(26 * var(--u)) #0000005c;
+  /* The scrolling header starts where a fixed one would: right under the status bar. */
+  --phone-content-top: var(--page-safe-top);
 }
 :global([data-mantine-color-scheme='light']) .root {
   --cards-dim: #6c6c70;

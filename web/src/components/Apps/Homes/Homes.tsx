@@ -27,27 +27,10 @@ import { useAppActive, useAppStatusBar } from '../appActive';
 import { request, type Home, type Request } from './api';
 import css from './Homes.module.css';
 
-function Property({ home }: { home: Home }) {
-  return (
-    <Group wrap="nowrap" gap={u(18)} w="100%">
-      <Icon
-        className={css.icon}
-        icon={home.apartment ? 'solar:buildings-2-bold-duotone' : 'solar:home-2-bold-duotone'}
-      />
-      <Box flex={1} miw={0}>
-        <Text truncate fw={600} fz={u(20)}>
-          {home.label}
-        </Text>
-        <Text className={css.sub} truncate>
-          ({home.code})
-        </Text>
-      </Box>
-      <Text className={css.sub} maw="28%" truncate>
-        #{home.number}
-      </Text>
-    </Group>
-  );
-}
+const lockState = (h: Home) =>
+  h.locked === undefined ? 'unknown' : h.locked ? 'locked' : 'unlocked';
+const lockIcon = (h: Home) =>
+  h.locked === false ? 'solar:lock-unlocked-bold-duotone' : 'solar:lock-keyhole-bold-duotone';
 
 export default function Homes() {
   useAppStatusBar();
@@ -59,11 +42,12 @@ export default function Homes() {
   const [items, setItems] = useState<Home[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [choosingLock, setChoosingLock] = useState(false);
+  const [choosing, setChoosing] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [target, setTarget] = useState<number | string>('');
   const version = useRef(0);
   const home = items?.find((h) => h.id === current);
+  const chosen = items?.find((h) => h.id === choosing);
   const run = useCallback(
     async (data: Request) => {
       const id = ++version.current;
@@ -94,114 +78,130 @@ export default function Homes() {
   useNuiEvent('homes:refresh', () => {
     if (active && !busy && !adding) void run({ action: 'list' });
   });
-  async function mark() {
-    if (!home?.coords) return;
-    const r = await fetchNui('message:markLocation', home.coords, { ok: true }).catch(() => null);
-    notifyAction('homes', home.label, tr(r?.ok ? 'marked' : 'failed'));
+  // An unknown door state asks which way to go, unless the provider can only toggle.
+  function toggle(h: Home) {
+    if (h.locked === undefined && !h.toggleOnly) setChoosing(h.id);
+    else void run({ action: 'lock', id: h.id, locked: !h.locked });
   }
-  const status = home?.locked === undefined ? 'unknown' : home.locked ? 'locked' : 'unlocked';
-  const refresh = (
-    <PillButton
-      aria-label={tr('refresh')}
-      icon="solar:refresh-linear"
-      disabled={busy}
-      onClick={() => run({ action: 'list' })}
-    />
+  async function mark(h: Home) {
+    if (!h.coords) return;
+    const r = await fetchNui('message:markLocation', h.coords, { ok: true }).catch(() => null);
+    notifyAction('homes', h.label, tr(r?.ok ? 'marked' : 'failed'));
+  }
+  const badge = (h: Home) => (
+    <Text className={css.badge} data-owner={h.owner || undefined}>
+      {tr(h.apartment ? 'apartment' : h.owner ? 'owner' : 'keyHolder')}
+    </Text>
   );
   return (
-    <PhoneAppPage
-      className={css.root}
-      style={{ '--home-image': 'url(./img/backgrounds/sy_monsoon.webp)' }}
-      inlinePadding={u(23)}
-      header={
-        <Group wrap="nowrap" className={css.header}>
-          {current && (
-            <BackButton
-              onClick={() => {
-                setError('');
-                back();
-              }}
-            />
-          )}
-          <Text
-            flex={1}
-            fw={600}
-            ta={current ? 'center' : 'left'}
-            fz={u(current ? 24 : 32)}
-            truncate
-          >
-            {home?.label || tr('title')}
-          </Text>
-          {refresh}
-        </Group>
-      }
-    >
-      <Stack gap={u(12)} key={current || 'list'}>
+    <PhoneAppPage className={css.root} inlinePadding={u(23)}>
+      {/* The header scrolls with the page and fades under the status bar, like Job. */}
+      <Group wrap="nowrap" className={css.header}>
+        {current && (
+          <BackButton
+            onClick={() => {
+              setError('');
+              back();
+            }}
+          />
+        )}
+        <Text flex={1} fw={700} ta={current ? 'center' : 'left'} fz={u(current ? 24 : 34)} truncate>
+          {current ? home?.code : tr('title')}
+        </Text>
+        <PillButton
+          aria-label={tr('refresh')}
+          icon="solar:refresh-linear"
+          disabled={busy}
+          onClick={() => run({ action: 'list' })}
+        />
+      </Group>
+      <Stack gap={u(14)} key={current || 'list'}>
         {error && !adding && (
           <Text role="alert" className={css.card} ta="center">
             {tr(error)}
           </Text>
         )}
         {!items ? (
-          [1, 2, 3].map((i) => <Skeleton key={i} h={u(96)} radius={u(32)} />)
+          [1, 2, 3].map((i) => <Skeleton key={i} h={u(112)} radius={u(32)} />)
         ) : home ? (
           <>
-            <Box className={css.card}>
-              <Property home={home} />
-            </Box>
-            <SimpleGrid cols={home.apartment ? 1 : 2} spacing={u(12)}>
-              {!home.apartment && (
-                <UnstyledButton
-                  className={css.tile}
-                  disabled={busy}
-                  aria-label={tr('toggle')}
-                  aria-pressed={home.locked}
-                  onClick={() => {
-                    if (home.locked === undefined && !home.toggleOnly) setChoosingLock(true);
-                    else void run({ action: 'lock', id: home.id, locked: !home.locked });
-                  }}
-                >
+            <Box className={css.hero} data-state={lockState(home)}>
+              <Group wrap="nowrap" gap={u(16)}>
+                <Box className={css.glyph}>
                   <Icon
-                    className={css.icon}
                     icon={
-                      home.locked === false
-                        ? 'solar:lock-unlocked-bold-duotone'
-                        : 'solar:lock-keyhole-bold-duotone'
+                      home.apartment
+                        ? 'solar:buildings-2-bold-duotone'
+                        : 'solar:home-2-bold-duotone'
                     }
                   />
-                  <Box>
-                    <Text fw={600} fz={u(20)}>
-                      {tr('doors')}
-                    </Text>
-                    <Text className={css.sub}>{tr(status)}</Text>
-                  </Box>
-                </UnstyledButton>
+                </Box>
+                <Box flex={1} miw={0}>
+                  <Text truncate fw={700} fz={u(24)}>
+                    {home.label}
+                  </Text>
+                  <Text className={css.sub} truncate>
+                    #{home.number}
+                  </Text>
+                </Box>
+                {badge(home)}
+              </Group>
+              {!home.apartment && (
+                <Stack align="center" gap={u(14)} mt={u(30)}>
+                  <UnstyledButton
+                    className={css.bigLock}
+                    disabled={busy}
+                    aria-label={tr('toggle')}
+                    aria-pressed={home.locked}
+                    onClick={() => toggle(home)}
+                  >
+                    <Icon icon={lockIcon(home)} />
+                  </UnstyledButton>
+                  <Text fw={700} fz={u(22)}>
+                    {tr(lockState(home))}
+                  </Text>
+                  <Text className={css.sub}>
+                    {home.locked === undefined ? tr('doors') : tr(home.locked ? 'unlock' : 'lock')}
+                  </Text>
+                </Stack>
               )}
-              <UnstyledButton className={css.tile} disabled={!home.coords} onClick={mark}>
-                <Icon className={css.icon} icon="solar:map-point-bold-duotone" />
+            </Box>
+            <SimpleGrid cols={home.apartment ? 1 : 2} spacing={u(14)}>
+              <UnstyledButton
+                className={css.tile}
+                disabled={!home.coords}
+                onClick={() => mark(home)}
+              >
+                <Icon className={css.icon} icon="solar:map-arrow-right-bold-duotone" />
                 <Box>
                   <Text fw={600} fz={u(20)}>
                     {tr('location')}
                   </Text>
-                  <Text className={css.sub}>{tr(home.coords ? 'mark' : 'noPoint')}</Text>
+                  <Text className={css.sub}>{tr(home.coords ? 'waypoint' : 'noPoint')}</Text>
                 </Box>
               </UnstyledButton>
+              {!home.apartment && (
+                <Box className={css.tile}>
+                  <Icon className={css.icon} icon="solar:key-bold-duotone" />
+                  <Box>
+                    <Text fw={600} fz={u(20)}>
+                      {home.residents.length}
+                    </Text>
+                    <Text className={css.sub}>{tr('residents')}</Text>
+                  </Box>
+                </Box>
+              )}
             </SimpleGrid>
             {!home.apartment && (
               <Box className={css.card}>
                 <Group wrap="nowrap" gap={u(14)}>
-                  <Icon className={css.icon} icon="solar:users-group-rounded-bold-duotone" />
-                  <Box flex={1}>
-                    <Text fw={600} fz={u(20)}>
-                      {tr('residents')}
-                    </Text>
-                    <Text className={css.sub}>{home.residents.length}</Text>
-                  </Box>
+                  <Text flex={1} fw={700} fz={u(20)}>
+                    {tr('keys')}
+                  </Text>
                   {home.owner && home.canAdd !== false && (
-                    <Button
-                      className={css.add}
+                    <PillButton
+                      icon="solar:user-plus-bold"
                       disabled={busy}
-                      radius={u(18)}
                       onClick={() => {
                         setError('');
                         setTarget('');
@@ -209,7 +209,7 @@ export default function Homes() {
                       }}
                     >
                       {tr('add')}
-                    </Button>
+                    </PillButton>
                   )}
                 </Group>
                 <Stack className={css.people} gap={u(18)}>
@@ -262,30 +262,52 @@ export default function Homes() {
           </>
         ) : items.length ? (
           items.map((item) => (
-            <UnstyledButton
-              className={css.card}
-              key={item.id}
-              onClick={() => {
-                if (current) back();
-                push(item.id);
-              }}
-            >
-              <Property home={item} />
-            </UnstyledButton>
+            <Group key={item.id} className={css.row} data-state={lockState(item)} wrap="nowrap">
+              <UnstyledButton className={css.open} onClick={() => push(item.id)}>
+                <Group wrap="nowrap" gap={u(16)}>
+                  <Box className={css.glyph}>
+                    <Icon
+                      icon={
+                        item.apartment
+                          ? 'solar:buildings-2-bold-duotone'
+                          : 'solar:home-2-bold-duotone'
+                      }
+                    />
+                  </Box>
+                  <Box flex={1} miw={0}>
+                    <Text truncate fw={700} fz={u(21)}>
+                      {item.label}
+                    </Text>
+                    <Text className={css.sub} truncate>
+                      {item.code} · #{item.number}
+                    </Text>
+                    {badge(item)}
+                  </Box>
+                </Group>
+              </UnstyledButton>
+              {!item.apartment && (
+                <UnstyledButton
+                  className={css.lock}
+                  disabled={busy}
+                  aria-label={tr('toggle') + ': ' + item.label}
+                  aria-pressed={item.locked}
+                  onClick={() => toggle(item)}
+                >
+                  <Icon icon={lockIcon(item)} />
+                </UnstyledButton>
+              )}
+            </Group>
           ))
         ) : (
           !error && (
-            <Text className={css.card} ta="center">
-              {tr('empty')}
-            </Text>
+            <Stack className={css.card} align="center" gap={u(10)}>
+              <Icon className={css.icon} icon="solar:home-smile-angle-bold-duotone" />
+              <Text ta="center">{tr('empty')}</Text>
+            </Stack>
           )
         )}
       </Stack>
-      <PhoneDrawer
-        opened={choosingLock && !!home}
-        onClose={() => setChoosingLock(false)}
-        title={tr('doors')}
-      >
+      <PhoneDrawer opened={!!chosen} onClose={() => setChoosing(undefined)} title={tr('doors')}>
         <Group grow>
           {[true, false].map((locked) => (
             <Button
@@ -293,8 +315,8 @@ export default function Homes() {
               radius="xl"
               disabled={busy}
               onClick={() => {
-                setChoosingLock(false);
-                if (home) void run({ action: 'lock', id: home.id, locked });
+                setChoosing(undefined);
+                if (chosen) void run({ action: 'lock', id: chosen.id, locked });
               }}
             >
               {tr(locked ? 'lock' : 'unlock')}

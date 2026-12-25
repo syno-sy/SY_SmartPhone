@@ -4,48 +4,145 @@
   --home-sub: #c1cada;
   --home-line: #ffffff20;
   --home-accent: #a9c9ff;
-  --home-sky: linear-gradient(160deg, #121d3899, #282d4866 48%, #0a1026cc);
+  --home-open: #5fe0a0;
+  --home-sky:
+    radial-gradient(120% 60% at 85% 0%, #3b5bdb55, transparent 60%),
+    radial-gradient(90% 50% at 0% 100%, #12b88644, transparent 60%),
+    linear-gradient(170deg, #0d1530, #141a3a 45%, #070b1c);
+  --pill-accent: var(--home-accent);
+  --app-accent: var(--home-accent);
+  /* The scrolling header starts where a fixed one would: right under the status bar. */
+  --phone-content-top: var(--page-safe-top);
   color: var(--home-text);
-  background:
-    var(--home-sky),
-    var(--home-image) center/cover;
+  background: var(--home-sky);
 }
 :global([data-mantine-color-scheme='light']) .root {
-  --home-card: #ffffffbc;
+  --home-card: #ffffffc4;
   --home-text: #14182a;
   --home-sub: #50586a;
   --home-line: #1b24411c;
   --home-accent: #355eae;
-  --home-sky: linear-gradient(160deg, #eaf3ffef, #f6edffd9 50%, #cee8ffd9);
+  --home-open: #138a55;
+  --home-sky:
+    radial-gradient(120% 60% at 85% 0%, #9db8ff66, transparent 60%),
+    radial-gradient(90% 50% at 0% 100%, #8ce6c255, transparent 60%),
+    linear-gradient(170deg, #eef3ff, #f4f0ff 50%, #e3f1fb);
 }
 .header {
   height: calc(74 * var(--u));
 }
 .card,
-.tile {
+.tile,
+.row,
+.hero {
   width: 100%;
   padding: calc(20 * var(--u));
   border-radius: calc(32 * var(--u));
   background: var(--home-card);
   color: var(--home-text);
-  backdrop-filter: blur(calc(12 * var(--u)));
+  backdrop-filter: blur(calc(14 * var(--u)));
   box-shadow: inset 0 0 0 1px #ffffff21;
 }
-button.card:active,
-.tile:active {
+/* The door's state tints the card: blue when locked, green when open. */
+.row,
+.hero {
+  --state: var(--home-accent);
+}
+.row[data-state='unlocked'],
+.hero[data-state='unlocked'] {
+  --state: var(--home-open);
+}
+.hero {
+  padding: calc(24 * var(--u));
+  background:
+    radial-gradient(
+      circle at 50% 78%,
+      color-mix(in srgb, var(--state) 26%, transparent),
+      transparent 62%
+    ),
+    var(--home-card);
+}
+.row {
+  gap: calc(12 * var(--u));
+  padding-right: calc(16 * var(--u));
+}
+.open {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+.open:active,
+.tile:is(button):active {
   transform: scale(0.985);
 }
+.glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  border-radius: calc(22 * var(--u));
+  font-size: calc(38 * var(--u));
+  color: var(--home-accent);
+  background: color-mix(in srgb, var(--home-accent) 18%, transparent);
+}
+.badge {
+  display: inline-block;
+  margin-top: calc(6 * var(--u));
+  padding: calc(3 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+  color: var(--home-sub);
+  background: var(--home-line);
+}
+.badge[data-owner] {
+  color: var(--home-accent);
+  background: color-mix(in srgb, var(--home-accent) 18%, transparent);
+}
+.lock,
+.bigLock {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--state);
+  background: color-mix(in srgb, var(--state) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state) 45%, transparent);
+  transition:
+    transform 120ms ease,
+    background 200ms ease;
+}
+.lock {
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+  font-size: calc(30 * var(--u));
+}
+.bigLock {
+  width: calc(150 * var(--u));
+  height: calc(150 * var(--u));
+  font-size: calc(68 * var(--u));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--state) 45%, transparent),
+    0 0 calc(40 * var(--u)) color-mix(in srgb, var(--state) 35%, transparent);
+}
+.lock:active,
+.bigLock:active {
+  transform: scale(0.94);
+}
+.lock:disabled,
+.bigLock:disabled,
+.tile:disabled {
+  opacity: 0.65;
+}
 .tile {
-  height: calc(184 * var(--u));
+  height: calc(170 * var(--u));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
-.tile:disabled {
-  opacity: 0.65;
-}
 .icon {
-  font-size: calc(56 * var(--u));
+  font-size: calc(52 * var(--u));
   flex: none;
   color: var(--home-accent);
 }
@@ -57,8 +154,4 @@ button.card:active,
   margin-top: calc(18 * var(--u));
   padding-top: calc(18 * var(--u));
   border-top: 1px solid var(--home-line);
-}
-.add.add {
-  background: var(--home-text);
-  color: var(--mantine-color-body);
 }
