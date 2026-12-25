@@ -2,10 +2,6 @@
 
 # WIP
 
-[Framework integration and development guide](FRAMEWORKS.md) covers ESX, Qbox, QBCore and per-resource verification.
-
-[Developer guide](DEVELOPER.md) explains the folders, files, request flow and checks for contributors.
-
 ## Configuration
 
 Start with [Config.lua](config/Config.lua). FiveM loads the following files in order before the shared helpers. Restart the resource after editing Lua settings.

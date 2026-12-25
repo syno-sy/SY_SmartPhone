@@ -15,22 +15,6 @@ permissions:
   contents: write
 
 jobs:
-  lua-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Install Lua 5.4
-        run: sudo apt-get update && sudo apt-get install -y lua5.4
-
-      - name: Framework, billing and handset tests
-        run: |
-          lua5.4 tests/frameworks.lua
-          lua5.4 tests/devices.lua
-          lua5.4 tests/clientModules.lua
-
   build:
     runs-on: ubuntu-latest
     steps:

@@ -55,17 +55,6 @@ Config.BlackWords = {
     's i k t i r',
 }
 
-Config.TurkishCharMap = {
-    ['1'] = 'i',
-    ['_'] = 's',
-    ['ğ'] = 'g',
-    ['ü'] = 'u',
-    ['ö'] = 'o',
-    ['ç'] = 'c',
-    ['0'] = 'i',
-    ['^'] = 's',
-}
-
 Config.FilterText = {
     job = true,
     events = Config.Events.EnableBlackWord,

@@ -98,18 +98,9 @@ function PhoneLog(category, player, action)
     }), { ['Content-Type'] = 'application/json' }, { followLocation = false })
 end
 
--- Word filter (Config.BlackWords). Text is folded first, so look-alike characters still match.
----@param text string
----@return string
-local function foldText(text)
-    for char, replacement in pairs(Config.TurkishCharMap) do
-        text = text:gsub(char, replacement)
-    end
-    return text:lower()
-end
-
+-- Word filter (Config.BlackWords), case-insensitive.
 local blockedWords = {}
-for _, word in ipairs(Config.BlackWords) do blockedWords[foldText(word)] = true end
+for _, word in ipairs(Config.BlackWords) do blockedWords[word:lower()] = true end
 
 --- True when the app filters text (Config.FilterText) and the text has a blocked word.
 ---@param app string
@@ -117,7 +108,7 @@ for _, word in ipairs(Config.BlackWords) do blockedWords[foldText(word)] = true 
 ---@return boolean
 function PhoneTextBlocked(app, text)
     if not Config.FilterText[app] or type(text) ~= 'string' then return false end
-    for word in foldText(text):gmatch('[%w_]+') do
+    for word in text:lower():gmatch('[%w_]+') do
         if blockedWords[word] then return true end
     end
     return false

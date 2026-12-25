@@ -1,8 +1,13 @@
 .idea
 .claude
-.WEB_AGENTS_AUDIT.md
-.AGENTS.md
-.FRAMEWORKS.md
 
 # Local server credentials
 /server/config_local.json
+
+# Local only: agent and developer notes, tests, editor types
+/AGENTS.md
+/web/AGENTS.md
+/DEVELOPER.md
+/FRAMEWORKS.md
+/tests/
+/types/

@@ -67,7 +67,6 @@
 ---@field VideoCall table
 ---@field DiscordLogs table
 ---@field BlackWords string[]
----@field TurkishCharMap table
 ---@field FilterText table
 ---@field CellTower table
 ---@field ActivePhoneFormat? SYPhoneFormat
