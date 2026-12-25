@@ -75,3 +75,7 @@ stores their links in the existing gallery.
 ### Cloudflare TURN credentials
 
 Set the server convars `sy_phone_cloudflare_key_id` and `sy_phone_cloudflare_api_token` for video calls. The resource also accepts `keyId` and `apiToken` in the ignored `server/config_local.json` file on a local server. Server convars override the local file.
+
+## License
+
+SY_SmartPhone is licensed under the [GNU General Public License v3.0](LICENSE). You may use, modify and share it, but modified versions you distribute must also be released under GPL-3.0 with their source code.
